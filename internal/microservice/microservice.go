@@ -57,6 +57,8 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	branchRepository := repository.NewBranchRepository(ms.store)
 	hallRepository := repository.NewHallRepository(ms.store)
 	groupRepository := repository.NewGroupRepository(ms.store)
+	attendanceRepository := repository.NewAttendanceRepository(ms.store)
+	scheduleRepository := repository.NewScheduleRepository(ms.store)
 
 	microserviceService := service.NewMicroserviceService(userRepository)
 	userService := service.NewUserService(userRepository, ms.tokenMaker)
@@ -65,6 +67,8 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	branchService := service.NewBranchService(branchRepository)
 	hallService := service.NewHallService(hallRepository, branchRepository)
 	groupService := service.NewGroupService(groupRepository)
+	attendanceService := service.NewAttendanceService(attendanceRepository)
+	scheduleService := service.NewScheduleService(scheduleRepository)
 
 	microserviceController := controller.NewMicroserviceController(microserviceService)
 	userController := controller.NewUserController(userService)
@@ -73,6 +77,8 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	branchController := controller.NewBranchController(branchService, userService)
 	hallController := controller.NewHallController(hallService, userService)
 	groupController := controller.NewGroupController(groupService, userService)
+	attendanceController := controller.NewAttendanceController(attendanceService, userService)
+	scheduleController := controller.NewScheduleController(scheduleService, userService)
 
 	router := gin.Default()
 
@@ -125,10 +131,17 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.POST(route.ApiGroupMembersV1, groupController.AddGroupMemberV1)
 	authRoutes.DELETE(route.ApiGroupMemberByAthleteV1, groupController.RemoveGroupMemberV1)
 
+	authRoutes.GET(route.ApiGroupAttendanceV1, groupController.GetGroupAttendanceV1)
+	authRoutes.PUT(route.ApiGroupAttendanceV1, groupController.PutGroupAttendanceV1)
+
+	authRoutes.GET(route.ApiAttendanceSessionsSummaryV1, attendanceController.GetAttendanceSessionsSummaryV1)
+
 	authRoutes.POST(route.ApiGroupScheduleRulesV1, groupController.CreateGroupScheduleRuleV1)
 	authRoutes.GET(route.ApiGroupScheduleRulesV1, groupController.GetGroupScheduleRulesV1)
 	authRoutes.PUT(route.ApiGroupScheduleRuleByIDV1, groupController.UpdateGroupScheduleRuleV1)
 	authRoutes.DELETE(route.ApiGroupScheduleRuleByIDV1, groupController.DeleteGroupScheduleRuleV1)
+
+	authRoutes.GET(route.ApiScheduleEventsV1, scheduleController.GetScheduleEventsV1)
 
 	ms.Router = router
 

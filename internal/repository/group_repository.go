@@ -21,6 +21,10 @@ type GroupRepository interface {
 	GetGroupScheduleRulesV1(ctx context.Context, groupID int64) ([]database.RootGroupScheduleRule, error)
 	UpdateGroupScheduleRuleV1(ctx context.Context, params database.UpdateGroupScheduleRuleV1Params) (database.RootGroupScheduleRule, error)
 	DeleteGroupScheduleRuleV1(ctx context.Context, params database.DeleteGroupScheduleRuleV1Params) error
+
+	GetGroupAttendanceV1(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error)
+	UpsertGroupAttendanceV1(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error)
+	GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error)
 }
 
 type groupRepository struct {
@@ -77,4 +81,16 @@ func (r *groupRepository) UpdateGroupScheduleRuleV1(ctx context.Context, params 
 
 func (r *groupRepository) DeleteGroupScheduleRuleV1(ctx context.Context, params database.DeleteGroupScheduleRuleV1Params) error {
 	return r.store.DeleteGroupScheduleRuleV1(ctx, params)
+}
+
+func (r *groupRepository) GetGroupAttendanceV1(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error) {
+	return r.store.GetGroupAttendanceV1(ctx, params)
+}
+
+func (r *groupRepository) UpsertGroupAttendanceV1(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error) {
+	return r.store.UpsertGroupAttendanceV1(ctx, params)
+}
+
+func (r *groupRepository) GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error) {
+	return r.store.GetTrainingSessionV1(ctx, sessionID)
 }

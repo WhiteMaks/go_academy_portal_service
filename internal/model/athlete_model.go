@@ -28,7 +28,24 @@ func (d *DateOnly) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	return d.parseDateString(raw)
+}
+
+// UnmarshalText supports query/form binding (YYYY-MM-DD).
+func (d *DateOnly) UnmarshalText(text []byte) error {
+	return d.parseDateString(string(text))
+}
+
+// UnmarshalParam supports Gin query binding (YYYY-MM-DD).
+func (d *DateOnly) UnmarshalParam(param string) error {
+	return d.parseDateString(param)
+}
+
+func (d *DateOnly) parseDateString(raw string) error {
 	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fmt.Errorf("date is required")
+	}
 	parsed, err := time.Parse("2006-01-02", raw)
 	if err != nil {
 		return fmt.Errorf("invalid date %q: %w", raw, err)

@@ -18,6 +18,8 @@ type mockGroupService struct {
 	getGroupScheduleRulesV1Func   func(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error)
 	updateGroupScheduleRuleV1Func func(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
 	deleteGroupScheduleRuleV1Func func(ctx context.Context, groupID, ruleID int64) error
+	getGroupAttendanceV1Func      func(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error)
+	putGroupAttendanceV1Func      func(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error)
 }
 
 func (m *mockGroupService) CreateGroupV1(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error) {
@@ -95,4 +97,18 @@ func (m *mockGroupService) DeleteGroupScheduleRuleV1(ctx context.Context, groupI
 		return nil
 	}
 	return m.deleteGroupScheduleRuleV1Func(ctx, groupID, ruleID)
+}
+
+func (m *mockGroupService) GetGroupAttendanceV1(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error) {
+	if m.getGroupAttendanceV1Func == nil {
+		return model.GetGroupAttendanceV1Response{}, nil
+	}
+	return m.getGroupAttendanceV1Func(ctx, groupID, query)
+}
+
+func (m *mockGroupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error) {
+	if m.putGroupAttendanceV1Func == nil {
+		return model.GetGroupAttendanceV1Response{}, nil
+	}
+	return m.putGroupAttendanceV1Func(ctx, groupID, request)
 }

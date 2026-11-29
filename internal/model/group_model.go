@@ -90,6 +90,7 @@ type GroupMemberV1Response struct {
 	FirstName      string    `json:"first_name"`
 	Patronymic     *string   `json:"patronymic,omitempty"`
 	Phone          string    `json:"phone"`
+	BirthDate      DateOnly  `json:"birth_date"`
 	ActivityStatus string    `json:"activity_status"`
 	CreatedAt      time.Time `json:"created_at"`
 }

@@ -16,15 +16,17 @@ import (
 )
 
 var (
-	ErrGroupValidation                 = errors.New("group validation failed")
-	ErrGroupNotFound                   = errors.New("group not found")
-	ErrGroupNameConflict               = errors.New("group with the same name already exists")
-	ErrGroupListQuery                  = errors.New("invalid groups list query")
-	ErrGroupCannotActivateInactiveHall = errors.New("cannot activate group while hall is inactive")
-	ErrGroupMemberAlreadyExists        = errors.New("athlete already in group")
-	ErrGroupMemberNotFound             = errors.New("athlete is not in group")
-	ErrGroupScheduleRuleNotFound       = errors.New("schedule rule not found")
-	ErrGroupScheduleRuleValidation     = errors.New("schedule rule validation failed")
+	ErrGroupValidation                  = errors.New("group validation failed")
+	ErrGroupNotFound                    = errors.New("group not found")
+	ErrGroupNameConflict                = errors.New("group with the same name already exists")
+	ErrGroupListQuery                   = errors.New("invalid groups list query")
+	ErrGroupCannotActivateInactiveHall  = errors.New("cannot activate group while hall is inactive")
+	ErrGroupMemberAlreadyExists         = errors.New("athlete already in group")
+	ErrGroupMemberNotFound              = errors.New("athlete is not in group")
+	ErrGroupScheduleRuleNotFound        = errors.New("schedule rule not found")
+	ErrGroupScheduleRuleValidation      = errors.New("schedule rule validation failed")
+	ErrGroupAttendanceValidation        = errors.New("group attendance validation failed")
+	ErrGroupAttendanceAthleteNotInGroup = errors.New("athlete is not in group")
 )
 
 type GroupService interface {
@@ -41,6 +43,9 @@ type GroupService interface {
 	GetGroupScheduleRulesV1(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error)
 	UpdateGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
 	DeleteGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64) error
+
+	GetGroupAttendanceV1(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error)
+	PutGroupAttendanceV1(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error)
 }
 
 type groupService struct {
@@ -233,6 +238,64 @@ func (s *groupService) DeleteGroupScheduleRuleV1(ctx context.Context, groupID, r
 		PRuleID:  ruleID,
 	})
 	return classifyGroupError(err)
+}
+
+func (s *groupService) GetGroupAttendanceV1(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error) {
+	if query.SessionID <= 0 {
+		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
+	}
+
+	session, err := s.groupRepository.GetTrainingSessionV1(ctx, query.SessionID)
+	if err != nil {
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+	}
+	if session.GroupID != groupID {
+		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
+	}
+
+	rows, err := s.groupRepository.GetGroupAttendanceV1(ctx, database.GetGroupAttendanceV1Params{
+		PGroupID:   groupID,
+		PSessionID: query.SessionID,
+	})
+	if err != nil {
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+	}
+
+	return buildGroupAttendanceV1Response(session, rows), nil
+}
+
+func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error) {
+	if request.SessionID <= 0 {
+		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
+	}
+	for _, mark := range request.Marks {
+		if mark.AthleteID <= 0 || !isValidAttendanceStatus(mark.Status) {
+			return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
+		}
+	}
+
+	session, err := s.groupRepository.GetTrainingSessionV1(ctx, request.SessionID)
+	if err != nil {
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+	}
+	if session.GroupID != groupID {
+		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
+	}
+
+	rows, err := s.groupRepository.UpsertGroupAttendanceV1(ctx, database.UpsertGroupAttendanceV1Params{
+		PGroupID:   groupID,
+		PSessionID: request.SessionID,
+		PMarks:     attendanceMarksToPgComposite(request.Marks),
+	})
+	if err != nil {
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+	}
+
+	marks := make([]model.AttendanceMarkResponseV1, 0, len(rows))
+	for _, record := range rows {
+		marks = append(marks, mapAttendanceMarkRow(record.AthleteID, record.Status, record.UpdatedAt))
+	}
+	return mapGroupAttendanceSessionResponse(session, marks), nil
 }
 
 func prepareCreateGroupV1Params(request model.PostGroupV1Request) (database.CreateGroupV1Params, error) {
@@ -456,8 +519,57 @@ func mapGroupMemberRow(record database.GetGroupMembersV1Row) model.GroupMemberV1
 		FirstName:      record.FirstName,
 		Patronymic:     interfaceToOptionalString(record.Patronymic),
 		Phone:          record.Phone,
+		BirthDate:      model.DateOnly{Time: record.BirthDate},
 		ActivityStatus: string(record.ActivityStatus),
 		CreatedAt:      record.MemberCreatedAt,
+	}
+}
+
+func buildGroupAttendanceV1Response(session database.GetTrainingSessionV1Row, rows []database.GetGroupAttendanceV1Row) model.GetGroupAttendanceV1Response {
+	marks := make([]model.AttendanceMarkResponseV1, 0, len(rows))
+	for _, record := range rows {
+		marks = append(marks, mapAttendanceMarkRow(record.AthleteID, record.Status, record.UpdatedAt))
+	}
+	return mapGroupAttendanceSessionResponse(session, marks)
+}
+
+func mapGroupAttendanceSessionResponse(session database.GetTrainingSessionV1Row, marks []model.AttendanceMarkResponseV1) model.GetGroupAttendanceV1Response {
+	return model.GetGroupAttendanceV1Response{
+		GroupID:        session.GroupID,
+		SessionID:      session.ID,
+		RuleID:         session.RuleID,
+		OccurrenceDate: model.DateOnly{Time: session.OccurrenceDate},
+		StartTime:      model.PgTimeToTimeOnly(session.StartTime),
+		EndTime:        model.PgTimeToTimeOnly(session.EndTime),
+		Marks:          marks,
+	}
+}
+
+func mapAttendanceMarkRow(athleteID int64, status database.RootAttendanceStatus, updatedAt time.Time) model.AttendanceMarkResponseV1 {
+	return model.AttendanceMarkResponseV1{
+		AthleteID: athleteID,
+		Status:    string(status),
+		UpdatedAt: updatedAt,
+	}
+}
+
+func attendanceMarksToPgComposite(marks []model.AttendanceMarkV1) []string {
+	if len(marks) == 0 {
+		return nil
+	}
+	out := make([]string, len(marks))
+	for i, mark := range marks {
+		out[i] = fmt.Sprintf("(%d,%s)", mark.AthleteID, mark.Status)
+	}
+	return out
+}
+
+func isValidAttendanceStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "present", "absent", "sick":
+		return true
+	default:
+		return false
 	}
 }
 
@@ -505,6 +617,10 @@ func classifyGroupError(err error) error {
 			switch {
 			case strings.Contains(lower, "schedule rule"):
 				return ErrGroupScheduleRuleNotFound
+			case strings.Contains(lower, "training session"):
+				return ErrGroupAttendanceValidation
+			case strings.Contains(lower, "session does not belong"):
+				return ErrGroupAttendanceValidation
 			case strings.Contains(lower, "athlete is not in group"):
 				return ErrGroupMemberNotFound
 			case strings.Contains(lower, "athlete"):
@@ -524,8 +640,13 @@ func classifyGroupError(err error) error {
 			return ErrGroupNameConflict
 		case database.PgErrDatetimeFieldOverflow, database.PgErrInvalidDatetimeFormat:
 			return ErrGroupScheduleRuleValidation
+		case database.PgErrInvalidTextRepresentation:
+			return ErrGroupAttendanceValidation
 		case database.PgErrInvalidParameterValue:
 			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "athlete is not in group for attendance") {
+				return ErrGroupAttendanceAthleteNotInGroup
+			}
 			if strings.Contains(lower, "cannot activate group while hall is inactive") {
 				return ErrGroupCannotActivateInactiveHall
 			}
@@ -534,6 +655,9 @@ func classifyGroupError(err error) error {
 			}
 			if strings.Contains(lower, "athlete must be active") {
 				return ErrGroupValidation
+			}
+			if strings.Contains(lower, "invalid athlete_id") {
+				return ErrGroupAttendanceValidation
 			}
 			if strings.Contains(lower, "invalid activity_status filter") || strings.Contains(lower, "invalid limit") {
 				return ErrGroupListQuery

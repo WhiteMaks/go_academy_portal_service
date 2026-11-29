@@ -13,6 +13,7 @@ BEGIN
 		a.patronymic,
 		a.phone,
 		a.activity_status,
+		a.birth_date,
 		gm.created_at
 	FROM root.group_members gm
 	INNER JOIN root.athletes a ON a.id = gm.athlete_id

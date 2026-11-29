@@ -27,6 +27,11 @@ const (
 	ApiGroupMemberByAthleteV1  = "/api/groups/v1/:id/members/v1/:athlete_id"
 	ApiGroupScheduleRulesV1    = "/api/groups/v1/:id/schedule-rules/v1"
 	ApiGroupScheduleRuleByIDV1 = "/api/groups/v1/:id/schedule-rules/v1/:rule_id"
+	ApiGroupAttendanceV1       = "/api/groups/v1/:id/attendance/v1"
+
+	ApiAttendanceSessionsSummaryV1 = "/api/attendance/v1/sessions-summary"
+
+	ApiScheduleEventsV1 = "/api/schedule/v1/events"
 
 	ApiMicroserviceV1 = "/api/microservice/v1"
 )

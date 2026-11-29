@@ -19,6 +19,9 @@ type mockGroupRepository struct {
 	getGroupScheduleRulesV1Func   func(ctx context.Context, groupID int64) ([]database.RootGroupScheduleRule, error)
 	updateGroupScheduleRuleV1Func func(ctx context.Context, params database.UpdateGroupScheduleRuleV1Params) (database.RootGroupScheduleRule, error)
 	deleteGroupScheduleRuleV1Func func(ctx context.Context, params database.DeleteGroupScheduleRuleV1Params) error
+	getGroupAttendanceV1Func      func(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error)
+	upsertGroupAttendanceV1Func   func(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error)
+	getTrainingSessionV1Func      func(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error)
 }
 
 func (m *mockGroupRepository) CreateGroupV1(ctx context.Context, params database.CreateGroupV1Params) (database.RootGroup, error) {
@@ -67,4 +70,25 @@ func (m *mockGroupRepository) UpdateGroupScheduleRuleV1(ctx context.Context, par
 
 func (m *mockGroupRepository) DeleteGroupScheduleRuleV1(ctx context.Context, params database.DeleteGroupScheduleRuleV1Params) error {
 	return m.deleteGroupScheduleRuleV1Func(ctx, params)
+}
+
+func (m *mockGroupRepository) GetGroupAttendanceV1(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error) {
+	if m.getGroupAttendanceV1Func == nil {
+		return nil, nil
+	}
+	return m.getGroupAttendanceV1Func(ctx, params)
+}
+
+func (m *mockGroupRepository) UpsertGroupAttendanceV1(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error) {
+	if m.upsertGroupAttendanceV1Func == nil {
+		return nil, nil
+	}
+	return m.upsertGroupAttendanceV1Func(ctx, params)
+}
+
+func (m *mockGroupRepository) GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error) {
+	if m.getTrainingSessionV1Func == nil {
+		return database.GetTrainingSessionV1Row{}, nil
+	}
+	return m.getTrainingSessionV1Func(ctx, sessionID)
 }

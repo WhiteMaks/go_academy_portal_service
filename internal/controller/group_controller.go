@@ -27,6 +27,9 @@ type GroupController interface {
 	GetGroupScheduleRulesV1(ctx *gin.Context)
 	UpdateGroupScheduleRuleV1(ctx *gin.Context)
 	DeleteGroupScheduleRuleV1(ctx *gin.Context)
+
+	GetGroupAttendanceV1(ctx *gin.Context)
+	PutGroupAttendanceV1(ctx *gin.Context)
 }
 
 type groupController struct {
@@ -239,6 +242,54 @@ func (c *groupController) UpdateGroupScheduleRuleV1(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, response)
 }
 
+func (c *groupController) GetGroupAttendanceV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var query model.GetGroupAttendanceV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapGroupAttendanceBindError(err)))
+		return
+	}
+	if query.SessionID <= 0 {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(service.ErrGroupAttendanceValidation))
+		return
+	}
+	response, err := c.groupService.GetGroupAttendanceV1(ctx.Request.Context(), groupID, query)
+	if err != nil {
+		writeGroupServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *groupController) PutGroupAttendanceV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var request model.PutGroupAttendanceV1Request
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapGroupAttendanceBindError(err)))
+		return
+	}
+	response, err := c.groupService.PutGroupAttendanceV1(ctx.Request.Context(), groupID, request)
+	if err != nil {
+		writeGroupServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
 func (c *groupController) DeleteGroupScheduleRuleV1(ctx *gin.Context) {
 	if !c.requireAdmin(ctx) {
 		return
@@ -290,11 +341,21 @@ func mapGroupListBindError(err error) error {
 	return err
 }
 
+func mapGroupAttendanceBindError(err error) error {
+	var validationErrs validator.ValidationErrors
+	if errors.As(err, &validationErrs) {
+		return service.ErrGroupAttendanceValidation
+	}
+	return err
+}
+
 func writeGroupServiceError(ctx *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrGroupListQuery):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
-	case errors.Is(err, service.ErrGroupValidation), errors.Is(err, service.ErrGroupScheduleRuleValidation):
+	case errors.Is(err, service.ErrGroupValidation), errors.Is(err, service.ErrGroupScheduleRuleValidation), errors.Is(err, service.ErrGroupAttendanceValidation):
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+	case errors.Is(err, service.ErrGroupAttendanceAthleteNotInGroup):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrGroupCannotActivateInactiveHall):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))

@@ -100,6 +100,7 @@ SELECT
     (row).patronymic AS patronymic,
     (row).phone::varchar AS phone,
     (row).activity_status::root.athlete_activity_status AS activity_status,
+    (row).birth_date::date AS birth_date,
     (row).member_created_at::timestamptz AS member_created_at
 FROM (
     SELECT
