@@ -2,7 +2,6 @@ CREATE OR REPLACE FUNCTION root.update_hall_v1(
 	p_id BIGINT,
 	p_name TEXT,
 	p_subtitle TEXT,
-	p_capacity INTEGER,
 	p_note TEXT,
 	p_activity_status TEXT
 )
@@ -11,7 +10,6 @@ DECLARE
 	v_name TEXT;
 	v_subtitle TEXT;
 	v_note TEXT;
-	v_capacity INTEGER;
 	v_activity_status TEXT;
 	current_hall root.halls;
 	updated_hall root.halls;
@@ -40,11 +38,6 @@ BEGIN
 		RAISE EXCEPTION 'subtitle value too long' USING ERRCODE = '22023';
 	END IF;
 
-	v_capacity := p_capacity;
-	IF v_capacity IS NULL OR v_capacity < 1 OR v_capacity > 999 THEN
-		RAISE EXCEPTION 'invalid capacity' USING ERRCODE = '22023';
-	END IF;
-
 	v_note := NULLIF(btrim(coalesce(p_note, '')), '');
 	IF v_note IS NOT NULL AND char_length(v_note) > 2000 THEN
 		RAISE EXCEPTION 'note value too long' USING ERRCODE = '22023';
@@ -62,7 +55,6 @@ BEGIN
 		SET
 			name = v_name,
 			subtitle = v_subtitle,
-			capacity = v_capacity,
 			note = v_note,
 			activity_status = v_activity_status::root.hall_activity_status,
 			updated_at = now()

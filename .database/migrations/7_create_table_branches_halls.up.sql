@@ -22,7 +22,6 @@ CREATE TABLE root.halls (
 	branch_id           BIGINT          NOT NULL REFERENCES root.branches (id),
 	name                VARCHAR(120)    NOT NULL CHECK (btrim(name) <> ''),
 	subtitle            VARCHAR(200)    NULL,
-	capacity            INTEGER         NOT NULL CHECK (capacity BETWEEN 1 AND 999),
 	note                TEXT            NULL CHECK (note IS NULL OR char_length(note) <= 2000),
 	activity_status     root.hall_activity_status NOT NULL DEFAULT 'active',
 	archived_at         TIMESTAMPTZ     NULL,

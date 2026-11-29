@@ -17,7 +17,6 @@ func TestHallService_CreateHallV1_Success(t *testing.T) {
 		ID:             hallID,
 		BranchID:       branchID,
 		Name:           "Основной зал",
-		Capacity:       50,
 		ActivityStatus: database.RootHallActivityStatusActive,
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
@@ -31,7 +30,7 @@ func TestHallService_CreateHallV1_Success(t *testing.T) {
 	hallMock := &mockHallRepository{
 		createHallV1Func: func(ctx context.Context, params database.CreateHallV1Params) (database.RootHall, error) {
 			require.Equal(t, branchID, params.PBranchID)
-			require.Equal(t, int32(50), params.PCapacity)
+			require.Equal(t, "Основной зал", params.PName)
 			return hallRecord, nil
 		},
 	}
@@ -45,7 +44,6 @@ func TestHallService_CreateHallV1_Success(t *testing.T) {
 	response, err := svc.CreateHallV1(context.Background(), model.PostHallV1Request{
 		BranchID: branchID,
 		Name:     "Основной зал",
-		Capacity: 50,
 	})
 
 	require.NoError(t, err)
@@ -61,7 +59,6 @@ func TestHallService_UpdateHallV1_SuccessWithoutBranchIDInBody(t *testing.T) {
 		ID:             hallID,
 		BranchID:       branchID,
 		Name:           "Малый зал",
-		Capacity:       25,
 		ActivityStatus: database.RootHallActivityStatusInactive,
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
@@ -72,7 +69,6 @@ func TestHallService_UpdateHallV1_SuccessWithoutBranchIDInBody(t *testing.T) {
 		updateHallV1Func: func(ctx context.Context, params database.UpdateHallV1Params) (database.RootHall, error) {
 			require.Equal(t, hallID, params.PID)
 			require.Equal(t, "Малый зал", params.PName)
-			require.Equal(t, int32(25), params.PCapacity)
 			require.Equal(t, "inactive", params.PActivityStatus)
 			return hallRecord, nil
 		},
@@ -86,7 +82,6 @@ func TestHallService_UpdateHallV1_SuccessWithoutBranchIDInBody(t *testing.T) {
 	svc := NewHallService(hallMock, branchMock)
 	response, err := svc.UpdateHallV1(context.Background(), hallID, model.PutHallV1Request{
 		Name:           "Малый зал",
-		Capacity:       25,
 		ActivityStatus: "inactive",
 	})
 
@@ -95,12 +90,11 @@ func TestHallService_UpdateHallV1_SuccessWithoutBranchIDInBody(t *testing.T) {
 	require.Equal(t, "inactive", response.ActivityStatus)
 }
 
-func TestHallService_CreateHallV1_InvalidCapacity(t *testing.T) {
+func TestHallService_CreateHallV1_InvalidBranchID(t *testing.T) {
 	svc := NewHallService(&mockHallRepository{}, &mockBranchRepository{})
 	_, err := svc.CreateHallV1(context.Background(), model.PostHallV1Request{
-		BranchID: 1,
+		BranchID: 0,
 		Name:     "Зал",
-		Capacity: 0,
 	})
 
 	require.ErrorIs(t, err, ErrHallValidation)

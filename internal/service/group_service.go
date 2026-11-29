@@ -1,0 +1,616 @@
+package service
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
+	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
+	"github.com/WhiteMaks/go_academy_portal_service/internal/repository"
+	"github.com/lib/pq"
+)
+
+var (
+	ErrGroupValidation                 = errors.New("group validation failed")
+	ErrGroupNotFound                   = errors.New("group not found")
+	ErrGroupNameConflict               = errors.New("group with the same name already exists")
+	ErrGroupListQuery                  = errors.New("invalid groups list query")
+	ErrGroupCannotActivateInactiveHall = errors.New("cannot activate group while hall is inactive")
+	ErrGroupMemberAlreadyExists        = errors.New("athlete already in group")
+	ErrGroupMemberNotFound             = errors.New("athlete is not in group")
+	ErrGroupScheduleRuleNotFound       = errors.New("schedule rule not found")
+	ErrGroupScheduleRuleValidation     = errors.New("schedule rule validation failed")
+)
+
+type GroupService interface {
+	CreateGroupV1(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error)
+	GetGroupsV1(ctx context.Context, query model.GetGroupsV1Query) (model.GetGroupsV1Response, error)
+	GetGroupV1(ctx context.Context, id int64) (model.GroupV1Response, error)
+	UpdateGroupV1(ctx context.Context, id int64, request model.PutGroupV1Request) (model.GroupV1Response, error)
+
+	GetGroupMembersV1(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error)
+	AddGroupMemberV1(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error
+	RemoveGroupMemberV1(ctx context.Context, groupID, athleteID int64) error
+
+	CreateGroupScheduleRuleV1(ctx context.Context, groupID int64, request model.PostGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
+	GetGroupScheduleRulesV1(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error)
+	UpdateGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
+	DeleteGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64) error
+}
+
+type groupService struct {
+	groupRepository repository.GroupRepository
+}
+
+func NewGroupService(groupRepository repository.GroupRepository) GroupService {
+	return &groupService{groupRepository: groupRepository}
+}
+
+func (s *groupService) CreateGroupV1(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error) {
+	params, err := prepareCreateGroupV1Params(request)
+	if err != nil {
+		return model.GroupV1Response{}, err
+	}
+
+	created, err := s.groupRepository.CreateGroupV1(ctx, params)
+	if err != nil {
+		return model.GroupV1Response{}, classifyGroupError(err)
+	}
+
+	return s.GetGroupV1(ctx, created.ID)
+}
+
+func (s *groupService) GetGroupsV1(ctx context.Context, query model.GetGroupsV1Query) (model.GetGroupsV1Response, error) {
+	if err := model.ValidateGetGroupsV1Query(query); err != nil {
+		return model.GetGroupsV1Response{}, ErrGroupListQuery
+	}
+
+	limit, offset := normalizeGroupsPagination(query.Limit, query.Offset)
+	searchQuery := strings.TrimSpace(query.Q)
+
+	listParams := database.GetGroupsV1Params{
+		PLimit:  sqlNullInt32(limit),
+		POffset: sqlNullInt32(offset),
+	}
+	countParams := database.CountGroupsV1Params{}
+
+	if searchQuery != "" {
+		q := sql.NullString{String: searchQuery, Valid: true}
+		listParams.PQ = q
+		countParams.PQ = q
+	}
+	if query.CoachID != nil {
+		listParams.PCoachID = sql.NullInt64{Int64: *query.CoachID, Valid: true}
+		countParams.PCoachID = listParams.PCoachID
+	}
+	if query.HallID != nil {
+		listParams.PHallID = sql.NullInt64{Int64: *query.HallID, Valid: true}
+		countParams.PHallID = listParams.PHallID
+	}
+	if query.ActivityStatus != nil {
+		status := sql.NullString{String: strings.ToLower(strings.TrimSpace(*query.ActivityStatus)), Valid: true}
+		listParams.PActivityStatus = status
+		countParams.PActivityStatus = status
+	}
+
+	records, err := s.groupRepository.GetGroupsV1(ctx, listParams)
+	if err != nil {
+		return model.GetGroupsV1Response{}, classifyGroupError(err)
+	}
+
+	total, err := s.groupRepository.CountGroupsV1(ctx, countParams)
+	if err != nil {
+		return model.GetGroupsV1Response{}, classifyGroupError(err)
+	}
+
+	groups := make([]model.GroupV1Response, 0, len(records))
+	for _, record := range records {
+		groups = append(groups, mapEnrichedGroupRowFromList(record))
+	}
+
+	return model.GetGroupsV1Response{
+		Groups: groups,
+		Total:  total,
+		Limit:  limit,
+		Offset: offset,
+	}, nil
+}
+
+func (s *groupService) GetGroupV1(ctx context.Context, id int64) (model.GroupV1Response, error) {
+	record, err := s.groupRepository.GetGroupV1(ctx, id)
+	if err != nil {
+		return model.GroupV1Response{}, classifyGroupError(err)
+	}
+	return mapEnrichedGroupRow(record), nil
+}
+
+func (s *groupService) UpdateGroupV1(ctx context.Context, id int64, request model.PutGroupV1Request) (model.GroupV1Response, error) {
+	params, err := prepareUpdateGroupV1Params(id, request)
+	if err != nil {
+		return model.GroupV1Response{}, err
+	}
+
+	if _, err := s.groupRepository.UpdateGroupV1(ctx, params); err != nil {
+		return model.GroupV1Response{}, classifyGroupError(err)
+	}
+
+	return s.GetGroupV1(ctx, id)
+}
+
+func (s *groupService) GetGroupMembersV1(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error) {
+	records, err := s.groupRepository.GetGroupMembersV1(ctx, groupID)
+	if err != nil {
+		return model.GetGroupMembersV1Response{}, classifyGroupError(err)
+	}
+
+	members := make([]model.GroupMemberV1Response, 0, len(records))
+	for _, record := range records {
+		members = append(members, mapGroupMemberRow(record))
+	}
+
+	return model.GetGroupMembersV1Response{Members: members}, nil
+}
+
+func (s *groupService) AddGroupMemberV1(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error {
+	if request.AthleteID <= 0 {
+		return ErrGroupValidation
+	}
+	_, err := s.groupRepository.AddGroupMemberV1(ctx, database.AddGroupMemberV1Params{
+		PGroupID:   groupID,
+		PAthleteID: request.AthleteID,
+	})
+	return classifyGroupError(err)
+}
+
+func (s *groupService) RemoveGroupMemberV1(ctx context.Context, groupID, athleteID int64) error {
+	err := s.groupRepository.RemoveGroupMemberV1(ctx, database.RemoveGroupMemberV1Params{
+		PGroupID:   groupID,
+		PAthleteID: athleteID,
+	})
+	return classifyGroupError(err)
+}
+
+func (s *groupService) CreateGroupScheduleRuleV1(ctx context.Context, groupID int64, request model.PostGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error) {
+	params, err := prepareScheduleRuleParams(groupID, 0, request.Recurrence, request.OnceDate, request.DaysOfWeek, request.StartTime, request.EndTime, request.UntilDate, request.Note)
+	if err != nil {
+		return model.GroupScheduleRuleV1Response{}, err
+	}
+
+	rule, err := s.groupRepository.CreateGroupScheduleRuleV1(ctx, params)
+	if err != nil {
+		return model.GroupScheduleRuleV1Response{}, classifyGroupError(err)
+	}
+
+	return mapScheduleRule(rule), nil
+}
+
+func (s *groupService) GetGroupScheduleRulesV1(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error) {
+	records, err := s.groupRepository.GetGroupScheduleRulesV1(ctx, groupID)
+	if err != nil {
+		return model.GetGroupScheduleRulesV1Response{}, classifyGroupError(err)
+	}
+
+	rules := make([]model.GroupScheduleRuleV1Response, 0, len(records))
+	for _, record := range records {
+		rules = append(rules, mapScheduleRule(record))
+	}
+
+	return model.GetGroupScheduleRulesV1Response{Rules: rules}, nil
+}
+
+func (s *groupService) UpdateGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error) {
+	params, err := prepareScheduleRuleParams(groupID, ruleID, request.Recurrence, request.OnceDate, request.DaysOfWeek, request.StartTime, request.EndTime, request.UntilDate, request.Note)
+	if err != nil {
+		return model.GroupScheduleRuleV1Response{}, err
+	}
+
+	rule, err := s.groupRepository.UpdateGroupScheduleRuleV1(ctx, database.UpdateGroupScheduleRuleV1Params{
+		PGroupID:    params.PGroupID,
+		PRuleID:     ruleID,
+		PRecurrence: params.PRecurrence,
+		POnceDate:   params.POnceDate,
+		PDaysOfWeek: params.PDaysOfWeek,
+		PStartTime:  params.PStartTime,
+		PEndTime:    params.PEndTime,
+		PUntilDate:  params.PUntilDate,
+		PNote:       params.PNote,
+	})
+	if err != nil {
+		return model.GroupScheduleRuleV1Response{}, classifyGroupError(err)
+	}
+
+	return mapScheduleRule(rule), nil
+}
+
+func (s *groupService) DeleteGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64) error {
+	err := s.groupRepository.DeleteGroupScheduleRuleV1(ctx, database.DeleteGroupScheduleRuleV1Params{
+		PGroupID: groupID,
+		PRuleID:  ruleID,
+	})
+	return classifyGroupError(err)
+}
+
+func prepareCreateGroupV1Params(request model.PostGroupV1Request) (database.CreateGroupV1Params, error) {
+	if err := model.ValidateGroupCreateFieldLengths(request); err != nil {
+		return database.CreateGroupV1Params{}, ErrGroupValidation
+	}
+
+	name := strings.TrimSpace(request.Name)
+	if name == "" || request.CoachID <= 0 || request.HallID <= 0 {
+		return database.CreateGroupV1Params{}, ErrGroupValidation
+	}
+
+	return database.CreateGroupV1Params{
+		PName:      name,
+		PCoachID:   request.CoachID,
+		PHallID:    request.HallID,
+		PDirection: optionalTrimmedNullString(request.Direction),
+		PAgeLabel:  optionalTrimmedNullString(request.AgeLabel),
+		PNote:      optionalTrimmedNullString(request.Note),
+	}, nil
+}
+
+func prepareUpdateGroupV1Params(id int64, request model.PutGroupV1Request) (database.UpdateGroupV1Params, error) {
+	createShape := request.AsCreateShape()
+	if err := model.ValidateGroupCreateFieldLengths(createShape); err != nil {
+		return database.UpdateGroupV1Params{}, ErrGroupValidation
+	}
+
+	name := strings.TrimSpace(request.Name)
+	if name == "" || request.CoachID <= 0 {
+		return database.UpdateGroupV1Params{}, ErrGroupValidation
+	}
+	activityStatus := strings.ToLower(strings.TrimSpace(request.ActivityStatus))
+	if activityStatus != "active" && activityStatus != "inactive" {
+		return database.UpdateGroupV1Params{}, ErrGroupValidation
+	}
+
+	return database.UpdateGroupV1Params{
+		PID:             id,
+		PName:           name,
+		PCoachID:        request.CoachID,
+		PDirection:      optionalTrimmedNullString(request.Direction),
+		PAgeLabel:       optionalTrimmedNullString(request.AgeLabel),
+		PNote:           optionalTrimmedNullString(request.Note),
+		PActivityStatus: activityStatus,
+	}, nil
+}
+
+func prepareScheduleRuleParams(
+	groupID, ruleID int64,
+	recurrence string,
+	onceDate *model.DateOnly,
+	days []int,
+	startTime, endTime model.TimeOnly,
+	untilDate *model.DateOnly,
+	note *string,
+) (database.CreateGroupScheduleRuleV1Params, error) {
+	recurrence = strings.ToLower(strings.TrimSpace(recurrence))
+	if recurrence == "" {
+		return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
+	}
+	if startTime.Time.IsZero() || endTime.Time.IsZero() {
+		return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
+	}
+
+	params := database.CreateGroupScheduleRuleV1Params{
+		PGroupID:    groupID,
+		PRecurrence: recurrence,
+		PStartTime:  model.TimeOnlyToPgTime(startTime),
+		PEndTime:    model.TimeOnlyToPgTime(endTime),
+		PNote:       optionalTrimmedNullString(note),
+	}
+	_ = ruleID
+
+	if onceDate != nil && !onceDate.Time.IsZero() {
+		params.POnceDate = sql.NullTime{Time: dateOnlyToTime(*onceDate), Valid: true}
+	}
+	if untilDate != nil && !untilDate.Time.IsZero() {
+		params.PUntilDate = sql.NullTime{Time: dateOnlyToTime(*untilDate), Valid: true}
+	}
+
+	switch recurrence {
+	case "weekly":
+		if err := model.ValidateScheduleRuleDays(days); err != nil {
+			return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
+		}
+		params.PDaysOfWeek = intSliceToInt64(days)
+	case "once":
+		if onceDate == nil || onceDate.Time.IsZero() {
+			return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
+		}
+	case "daily":
+	default:
+		return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
+	}
+
+	if note != nil && strings.TrimSpace(*note) != "" {
+		if len([]rune(strings.TrimSpace(*note))) > model.ScheduleRuleNoteMax {
+			return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
+		}
+	}
+
+	return params, nil
+}
+
+func intSliceToInt64(values []int) []int64 {
+	out := make([]int64, 0, len(values))
+	for _, v := range values {
+		out = append(out, int64(v))
+	}
+	return out
+}
+
+func mapEnrichedGroupRow(record database.GetGroupV1Row) model.GroupV1Response {
+	return mapEnrichedGroupRowGeneric(
+		record.ID,
+		record.Name,
+		record.CoachID,
+		record.HallID,
+		record.Direction,
+		record.AgeLabel,
+		record.Note,
+		record.ActivityStatus,
+		record.ArchivedAt,
+		record.CreatedAt,
+		record.UpdatedAt,
+		record.MembersCount,
+		record.ScheduleSummary,
+		record.CoachLastName,
+		record.CoachFirstName,
+		record.CoachPatronymic,
+		record.CoachActivityStatus,
+		record.HallName,
+		record.HallActivityStatus,
+		record.BranchID,
+		record.BranchName,
+	)
+}
+
+func mapEnrichedGroupRowFromList(record database.GetGroupsV1Row) model.GroupV1Response {
+	return mapEnrichedGroupRowGeneric(
+		record.ID,
+		record.Name,
+		record.CoachID,
+		record.HallID,
+		record.Direction,
+		record.AgeLabel,
+		record.Note,
+		record.ActivityStatus,
+		record.ArchivedAt,
+		record.CreatedAt,
+		record.UpdatedAt,
+		record.MembersCount,
+		record.ScheduleSummary,
+		record.CoachLastName,
+		record.CoachFirstName,
+		record.CoachPatronymic,
+		record.CoachActivityStatus,
+		record.HallName,
+		record.HallActivityStatus,
+		record.BranchID,
+		record.BranchName,
+	)
+}
+
+func mapEnrichedGroupRowGeneric(
+	id int64,
+	name string,
+	coachID, hallID int64,
+	direction, ageLabel interface{},
+	note interface{},
+	activityStatus database.RootGroupActivityStatus,
+	archivedAt interface{},
+	createdAt, updatedAt time.Time,
+	membersCount int64,
+	scheduleSummary interface{},
+	coachLastName, coachFirstName string,
+	coachPatronymic interface{},
+	coachActivityStatus database.RootCoachActivityStatus,
+	hallName string,
+	hallActivityStatus database.RootHallActivityStatus,
+	branchID interface{},
+	branchName interface{},
+) model.GroupV1Response {
+	response := model.GroupV1Response{
+		ID:              id,
+		Name:            name,
+		CoachID:         coachID,
+		HallID:          hallID,
+		ActivityStatus:  string(activityStatus),
+		MembersCount:    membersCount,
+		CreatedAt:       createdAt,
+		UpdatedAt:       updatedAt,
+		Direction:       interfaceToOptionalString(direction),
+		AgeLabel:        interfaceToOptionalString(ageLabel),
+		Note:            interfaceToOptionalString(note),
+		ScheduleSummary: interfaceToOptionalString(scheduleSummary),
+		ArchivedAt:      interfaceToOptionalTime(archivedAt),
+		Coach: model.GroupCoachEmbedV1{
+			ID:             coachID,
+			LastName:       coachLastName,
+			FirstName:      coachFirstName,
+			Patronymic:     interfaceToOptionalString(coachPatronymic),
+			ActivityStatus: string(coachActivityStatus),
+		},
+		Hall: model.GroupHallEmbedV1{
+			ID:             hallID,
+			Name:           hallName,
+			BranchID:       interfaceToOptionalInt64(branchID),
+			BranchName:     interfaceToOptionalString(branchName),
+			ActivityStatus: string(hallActivityStatus),
+		},
+	}
+	return response
+}
+
+func mapGroupMemberRow(record database.GetGroupMembersV1Row) model.GroupMemberV1Response {
+	return model.GroupMemberV1Response{
+		AthleteID:      record.AthleteID,
+		LastName:       record.LastName,
+		FirstName:      record.FirstName,
+		Patronymic:     interfaceToOptionalString(record.Patronymic),
+		Phone:          record.Phone,
+		ActivityStatus: string(record.ActivityStatus),
+		CreatedAt:      record.MemberCreatedAt,
+	}
+}
+
+func mapScheduleRule(record database.RootGroupScheduleRule) model.GroupScheduleRuleV1Response {
+	response := model.GroupScheduleRuleV1Response{
+		ID:         record.ID,
+		GroupID:    record.GroupID,
+		Recurrence: string(record.Recurrence),
+		StartTime:  model.PgTimeToTimeOnly(record.StartTime),
+		EndTime:    model.PgTimeToTimeOnly(record.EndTime),
+		CreatedAt:  record.CreatedAt,
+		UpdatedAt:  record.UpdatedAt,
+	}
+	if record.OnceDate.Valid {
+		d := model.DateOnly{Time: record.OnceDate.Time}
+		response.OnceDate = &d
+	}
+	if record.UntilDate.Valid {
+		d := model.DateOnly{Time: record.UntilDate.Time}
+		response.UntilDate = &d
+	}
+	if len(record.DaysOfWeek) > 0 {
+		days := make([]int, 0, len(record.DaysOfWeek))
+		for _, day := range record.DaysOfWeek {
+			days = append(days, int(day))
+		}
+		response.DaysOfWeek = days
+	}
+	if record.Note.Valid {
+		value := record.Note.String
+		response.Note = &value
+	}
+	return response
+}
+
+func classifyGroupError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		switch pqErr.Code {
+		case database.PgErrNoDataFound:
+			lower := strings.ToLower(pqErr.Message)
+			switch {
+			case strings.Contains(lower, "schedule rule"):
+				return ErrGroupScheduleRuleNotFound
+			case strings.Contains(lower, "athlete is not in group"):
+				return ErrGroupMemberNotFound
+			case strings.Contains(lower, "athlete"):
+				return ErrAthleteNotFound
+			case strings.Contains(lower, "coach"):
+				return ErrCoachNotFound
+			case strings.Contains(lower, "hall"):
+				return ErrHallNotFound
+			default:
+				return ErrGroupNotFound
+			}
+		case database.PgErrUniqueViolation:
+			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "already in group") {
+				return ErrGroupMemberAlreadyExists
+			}
+			return ErrGroupNameConflict
+		case database.PgErrDatetimeFieldOverflow, database.PgErrInvalidDatetimeFormat:
+			return ErrGroupScheduleRuleValidation
+		case database.PgErrInvalidParameterValue:
+			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "cannot activate group while hall is inactive") {
+				return ErrGroupCannotActivateInactiveHall
+			}
+			if strings.Contains(lower, "coach must be active") || strings.Contains(lower, "hall must be active") {
+				return ErrGroupValidation
+			}
+			if strings.Contains(lower, "athlete must be active") {
+				return ErrGroupValidation
+			}
+			if strings.Contains(lower, "invalid activity_status filter") || strings.Contains(lower, "invalid limit") {
+				return ErrGroupListQuery
+			}
+			if strings.Contains(lower, "recurrence") || strings.Contains(lower, "time") || strings.Contains(lower, "date") || strings.Contains(lower, "days_of_week") {
+				return ErrGroupScheduleRuleValidation
+			}
+			return ErrGroupValidation
+		}
+	}
+	return err
+}
+
+func normalizeGroupsPagination(limit, offset int) (int, int) {
+	if limit <= 0 {
+		limit = model.GroupsListDefaultLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
+func interfaceToOptionalString(value interface{}) *string {
+	if value == nil {
+		return nil
+	}
+	var raw string
+	switch v := value.(type) {
+	case string:
+		raw = v
+	case []byte:
+		raw = string(v)
+	default:
+		raw = fmt.Sprint(v)
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	return &raw
+}
+
+func interfaceToOptionalTime(value interface{}) *time.Time {
+	if value == nil {
+		return nil
+	}
+	switch v := value.(type) {
+	case time.Time:
+		return &v
+	case *time.Time:
+		return v
+	default:
+		return nil
+	}
+}
+
+func interfaceToOptionalInt64(value interface{}) *int64 {
+	if value == nil {
+		return nil
+	}
+	switch v := value.(type) {
+	case int64:
+		return &v
+	case int32:
+		n := int64(v)
+		return &n
+	case int:
+		n := int64(v)
+		return &n
+	case string:
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+		if err != nil {
+			return nil
+		}
+		return &n
+	default:
+		return nil
+	}
+}

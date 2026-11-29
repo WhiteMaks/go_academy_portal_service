@@ -4,7 +4,6 @@ FROM root.create_hall_v1(
     sqlc.arg('p_branch_id'),
     sqlc.arg('p_name'),
     sqlc.narg('p_subtitle'),
-    sqlc.arg('p_capacity'),
     sqlc.narg('p_note')
 );
 
@@ -33,7 +32,6 @@ FROM root.update_hall_v1(
     sqlc.arg('p_id'),
     sqlc.arg('p_name'),
     sqlc.narg('p_subtitle'),
-    sqlc.arg('p_capacity'),
     sqlc.narg('p_note'),
     sqlc.arg('p_activity_status')
 );

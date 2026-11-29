@@ -6,14 +6,12 @@ type PostHallV1Request struct {
 	BranchID int64   `json:"branch_id" binding:"required,gt=0"`
 	Name     string  `json:"name" binding:"required,min=1,hall_name_max"`
 	Subtitle *string `json:"subtitle,omitempty" binding:"omitempty,min=1,hall_subtitle_max"`
-	Capacity int     `json:"capacity" binding:"required,hall_capacity_range"`
 	Note     *string `json:"note,omitempty" binding:"omitempty,hall_note_max"`
 }
 
 type PutHallV1Request struct {
 	Name           string  `json:"name" binding:"required,min=1,hall_name_max"`
 	Subtitle       *string `json:"subtitle,omitempty" binding:"omitempty,min=1,hall_subtitle_max"`
-	Capacity       int     `json:"capacity" binding:"required,hall_capacity_range"`
 	Note           *string `json:"note,omitempty" binding:"omitempty,hall_note_max"`
 	ActivityStatus string  `json:"activity_status" binding:"required,oneof=active inactive"`
 }
@@ -22,7 +20,6 @@ func (r PutHallV1Request) AsCreateShape() PostHallV1Request {
 	return PostHallV1Request{
 		Name:     r.Name,
 		Subtitle: r.Subtitle,
-		Capacity: r.Capacity,
 		Note:     r.Note,
 	}
 }
@@ -32,7 +29,6 @@ type HallV1Response struct {
 	BranchID             int64      `json:"branch_id"`
 	Name                 string     `json:"name"`
 	Subtitle             *string    `json:"subtitle,omitempty"`
-	Capacity             int        `json:"capacity"`
 	Note                 *string    `json:"note,omitempty"`
 	ActivityStatus       string     `json:"activity_status"`
 	BranchName           *string    `json:"branch_name,omitempty"`

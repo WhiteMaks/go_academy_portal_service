@@ -26,7 +26,6 @@ func TestBranchAndHallV1_HappyPathAndCascade(t *testing.T) {
 		PBranchID: branch.ID,
 		PName:     "Hall " + suffix,
 		PSubtitle: sql.NullString{},
-		PCapacity: 30,
 		PNote:     sql.NullString{},
 	})
 	require.NoError(t, err)
@@ -98,7 +97,6 @@ func TestUpdateHallV1_CannotActivateWhileBranchInactive(t *testing.T) {
 	hall, err := testQueries.CreateHallV1(ctx, CreateHallV1Params{
 		PBranchID: branch.ID,
 		PName:     "Hall",
-		PCapacity: 10,
 		PNote:     sql.NullString{},
 	})
 	require.NoError(t, err)
@@ -116,7 +114,6 @@ func TestUpdateHallV1_CannotActivateWhileBranchInactive(t *testing.T) {
 		PID:             hall.ID,
 		PName:           hall.Name,
 		PSubtitle:       hall.Subtitle,
-		PCapacity:       hall.Capacity,
 		PNote:           hall.Note,
 		PActivityStatus: "inactive",
 	})
@@ -126,7 +123,6 @@ func TestUpdateHallV1_CannotActivateWhileBranchInactive(t *testing.T) {
 		PID:             hall.ID,
 		PName:           "Renamed",
 		PSubtitle:       hall.Subtitle,
-		PCapacity:       hall.Capacity,
 		PNote:           hall.Note,
 		PActivityStatus: "inactive",
 	})
@@ -136,7 +132,6 @@ func TestUpdateHallV1_CannotActivateWhileBranchInactive(t *testing.T) {
 		PID:             hall.ID,
 		PName:           "Renamed",
 		PSubtitle:       hall.Subtitle,
-		PCapacity:       hall.Capacity,
 		PNote:           hall.Note,
 		PActivityStatus: "active",
 	})
@@ -169,7 +164,6 @@ func TestCreateHallV1_InactiveBranchAllowed(t *testing.T) {
 	hall, err := testQueries.CreateHallV1(ctx, CreateHallV1Params{
 		PBranchID: branch.ID,
 		PName:     "New hall",
-		PCapacity: 10,
 		PNote:     sql.NullString{},
 	})
 	require.NoError(t, err)

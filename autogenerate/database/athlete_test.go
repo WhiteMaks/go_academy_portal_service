@@ -41,7 +41,7 @@ func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 
 	list, err := testQueries.GetAthletesV1(ctx, GetAthletesV1Params{
 		PQ:      sql.NullString{String: "15.03", Valid: true},
-		PLimit:  sql.NullInt32{Int32: 50, Valid: true},
+		PLimit:  sql.NullInt32{Int32: 20, Valid: true},
 		POffset: sql.NullInt32{Valid: true},
 	})
 	require.NoError(t, err)

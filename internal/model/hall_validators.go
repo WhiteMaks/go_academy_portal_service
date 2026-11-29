@@ -28,9 +28,6 @@ func RegisterHallBindingValidators(v *validator.Validate) error {
 	if err := v.RegisterValidation("hall_note_max", validateHallNoteMax); err != nil {
 		return err
 	}
-	if err := v.RegisterValidation("hall_capacity_range", validateHallCapacityRange); err != nil {
-		return err
-	}
 	if err := v.RegisterValidation("halls_search_q_max", validateHallsSearchQMax); err != nil {
 		return err
 	}
@@ -99,14 +96,6 @@ func validateHallNoteMax(fl validator.FieldLevel) bool {
 	return utf8.RuneCountInString(s) <= HallNoteMaxLen
 }
 
-func validateHallCapacityRange(fl validator.FieldLevel) bool {
-	if fl.Field().Kind() != reflect.Int {
-		return false
-	}
-	v := fl.Field().Int()
-	return v >= HallCapacityMin && v <= HallCapacityMax
-}
-
 func ValidateHallCreateFieldLengths(req PostHallV1Request) error {
 	if runeLen(strings.TrimSpace(req.Name)) > HallNameMaxLen {
 		return errors.New("hall field too long")
@@ -116,9 +105,6 @@ func ValidateHallCreateFieldLengths(req PostHallV1Request) error {
 	}
 	if req.Note != nil && runeLen(strings.TrimSpace(*req.Note)) > HallNoteMaxLen {
 		return errors.New("hall field too long")
-	}
-	if req.Capacity < HallCapacityMin || req.Capacity > HallCapacityMax {
-		return errors.New("invalid capacity")
 	}
 	return nil
 }

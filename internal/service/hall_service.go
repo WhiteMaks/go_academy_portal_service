@@ -132,7 +132,6 @@ func prepareUpdateHallV1Params(id int64, request model.PutHallV1Request) (databa
 		PID:             id,
 		PName:           body.name,
 		PSubtitle:       body.subtitle,
-		PCapacity:       body.capacity,
 		PNote:           body.note,
 		PActivityStatus: request.ActivityStatus,
 	}, nil
@@ -141,7 +140,6 @@ func prepareUpdateHallV1Params(id int64, request model.PutHallV1Request) (databa
 type hallBodyParams struct {
 	name     string
 	subtitle sql.NullString
-	capacity int32
 	note     sql.NullString
 }
 
@@ -159,7 +157,6 @@ func prepareHallBodyParams(request model.PostHallV1Request) (hallBodyParams, err
 	return hallBodyParams{
 		name:     name,
 		subtitle: optionalTrimmedNullString(request.Subtitle),
-		capacity: int32(request.Capacity),
 		note:     optionalTrimmedNullString(request.Note),
 	}, nil
 }
@@ -177,7 +174,6 @@ func prepareCreateHallV1Params(request model.PostHallV1Request) (database.Create
 		PBranchID: request.BranchID,
 		PName:     body.name,
 		PSubtitle: body.subtitle,
-		PCapacity: body.capacity,
 		PNote:     body.note,
 	}, nil
 }
@@ -187,7 +183,6 @@ func (s *hallService) mapHallRecordToResponse(ctx context.Context, record databa
 		ID:             record.ID,
 		BranchID:       record.BranchID,
 		Name:           record.Name,
-		Capacity:       int(record.Capacity),
 		ActivityStatus: string(record.ActivityStatus),
 		CreatedAt:      record.CreatedAt,
 		UpdatedAt:      record.UpdatedAt,

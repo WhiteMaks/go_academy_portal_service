@@ -39,6 +39,9 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	if err := model.RegisterHallBindingValidatorsFromGin(); err != nil {
 		panic(err)
 	}
+	if err := model.RegisterGroupBindingValidatorsFromGin(); err != nil {
+		panic(err)
+	}
 
 	tokenMaker := util.NewJWTTokenMaker(config.TokenKey, config.TokenLifeTime)
 
@@ -53,6 +56,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	coachRepository := repository.NewCoachRepository(ms.store)
 	branchRepository := repository.NewBranchRepository(ms.store)
 	hallRepository := repository.NewHallRepository(ms.store)
+	groupRepository := repository.NewGroupRepository(ms.store)
 
 	microserviceService := service.NewMicroserviceService(userRepository)
 	userService := service.NewUserService(userRepository, ms.tokenMaker)
@@ -60,6 +64,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	coachService := service.NewCoachService(coachRepository)
 	branchService := service.NewBranchService(branchRepository)
 	hallService := service.NewHallService(hallRepository, branchRepository)
+	groupService := service.NewGroupService(groupRepository)
 
 	microserviceController := controller.NewMicroserviceController(microserviceService)
 	userController := controller.NewUserController(userService)
@@ -67,6 +72,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	coachController := controller.NewCoachController(coachService, userService)
 	branchController := controller.NewBranchController(branchService, userService)
 	hallController := controller.NewHallController(hallService, userService)
+	groupController := controller.NewGroupController(groupService, userService)
 
 	router := gin.Default()
 
@@ -109,6 +115,20 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.POST(route.ApiHallV1, hallController.CreateHallV1)
 	authRoutes.GET(route.ApiHallByIDV1, hallController.GetHallV1)
 	authRoutes.PUT(route.ApiHallByIDV1, hallController.UpdateHallV1)
+
+	authRoutes.POST(route.ApiGroupV1, groupController.CreateGroupV1)
+	authRoutes.GET(route.ApiGroupsV1, groupController.GetGroupsV1)
+	authRoutes.GET(route.ApiGroupByIDV1, groupController.GetGroupV1)
+	authRoutes.PUT(route.ApiGroupByIDV1, groupController.UpdateGroupV1)
+
+	authRoutes.GET(route.ApiGroupMembersV1, groupController.GetGroupMembersV1)
+	authRoutes.POST(route.ApiGroupMembersV1, groupController.AddGroupMemberV1)
+	authRoutes.DELETE(route.ApiGroupMemberByAthleteV1, groupController.RemoveGroupMemberV1)
+
+	authRoutes.POST(route.ApiGroupScheduleRulesV1, groupController.CreateGroupScheduleRuleV1)
+	authRoutes.GET(route.ApiGroupScheduleRulesV1, groupController.GetGroupScheduleRulesV1)
+	authRoutes.PUT(route.ApiGroupScheduleRuleByIDV1, groupController.UpdateGroupScheduleRuleV1)
+	authRoutes.DELETE(route.ApiGroupScheduleRuleByIDV1, groupController.DeleteGroupScheduleRuleV1)
 
 	ms.Router = router
 

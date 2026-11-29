@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHallController_CreateHallV1_400_capacity(t *testing.T) {
+func TestHallController_CreateHallV1_400_branchID(t *testing.T) {
 	hallMock := &mockHallService{}
 	userMock := &mockUserService{
 		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
@@ -28,7 +28,7 @@ func TestHallController_CreateHallV1_400_capacity(t *testing.T) {
 
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
-	body := []byte(`{"branch_id":1,"name":"Зал","capacity":0}`)
+	body := []byte(`{"branch_id":0,"name":"Зал"}`)
 	testContext.Request = httptest.NewRequest(http.MethodPost, route.ApiHallV1, bytes.NewReader(body))
 	testContext.Request.Header.Set("Content-Type", "application/json")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
@@ -44,7 +44,6 @@ func TestHallController_CreateHallV1_201(t *testing.T) {
 		ID:             3,
 		BranchID:       1,
 		Name:           "Основной",
-		Capacity:       40,
 		ActivityStatus: "active",
 	}
 
@@ -64,7 +63,6 @@ func TestHallController_CreateHallV1_201(t *testing.T) {
 	testContext.Request = tPreparePostRequest(route.ApiHallV1, model.PostHallV1Request{
 		BranchID: 1,
 		Name:     "Основной",
-		Capacity: 40,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
@@ -90,7 +88,6 @@ func TestHallController_UpdateHallV1_409(t *testing.T) {
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePostRequest(route.ApiHallByIDV1, model.PutHallV1Request{
 		Name:           "Дубль",
-		Capacity:       20,
 		ActivityStatus: "active",
 	})
 	testContext.Request.Method = http.MethodPut

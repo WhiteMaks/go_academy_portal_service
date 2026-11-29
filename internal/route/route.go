@@ -20,5 +20,13 @@ const (
 	ApiBranchHallsV1 = "/api/branches/v1/:id/halls/v1"
 	ApiHallByIDV1    = "/api/halls/v1/:id"
 
+	ApiGroupV1                 = "/api/group/v1"
+	ApiGroupsV1                = "/api/groups/v1"
+	ApiGroupByIDV1             = "/api/groups/v1/:id"
+	ApiGroupMembersV1          = "/api/groups/v1/:id/members/v1"
+	ApiGroupMemberByAthleteV1  = "/api/groups/v1/:id/members/v1/:athlete_id"
+	ApiGroupScheduleRulesV1    = "/api/groups/v1/:id/schedule-rules/v1"
+	ApiGroupScheduleRuleByIDV1 = "/api/groups/v1/:id/schedule-rules/v1/:rule_id"
+
 	ApiMicroserviceV1 = "/api/microservice/v1"
 )
