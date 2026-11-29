@@ -69,7 +69,7 @@ CREATE TABLE root.group_schedule_rules (
 	group_id            BIGINT          NOT NULL REFERENCES root.groups (id) ON DELETE CASCADE,
 	recurrence          root.group_schedule_recurrence NOT NULL,
 	once_date           DATE            NULL,
-	days_of_week        SMALLINT[]      NULL,
+	days_of_week        INTEGER[]       NULL,
 	start_time          TIME            NOT NULL,
 	end_time            TIME            NOT NULL,
 	until_date          DATE            NULL,
@@ -85,7 +85,7 @@ CREATE TABLE root.group_schedule_rules (
 		OR (
 			days_of_week IS NOT NULL
 			AND cardinality(days_of_week) >= 1
-			AND days_of_week <@ ARRAY[1::SMALLINT, 2::SMALLINT, 3::SMALLINT, 4::SMALLINT, 5::SMALLINT, 6::SMALLINT, 7::SMALLINT]
+			AND days_of_week <@ ARRAY[1, 2, 3, 4, 5, 6, 7]
 		)
 	),
 	CONSTRAINT group_schedule_rules_note_len_check CHECK (

@@ -140,14 +140,14 @@ func TestGroupService_CreateGroupScheduleRuleV1_WeeklySuccess(t *testing.T) {
 	mock := &mockGroupRepository{
 		createGroupScheduleRuleV1Func: func(ctx context.Context, params database.CreateGroupScheduleRuleV1Params) (database.RootGroupScheduleRule, error) {
 			require.Equal(t, "weekly", params.PRecurrence)
-			require.Equal(t, []int64{1, 3}, params.PDaysOfWeek)
+			require.Equal(t, []int32{1, 3}, params.PDaysOfWeek)
 			return database.RootGroupScheduleRule{
 				ID:         7,
 				GroupID:    params.PGroupID,
 				Recurrence: database.RootGroupScheduleRecurrenceWeekly,
 				StartTime:  groupRuleStart.Time,
 				EndTime:    groupRuleEnd.Time,
-				DaysOfWeek: []int64{1, 3},
+				DaysOfWeek: []int32{1, 3},
 				CreatedAt:  now,
 				UpdatedAt:  now,
 			}, nil

@@ -137,7 +137,7 @@ DECLARE
 	v_parts TEXT[] := ARRAY[]::TEXT[];
 	v_rule RECORD;
 	v_dow_labels TEXT[] := ARRAY['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-	v_dows SMALLINT[];
+	v_dows INTEGER[];
 	v_dow SMALLINT;
 	v_label_parts TEXT[] := ARRAY[]::TEXT[];
 	v_time TEXT;

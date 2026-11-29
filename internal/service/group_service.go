@@ -319,7 +319,7 @@ func prepareScheduleRuleParams(
 		if err := model.ValidateScheduleRuleDays(days); err != nil {
 			return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
 		}
-		params.PDaysOfWeek = intSliceToInt64(days)
+		params.PDaysOfWeek = intSliceToInt32(days)
 	case "once":
 		if onceDate == nil || onceDate.Time.IsZero() {
 			return database.CreateGroupScheduleRuleV1Params{}, ErrGroupScheduleRuleValidation
@@ -338,10 +338,10 @@ func prepareScheduleRuleParams(
 	return params, nil
 }
 
-func intSliceToInt64(values []int) []int64 {
-	out := make([]int64, 0, len(values))
+func intSliceToInt32(values []int) []int32 {
+	out := make([]int32, 0, len(values))
 	for _, v := range values {
-		out = append(out, int64(v))
+		out = append(out, int32(v))
 	}
 	return out
 }

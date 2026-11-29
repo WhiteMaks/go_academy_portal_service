@@ -1,7 +1,7 @@
 CREATE OR REPLACE FUNCTION root.validate_group_schedule_rule_fields_v1(
 	p_recurrence TEXT,
 	p_once_date DATE,
-	p_days_of_week SMALLINT[],
+	p_days_of_week INTEGER[],
 	p_start_time TIME,
 	p_end_time TIME,
 	p_until_date DATE
@@ -70,7 +70,7 @@ CREATE OR REPLACE FUNCTION root.create_group_schedule_rule_v1(
 	p_group_id BIGINT,
 	p_recurrence TEXT,
 	p_once_date DATE,
-	p_days_of_week SMALLINT[],
+	p_days_of_week INTEGER[],
 	p_start_time TIME,
 	p_end_time TIME,
 	p_until_date DATE,
@@ -142,7 +142,7 @@ CREATE OR REPLACE FUNCTION root.update_group_schedule_rule_v1(
 	p_rule_id BIGINT,
 	p_recurrence TEXT,
 	p_once_date DATE,
-	p_days_of_week SMALLINT[],
+	p_days_of_week INTEGER[],
 	p_start_time TIME,
 	p_end_time TIME,
 	p_until_date DATE,

@@ -58,7 +58,7 @@ func TestGroupScheduleRuleV1_CreateAndListWeekly(t *testing.T) {
 		PGroupID:    group.ID,
 		PRecurrence: "weekly",
 		POnceDate:   sql.NullTime{},
-		PDaysOfWeek: []int64{1, 3, 5},
+		PDaysOfWeek: []int32{1, 3, 5},
 		PStartTime:  start,
 		PEndTime:    end,
 		PUntilDate:  sql.NullTime{},
@@ -72,7 +72,7 @@ func TestGroupScheduleRuleV1_CreateAndListWeekly(t *testing.T) {
 		t.Fatalf("create schedule rule: %v", err)
 	}
 	require.Equal(t, RootGroupScheduleRecurrenceWeekly, created.Recurrence)
-	require.Equal(t, []int64{1, 3, 5}, created.DaysOfWeek)
+	require.Equal(t, []int32{1, 3, 5}, created.DaysOfWeek)
 
 	list, err := testQueries.GetGroupScheduleRulesV1(ctx, group.ID)
 	require.NoError(t, err, "list schedule rules")
