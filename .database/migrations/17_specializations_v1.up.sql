@@ -14,10 +14,9 @@ CREATE UNIQUE INDEX specializations_name_active_uidx
 	WHERE archived_at IS NULL;
 
 INSERT INTO root.specializations (name) VALUES
-	('Кикбоксинг'),
 	('Каратэ'),
+	('Кикбоксинг'),
 	('ММА'),
-	('ОФП'),
 	('Дзюдо');
 
 CREATE TABLE root.coach_specializations (
