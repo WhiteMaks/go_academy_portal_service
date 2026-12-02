@@ -1,26 +1,15 @@
 CREATE OR REPLACE FUNCTION root.athletes_search_matches_v1(p_row root.athletes, p_q TEXT)
 RETURNS BOOLEAN AS $$
-DECLARE
-	v_q TEXT;
-	v_digits_q TEXT;
-	v_phone_digits TEXT;
 BEGIN
-	v_q := btrim(coalesce(p_q, ''));
-	IF v_q = '' THEN
-		RETURN TRUE;
-	END IF;
-
-	v_digits_q := regexp_replace(v_q, '[^\d]', '', 'g');
-	v_phone_digits := regexp_replace(p_row.phone, '[^\d]', '', 'g');
-
-	RETURN
-		p_row.last_name ILIKE '%' || v_q || '%'
-		OR p_row.first_name ILIKE '%' || v_q || '%'
-		OR (p_row.patronymic IS NOT NULL AND p_row.patronymic ILIKE '%' || v_q || '%')
-		OR (v_digits_q <> '' AND v_phone_digits LIKE '%' || v_digits_q || '%')
-		OR to_char(p_row.birth_date, 'DD.MM.YYYY') ILIKE '%' || v_q || '%'
-		OR to_char(p_row.birth_date, 'YYYY-MM-DD') ILIKE '%' || v_q || '%'
-		OR to_char(p_row.birth_date, 'YYYY') ILIKE '%' || v_q || '%';
+	RETURN root.person_search_query_matches_v1(
+		p_row.last_name,
+		p_row.first_name,
+		p_row.patronymic,
+		p_row.phone,
+		p_row.birth_date,
+		NULL,
+		p_q
+	);
 END;
 $$ LANGUAGE plpgsql IMMUTABLE;
 

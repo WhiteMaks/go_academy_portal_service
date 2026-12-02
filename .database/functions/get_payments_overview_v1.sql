@@ -55,9 +55,15 @@ BEGIN
 			)
 			AND (
 				p_q IS NULL OR btrim(p_q) = ''
-				OR a.last_name ILIKE '%' || btrim(p_q) || '%'
-				OR a.first_name ILIKE '%' || btrim(p_q) || '%'
-				OR COALESCE(a.patronymic, '') ILIKE '%' || btrim(p_q) || '%'
+				OR root.person_search_query_matches_v1(
+					a.last_name,
+					a.first_name,
+					a.patronymic,
+					a.phone,
+					a.birth_date,
+					NULL,
+					btrim(p_q)
+				)
 			)
 	),
 	segments AS (
