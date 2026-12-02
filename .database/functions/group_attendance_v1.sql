@@ -46,11 +46,14 @@ CREATE OR REPLACE FUNCTION root.upsert_group_attendance_v1(
 	p_session_id BIGINT,
 	p_marks root.group_attendance_mark_input_v1[]
 )
-RETURNS SETOF root.group_attendance_mark_row_v1 AS $$
-DECLARE
+RETURNS SETOF root.group_attendance_upsert_item_v1 AS $$
+	DECLARE
 	mark root.group_attendance_mark_input_v1;
 	v_athlete_id BIGINT;
 	v_session root.training_sessions%ROWTYPE;
+	v_updated_at TIMESTAMPTZ;
+	v_prev_status root.attendance_status;
+	v_charge root.attendance_charge_result_v1;
 BEGIN
 	IF p_session_id IS NULL OR p_session_id <= 0 THEN
 		RAISE EXCEPTION 'session_id is required' USING ERRCODE = '22023';
@@ -73,7 +76,16 @@ BEGIN
 
 	IF p_marks IS NULL OR cardinality(p_marks) = 0 THEN
 		RETURN QUERY
-		SELECT * FROM root.get_group_attendance_v1(p_group_id, p_session_id);
+		SELECT
+			'mark'::TEXT,
+			m.athlete_id,
+			m.status,
+			m.updated_at,
+			NULL::TEXT,
+			NULL::TEXT
+		FROM root.group_attendance_marks m
+		WHERE m.session_id = p_session_id
+		ORDER BY m.athlete_id;
 		RETURN;
 	END IF;
 
@@ -98,21 +110,43 @@ BEGIN
 			RAISE EXCEPTION 'athlete is not in group for attendance' USING ERRCODE = '22023';
 		END IF;
 
+		SELECT m.status
+		INTO v_prev_status
+		FROM root.group_attendance_marks m
+		WHERE m.session_id = p_session_id AND m.athlete_id = v_athlete_id;
+
 		INSERT INTO root.group_attendance_marks (session_id, athlete_id, status, updated_at)
 		VALUES (p_session_id, v_athlete_id, mark.status, now())
 		ON CONFLICT ON CONSTRAINT group_attendance_marks_session_athlete_unique
 		DO UPDATE SET
 			status = EXCLUDED.status,
-			updated_at = now();
-	END LOOP;
+			updated_at = now()
+		RETURNING updated_at INTO v_updated_at;
 
-	RETURN QUERY
-	SELECT
-		m.athlete_id,
-		m.status,
-		m.updated_at
-	FROM root.group_attendance_marks m
-	WHERE m.session_id = p_session_id
-	ORDER BY m.athlete_id;
+		RETURN QUERY
+		SELECT 'mark'::TEXT, v_athlete_id, mark.status, v_updated_at, NULL::TEXT, NULL::TEXT;
+
+		FOR v_charge IN
+			SELECT *
+			FROM root.apply_attendance_charge_v1(
+				v_athlete_id,
+				p_group_id,
+				v_session.occurrence_date,
+				mark.status,
+				v_prev_status
+			)
+		LOOP
+			IF v_charge.warning_code IS NOT NULL AND btrim(v_charge.warning_code) <> '' THEN
+				RETURN QUERY
+				SELECT
+					'warning'::TEXT,
+					v_athlete_id,
+					NULL::root.attendance_status,
+					v_updated_at,
+					v_charge.warning_code,
+					v_charge.warning_message;
+			END IF;
+		END LOOP;
+	END LOOP;
 END;
 $$ LANGUAGE plpgsql;

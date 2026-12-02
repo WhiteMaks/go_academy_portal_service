@@ -47,15 +47,35 @@ func TestGroupController_CreateGroupV1_201(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePostRequest(route.ApiGroupV1, model.PostGroupV1Request{
-		Name:    "Дзюдо 10–12",
-		CoachID: 1,
-		HallID:  2,
+		Name:             "Дзюдо 10–12",
+		CoachID:          1,
+		HallID:           2,
+		SpecializationID: 1,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).CreateGroupV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).CreateGroupV1(testContext)
 
 	require.Equal(t, http.StatusCreated, recorder.Code)
+}
+
+func TestGroupController_CreateGroupV1_400_missingSpecializationID(t *testing.T) {
+	groupMock := &mockGroupService{}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	body := []byte(`{"name":"Группа","coach_id":1,"hall_id":2}`)
+	testContext.Request = httptest.NewRequest(http.MethodPost, route.ApiGroupV1, bytes.NewReader(body))
+	testContext.Request.Header.Set("Content-Type", "application/json")
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).CreateGroupV1(testContext)
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
 
 func TestGroupController_CreateGroupV1_400_bind(t *testing.T) {
@@ -73,7 +93,7 @@ func TestGroupController_CreateGroupV1_400_bind(t *testing.T) {
 	testContext.Request.Header.Set("Content-Type", "application/json")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).CreateGroupV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).CreateGroupV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
@@ -89,13 +109,14 @@ func TestGroupController_CreateGroupV1_403(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePostRequest(route.ApiGroupV1, model.PostGroupV1Request{
-		Name:    "Группа",
-		CoachID: 1,
-		HallID:  2,
+		Name:             "Группа",
+		CoachID:          1,
+		HallID:           2,
+		SpecializationID: 1,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("coach", string(database.RootUserRoleCoach), time.Minute))
 
-	NewGroupController(groupMock, userMock).CreateGroupV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).CreateGroupV1(testContext)
 
 	require.Equal(t, http.StatusForbidden, recorder.Code)
 }
@@ -115,14 +136,15 @@ func TestGroupController_UpdateGroupV1_409_nameConflict(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePutRequest(route.ApiGroupByIDV1, model.PutGroupV1Request{
-		Name:           "Дубль",
-		CoachID:        1,
-		ActivityStatus: "active",
+		Name:             "Дубль",
+		CoachID:          1,
+		SpecializationID: 1,
+		ActivityStatus:   "active",
 	})
 	testContext.Params = gin.Params{{Key: "id", Value: "1"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).UpdateGroupV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).UpdateGroupV1(testContext)
 
 	require.Equal(t, http.StatusConflict, recorder.Code)
 }
@@ -142,14 +164,15 @@ func TestGroupController_UpdateGroupV1_400_inactiveHall(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePutRequest(route.ApiGroupByIDV1, model.PutGroupV1Request{
-		Name:           "Группа",
-		CoachID:        1,
-		ActivityStatus: "active",
+		Name:             "Группа",
+		CoachID:          1,
+		SpecializationID: 1,
+		ActivityStatus:   "active",
 	})
 	testContext.Params = gin.Params{{Key: "id", Value: "1"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).UpdateGroupV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).UpdateGroupV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
@@ -172,7 +195,7 @@ func TestGroupController_AddGroupMemberV1_409_duplicate(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "1"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).AddGroupMemberV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).AddGroupMemberV1(testContext)
 
 	require.Equal(t, http.StatusConflict, recorder.Code)
 }
@@ -199,7 +222,7 @@ func TestGroupController_CreateGroupScheduleRuleV1_400_weeklyValidation(t *testi
 	testContext.Params = gin.Params{{Key: "id", Value: "1"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).CreateGroupScheduleRuleV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).CreateGroupScheduleRuleV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
@@ -217,7 +240,7 @@ func TestGroupController_GetGroupsV1_400_limit(t *testing.T) {
 	testContext.Request = httptest.NewRequest(http.MethodGet, route.ApiGroupsV1+"?limit=25", nil)
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).GetGroupsV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).GetGroupsV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }

@@ -46,3 +46,14 @@ FROM root.update_athlete_v1(
     sqlc.narg('p_note'),
     sqlc.arg('p_activity_status')
 );
+
+-- name: ListAthleteMemberGroupsV1 :many
+SELECT
+    g.id::bigint AS id,
+    g.name::varchar AS name
+FROM root.group_members gm
+INNER JOIN root.groups g ON g.id = gm.group_id
+WHERE gm.athlete_id = sqlc.arg('p_athlete_id')
+    AND g.archived_at IS NULL
+    AND g.activity_status = 'active'
+ORDER BY g.name ASC, g.id ASC;

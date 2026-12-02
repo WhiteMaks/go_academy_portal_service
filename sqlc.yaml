@@ -20,3 +20,28 @@ sql:
                 emit_prepared_queries: false
                 emit_interface: true
                 emit_exact_table_names: false
+                overrides:
+                    - column: "*.pricing_group_id"
+                      go_type:
+                          import: database/sql
+                          type: NullInt64
+                    - column: "*.monthly_amount_cents"
+                      go_type:
+                          import: database/sql
+                          type: NullInt64
+                    - column: "*.session_amount_cents"
+                      go_type:
+                          import: database/sql
+                          type: NullInt64
+                    - column: "*.group_price_multiplier"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.valid_from"
+                      go_type:
+                          import: database/sql
+                          type: NullTime
+                    - column: "*.valid_until"
+                      go_type:
+                          import: database/sql
+                          type: NullTime

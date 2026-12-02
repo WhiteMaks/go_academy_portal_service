@@ -16,14 +16,15 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()
 
+	specID := testCreateSpecialization(t, ctx, "Karate "+suffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
-		PLastName:       "Att",
-		PFirstName:      suffix,
-		PBirthDate:      time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:          uniqueTestPhoneE164("+7901"),
-		PPatronymic:     sql.NullString{},
-		PSpecialization: "Karate",
-		PNote:           sql.NullString{},
+		PLastName:          "Att",
+		PFirstName:         suffix,
+		PBirthDate:         time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
+		PPhone:             uniqueTestPhoneE164("+7901"),
+		PPatronymic:        sql.NullString{},
+		PSpecializationIds: []int64{specID},
+		PNote:              sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -43,12 +44,18 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName:      "Group " + suffix,
-		PCoachID:   coach.ID,
-		PHallID:    hall.ID,
-		PDirection: sql.NullString{},
-		PAgeLabel:  sql.NullString{},
-		PNote:      sql.NullString{},
+		PName:             "Group " + suffix,
+		PCoachID:          coach.ID,
+		PHallID:           hall.ID,
+		PSpecializationID: specID,
+		PAgeLabel:         sql.NullString{},
+		PNote:             sql.NullString{},
+	})
+	require.NoError(t, err)
+
+	_, err = testQueries.SetGroupPricingV1(ctx, SetGroupPricingV1Params{
+		PGroupID: group.ID, PMonthlyDefaultCents: 300000, PSessionDefaultCents: 50000,
+		PEffectiveFrom: sql.NullTime{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
 	})
 	require.NoError(t, err)
 
@@ -127,8 +134,9 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	require.Len(t, saved, 1)
-	require.Equal(t, RootAttendanceStatusPresent, saved[0].Status)
+	require.NotEmpty(t, saved)
+	require.Equal(t, "mark", saved[0].ItemType)
+	require.Equal(t, string(RootAttendanceStatusPresent), saved[0].Status)
 
 	updated, err := testQueries.UpsertGroupAttendanceV1(ctx, UpsertGroupAttendanceV1Params{
 		PGroupID:   group.ID,
@@ -139,7 +147,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	require.Len(t, updated, 2)
+	require.GreaterOrEqual(t, len(updated), 2)
 
 	loaded, err := testQueries.GetGroupAttendanceV1(ctx, GetGroupAttendanceV1Params{
 		PGroupID:   group.ID,

@@ -2,53 +2,58 @@ package model
 
 import "time"
 
+type CoachSpecializationEmbedV1 struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 type PostCoachV1Request struct {
-	LastName       string   `json:"last_name" binding:"required,min=1,coach_name_max"`
-	FirstName      string   `json:"first_name" binding:"required,min=1,coach_name_max"`
-	Patronymic     *string  `json:"patronymic,omitempty" binding:"omitempty,min=1,coach_name_max"`
-	BirthDate      DateOnly `json:"birth_date" binding:"required"`
-	Phone          string   `json:"phone" binding:"required,e164"`
-	Specialization string   `json:"specialization" binding:"required,min=1,coach_specialization_max"`
-	Note           *string  `json:"note,omitempty" binding:"omitempty,coach_note_max"`
+	LastName          string   `json:"last_name" binding:"required,min=1,coach_name_max"`
+	FirstName         string   `json:"first_name" binding:"required,min=1,coach_name_max"`
+	Patronymic        *string  `json:"patronymic,omitempty" binding:"omitempty,min=1,coach_name_max"`
+	BirthDate         DateOnly `json:"birth_date" binding:"required"`
+	Phone             string   `json:"phone" binding:"required,e164"`
+	SpecializationIDs []int64  `json:"specialization_ids" binding:"required,min=1,coach_specialization_ids_max,dive,gt=0"`
+	Note              *string  `json:"note,omitempty" binding:"omitempty,coach_note_max"`
 }
 
 type PutCoachV1Request struct {
-	LastName       string   `json:"last_name" binding:"required,min=1,coach_name_max"`
-	FirstName      string   `json:"first_name" binding:"required,min=1,coach_name_max"`
-	Patronymic     *string  `json:"patronymic,omitempty" binding:"omitempty,min=1,coach_name_max"`
-	BirthDate      DateOnly `json:"birth_date" binding:"required"`
-	Phone          string   `json:"phone" binding:"required,e164"`
-	Specialization string   `json:"specialization" binding:"required,min=1,coach_specialization_max"`
-	Note           *string  `json:"note,omitempty" binding:"omitempty,coach_note_max"`
-	ActivityStatus string   `json:"activity_status" binding:"required,oneof=active inactive"`
+	LastName          string   `json:"last_name" binding:"required,min=1,coach_name_max"`
+	FirstName         string   `json:"first_name" binding:"required,min=1,coach_name_max"`
+	Patronymic        *string  `json:"patronymic,omitempty" binding:"omitempty,min=1,coach_name_max"`
+	BirthDate         DateOnly `json:"birth_date" binding:"required"`
+	Phone             string   `json:"phone" binding:"required,e164"`
+	SpecializationIDs []int64  `json:"specialization_ids" binding:"required,min=1,coach_specialization_ids_max,dive,gt=0"`
+	Note              *string  `json:"note,omitempty" binding:"omitempty,coach_note_max"`
+	ActivityStatus    string   `json:"activity_status" binding:"required,oneof=active inactive"`
 }
 
-// AsCreateShape returns the shared card fields for create/update validation helpers.
 func (r PutCoachV1Request) AsCreateShape() PostCoachV1Request {
 	return PostCoachV1Request{
-		LastName:       r.LastName,
-		FirstName:      r.FirstName,
-		Patronymic:     r.Patronymic,
-		BirthDate:      r.BirthDate,
-		Phone:          r.Phone,
-		Specialization: r.Specialization,
-		Note:           r.Note,
+		LastName:          r.LastName,
+		FirstName:         r.FirstName,
+		Patronymic:        r.Patronymic,
+		BirthDate:         r.BirthDate,
+		Phone:             r.Phone,
+		SpecializationIDs: r.SpecializationIDs,
+		Note:              r.Note,
 	}
 }
 
 type CoachV1Response struct {
-	ID             int64      `json:"id"`
-	LastName       string     `json:"last_name"`
-	FirstName      string     `json:"first_name"`
-	Patronymic     *string    `json:"patronymic,omitempty"`
-	BirthDate      DateOnly   `json:"birth_date"`
-	Phone          string     `json:"phone"`
-	Specialization string     `json:"specialization"`
-	Note           *string    `json:"note,omitempty"`
-	ActivityStatus string     `json:"activity_status"`
-	ArchivedAt     *time.Time `json:"archived_at,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	ID                int64                        `json:"id"`
+	LastName          string                       `json:"last_name"`
+	FirstName         string                       `json:"first_name"`
+	Patronymic        *string                      `json:"patronymic,omitempty"`
+	BirthDate         DateOnly                     `json:"birth_date"`
+	Phone             string                       `json:"phone"`
+	SpecializationIDs []int64                      `json:"specialization_ids"`
+	Specializations   []CoachSpecializationEmbedV1 `json:"specializations"`
+	Note              *string                      `json:"note,omitempty"`
+	ActivityStatus    string                       `json:"activity_status"`
+	ArchivedAt        *time.Time                   `json:"archived_at,omitempty"`
+	CreatedAt         time.Time                    `json:"created_at"`
+	UpdatedAt         time.Time                    `json:"updated_at"`
 }
 
 type GetCoachesV1Query struct {

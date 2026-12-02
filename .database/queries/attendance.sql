@@ -14,9 +14,12 @@ FROM (
 
 -- name: UpsertGroupAttendanceV1 :many
 SELECT
+    (row).item_type::text AS item_type,
     (row).athlete_id::bigint AS athlete_id,
-    (row).status::root.attendance_status AS status,
-    (row).updated_at::timestamptz AS updated_at
+    CASE WHEN (row).status IS NULL THEN '' ELSE (row).status::text END AS status,
+    (row).updated_at::timestamptz AS updated_at,
+    COALESCE((row).warning_code, '')::text AS warning_code,
+    COALESCE((row).warning_message, '')::text AS warning_message
 FROM (
     SELECT
         unnest

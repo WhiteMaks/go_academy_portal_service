@@ -17,6 +17,13 @@ type GetGroupAttendanceV1Query struct {
 	SessionID int64 `form:"session_id" binding:"required,gt=0"`
 }
 
+type AthletePaymentAlertV1 struct {
+	AthleteID int64  `json:"athlete_id"`
+	Code      string `json:"code"`
+	Label     string `json:"label"`
+	Detail    string `json:"detail,omitempty"`
+}
+
 type GetGroupAttendanceV1Response struct {
 	GroupID        int64                      `json:"group_id"`
 	SessionID      int64                      `json:"session_id"`
@@ -25,6 +32,8 @@ type GetGroupAttendanceV1Response struct {
 	StartTime      TimeOnly                   `json:"start_time"`
 	EndTime        TimeOnly                   `json:"end_time"`
 	Marks          []AttendanceMarkResponseV1 `json:"marks"`
+	PaymentAlerts  []AthletePaymentAlertV1    `json:"payment_alerts,omitempty"`
+	Warnings       []AttendanceWarningV1      `json:"warnings,omitempty"`
 }
 
 type PutGroupAttendanceV1Request struct {

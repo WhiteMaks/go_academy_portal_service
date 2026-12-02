@@ -30,17 +30,22 @@ type GroupController interface {
 
 	GetGroupAttendanceV1(ctx *gin.Context)
 	PutGroupAttendanceV1(ctx *gin.Context)
+
+	GetGroupPricingV1(ctx *gin.Context)
+	PutGroupPricingV1(ctx *gin.Context)
 }
 
 type groupController struct {
-	groupService service.GroupService
-	userService  service.UserService
+	groupService   service.GroupService
+	paymentService service.PaymentService
+	userService    service.UserService
 }
 
-func NewGroupController(groupService service.GroupService, userService service.UserService) GroupController {
+func NewGroupController(groupService service.GroupService, paymentService service.PaymentService, userService service.UserService) GroupController {
 	return &groupController{
-		groupService: groupService,
-		userService:  userService,
+		groupService:   groupService,
+		paymentService: paymentService,
+		userService:    userService,
 	}
 }
 
@@ -309,6 +314,45 @@ func (c *groupController) DeleteGroupScheduleRuleV1(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, service.PrepareEmptyResponse())
+}
+
+func (c *groupController) GetGroupPricingV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	response, err := c.paymentService.GetGroupPricingV1(ctx.Request.Context(), groupID)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *groupController) PutGroupPricingV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var request model.PutGroupPricingV1Request
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapPaymentBindError(err)))
+		return
+	}
+	response, err := c.paymentService.PutGroupPricingV1(ctx.Request.Context(), groupID, request)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
 }
 
 func (c *groupController) requireAdmin(ctx *gin.Context) bool {

@@ -19,7 +19,9 @@ BEGIN
 		g.name,
 		g.coach_id,
 		g.hall_id,
-		g.direction,
+		g.specialization_id,
+		s.name,
+		(s.archived_at IS NOT NULL),
 		g.age_label,
 		g.note,
 		g.activity_status,
@@ -45,6 +47,7 @@ BEGIN
 	INNER JOIN root.coaches c ON c.id = g.coach_id
 	INNER JOIN root.halls h ON h.id = g.hall_id
 	LEFT JOIN root.branches b ON b.id = h.branch_id
+	INNER JOIN root.specializations s ON s.id = g.specialization_id
 	WHERE g.id = p_id
 		AND g.archived_at IS NULL;
 

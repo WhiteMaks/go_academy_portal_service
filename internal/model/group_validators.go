@@ -21,7 +21,6 @@ func RegisterGroupBindingValidatorsFromGin() error {
 func RegisterGroupBindingValidators(v *validator.Validate) error {
 	tags := map[string]validator.Func{
 		"group_name_max":            validateGroupNameMax,
-		"group_direction_max":       validateGroupDirectionMax,
 		"group_age_label_max":       validateGroupAgeLabelMax,
 		"group_note_max":            validateGroupNoteMax,
 		"groups_search_q_max":       validateGroupsSearchQMax,
@@ -71,10 +70,6 @@ func validateGroupNameMax(fl validator.FieldLevel) bool {
 	return utf8.RuneCountInString(strings.TrimSpace(s)) <= GroupNameMaxLen
 }
 
-func validateGroupDirectionMax(fl validator.FieldLevel) bool {
-	return optionalStringMax(fl, GroupDirectionMaxLen)
-}
-
 func validateGroupAgeLabelMax(fl validator.FieldLevel) bool {
 	return optionalStringMax(fl, GroupAgeLabelMaxLen)
 }
@@ -116,8 +111,8 @@ func ValidateGroupCreateFieldLengths(req PostGroupV1Request) error {
 	if runeLen(strings.TrimSpace(req.Name)) > GroupNameMaxLen {
 		return errors.New("group field too long")
 	}
-	if req.Direction != nil && runeLen(strings.TrimSpace(*req.Direction)) > GroupDirectionMaxLen {
-		return errors.New("group field too long")
+	if req.SpecializationID <= 0 {
+		return errors.New("specialization_id required")
 	}
 	if req.AgeLabel != nil && runeLen(strings.TrimSpace(*req.AgeLabel)) > GroupAgeLabelMaxLen {
 		return errors.New("group field too long")

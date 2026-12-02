@@ -4,7 +4,7 @@ FROM root.create_group_v1(
     sqlc.arg('p_name'),
     sqlc.arg('p_coach_id'),
     sqlc.arg('p_hall_id'),
-    sqlc.narg('p_direction'),
+    sqlc.arg('p_specialization_id'),
     sqlc.narg('p_age_label'),
     sqlc.narg('p_note')
 );
@@ -15,7 +15,9 @@ SELECT
     (row).name::varchar AS name,
     (row).coach_id::bigint AS coach_id,
     (row).hall_id::bigint AS hall_id,
-    (row).direction AS direction,
+    (row).specialization_id::bigint AS specialization_id,
+    (row).specialization_name AS specialization_name,
+    (row).specialization_archived::boolean AS specialization_archived,
     (row).age_label AS age_label,
     (row).note AS note,
     (row).activity_status::root.group_activity_status AS activity_status,
@@ -39,6 +41,7 @@ FROM (
         sqlc.narg('p_q'),
         sqlc.narg('p_coach_id'),
         sqlc.narg('p_hall_id'),
+        sqlc.narg('p_specialization_id'),
         sqlc.narg('p_activity_status'),
         sqlc.narg('p_limit'),
         sqlc.narg('p_offset')
@@ -50,6 +53,7 @@ SELECT root.count_groups_v1(
     sqlc.narg('p_q'),
     sqlc.narg('p_coach_id'),
     sqlc.narg('p_hall_id'),
+    sqlc.narg('p_specialization_id'),
     sqlc.narg('p_activity_status')
 );
 
@@ -59,7 +63,9 @@ SELECT
     (row).name::varchar AS name,
     (row).coach_id::bigint AS coach_id,
     (row).hall_id::bigint AS hall_id,
-    (row).direction AS direction,
+    (row).specialization_id::bigint AS specialization_id,
+    (row).specialization_name AS specialization_name,
+    (row).specialization_archived::boolean AS specialization_archived,
     (row).age_label AS age_label,
     (row).note AS note,
     (row).activity_status::root.group_activity_status AS activity_status,
@@ -86,7 +92,7 @@ FROM root.update_group_v1(
     sqlc.arg('p_id'),
     sqlc.arg('p_name'),
     sqlc.arg('p_coach_id'),
-    sqlc.narg('p_direction'),
+    sqlc.arg('p_specialization_id'),
     sqlc.narg('p_age_label'),
     sqlc.narg('p_note'),
     sqlc.arg('p_activity_status')

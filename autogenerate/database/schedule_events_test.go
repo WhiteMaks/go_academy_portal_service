@@ -13,14 +13,15 @@ func TestScheduleEventsV1_WeeklyExpansion(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()
 
+	specID := testCreateSpecialization(t, ctx, "MMA "+suffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
-		PLastName:       "SchedEv",
-		PFirstName:      suffix,
-		PBirthDate:      time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:          uniqueTestPhoneE164("+7900"),
-		PPatronymic:     sql.NullString{},
-		PSpecialization: "MMA",
-		PNote:           sql.NullString{},
+		PLastName:          "SchedEv",
+		PFirstName:         suffix,
+		PBirthDate:         time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
+		PPhone:             uniqueTestPhoneE164("+7900"),
+		PPatronymic:        sql.NullString{},
+		PSpecializationIds: []int64{specID},
+		PNote:              sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -40,12 +41,12 @@ func TestScheduleEventsV1_WeeklyExpansion(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName:      "GroupEv " + suffix,
-		PCoachID:   coach.ID,
-		PHallID:    hall.ID,
-		PDirection: sql.NullString{},
-		PAgeLabel:  sql.NullString{},
-		PNote:      sql.NullString{},
+		PName:             "GroupEv " + suffix,
+		PCoachID:          coach.ID,
+		PHallID:           hall.ID,
+		PSpecializationID: specID,
+		PAgeLabel:         sql.NullString{},
+		PNote:             sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -86,14 +87,15 @@ func TestScheduleEventsV1_UntilDateExcludesFuture(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()
 
+	specID2 := testCreateSpecialization(t, ctx, "MMA2 "+suffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
-		PLastName:       "Until",
-		PFirstName:      suffix,
-		PBirthDate:      time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:          uniqueTestPhoneE164("+7901"),
-		PPatronymic:     sql.NullString{},
-		PSpecialization: "MMA",
-		PNote:           sql.NullString{},
+		PLastName:          "Until",
+		PFirstName:         suffix,
+		PBirthDate:         time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
+		PPhone:             uniqueTestPhoneE164("+7901"),
+		PPatronymic:        sql.NullString{},
+		PSpecializationIds: []int64{specID2},
+		PNote:              sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -113,12 +115,12 @@ func TestScheduleEventsV1_UntilDateExcludesFuture(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName:      "GroupUntil " + suffix,
-		PCoachID:   coach.ID,
-		PHallID:    hall.ID,
-		PDirection: sql.NullString{},
-		PAgeLabel:  sql.NullString{},
-		PNote:      sql.NullString{},
+		PName:             "GroupUntil " + suffix,
+		PCoachID:          coach.ID,
+		PHallID:           hall.ID,
+		PSpecializationID: specID2,
+		PAgeLabel:         sql.NullString{},
+		PNote:             sql.NullString{},
 	})
 	require.NoError(t, err)
 

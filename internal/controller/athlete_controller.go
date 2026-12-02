@@ -19,16 +19,21 @@ type AthleteController interface {
 	GetAthletesV1(ctx *gin.Context)
 	GetAthleteV1(ctx *gin.Context)
 	UpdateAthleteV1(ctx *gin.Context)
+	GetAthleteBillingProfileV1(ctx *gin.Context)
+	PatchAthleteBillingProfileV1(ctx *gin.Context)
+	GetAthleteWalletV1(ctx *gin.Context)
 }
 
 type athleteController struct {
 	athleteService service.AthleteService
+	paymentService service.PaymentService
 	userService    service.UserService
 }
 
-func NewAthleteController(athleteService service.AthleteService, userService service.UserService) AthleteController {
+func NewAthleteController(athleteService service.AthleteService, paymentService service.PaymentService, userService service.UserService) AthleteController {
 	return &athleteController{
 		athleteService: athleteService,
+		paymentService: paymentService,
 		userService:    userService,
 	}
 }
@@ -116,6 +121,67 @@ func (c *athleteController) UpdateAthleteV1(ctx *gin.Context) {
 		return
 	}
 
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) GetAthleteBillingProfileV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	response, err := c.paymentService.GetAthleteBillingProfileV1(ctx.Request.Context(), id)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) GetAthleteWalletV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	var query model.GetAthleteWalletV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapPaymentBindError(err)))
+		return
+	}
+	response, err := c.paymentService.GetAthleteWalletV1(ctx.Request.Context(), id, query)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) PatchAthleteBillingProfileV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	var request model.PatchAthleteBillingProfileV1Request
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapPaymentBindError(err)))
+		return
+	}
+	response, err := c.paymentService.PatchAthleteBillingProfileV1(ctx.Request.Context(), id, request)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
 	ctx.JSON(http.StatusOK, response)
 }
 

@@ -1,0 +1,1 @@
+-- Superseded by migration 19 (wallet greenfield). Intentionally empty.

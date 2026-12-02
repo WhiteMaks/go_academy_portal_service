@@ -1,9 +1,12 @@
+DROP FUNCTION IF EXISTS root.create_coach_v1(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, DATE);
+DROP FUNCTION IF EXISTS root.create_coach_v1(TEXT, TEXT, TEXT, TEXT, BIGINT[], TEXT, DATE);
+
 CREATE OR REPLACE FUNCTION root.create_coach_v1(
 	p_last_name TEXT,
 	p_first_name TEXT,
 	p_patronymic TEXT,
 	p_phone TEXT,
-	p_specialization TEXT,
+	p_specialization_ids BIGINT[],
 	p_note TEXT,
 	p_birth_date DATE
 )
@@ -13,7 +16,6 @@ DECLARE
 	v_first_name TEXT;
 	v_patronymic TEXT;
 	v_phone TEXT;
-	v_specialization TEXT;
 	v_note TEXT;
 	new_coach root.coaches;
 BEGIN
@@ -33,14 +35,6 @@ BEGIN
 
 	v_phone := root.normalize_phone_e164_v1(p_phone);
 
-	v_specialization := btrim(coalesce(p_specialization, ''));
-	IF v_specialization = '' THEN
-		RAISE EXCEPTION 'specialization is required' USING ERRCODE = '22023';
-	END IF;
-	IF char_length(v_specialization) > 200 THEN
-		RAISE EXCEPTION 'specialization value too long' USING ERRCODE = '22023';
-	END IF;
-
 	v_note := NULLIF(btrim(coalesce(p_note, '')), '');
 	IF v_note IS NOT NULL AND char_length(v_note) > 2000 THEN
 		RAISE EXCEPTION 'note value too long' USING ERRCODE = '22023';
@@ -59,7 +53,6 @@ BEGIN
 			first_name,
 			patronymic,
 			phone,
-			specialization,
 			note,
 			activity_status,
 			birth_date
@@ -69,7 +62,6 @@ BEGIN
 			v_first_name,
 			v_patronymic,
 			v_phone,
-			v_specialization,
 			v_note,
 			'active',
 			p_birth_date
@@ -79,6 +71,8 @@ BEGIN
 		WHEN unique_violation THEN
 			RAISE EXCEPTION 'coach with the same phone already exists' USING ERRCODE = '23505';
 	END;
+
+	PERFORM root.replace_coach_specializations_v1(new_coach.id, p_specialization_ids);
 
 	RETURN new_coach;
 END;

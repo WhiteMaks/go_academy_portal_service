@@ -64,14 +64,13 @@ CREATE OR REPLACE FUNCTION root.create_group_v1(
 	p_name TEXT,
 	p_coach_id BIGINT,
 	p_hall_id BIGINT,
-	p_direction TEXT,
+	p_specialization_id BIGINT,
 	p_age_label TEXT,
 	p_note TEXT
 )
 RETURNS root.groups AS $$
 DECLARE
 	v_name TEXT;
-	v_direction TEXT;
 	v_age_label TEXT;
 	v_note TEXT;
 	new_group root.groups;
@@ -86,11 +85,7 @@ BEGIN
 
 	PERFORM root.assert_group_coach_v1(p_coach_id, TRUE);
 	PERFORM root.assert_group_hall_v1(p_hall_id, TRUE);
-
-	v_direction := NULLIF(btrim(coalesce(p_direction, '')), '');
-	IF v_direction IS NOT NULL AND char_length(v_direction) > 100 THEN
-		RAISE EXCEPTION 'direction value too long' USING ERRCODE = '22023';
-	END IF;
+	PERFORM root.assert_specialization_assignable_v1(p_specialization_id, NULL, TRUE);
 
 	v_age_label := NULLIF(btrim(coalesce(p_age_label, '')), '');
 	IF v_age_label IS NOT NULL AND char_length(v_age_label) > 100 THEN
@@ -107,7 +102,7 @@ BEGIN
 			name,
 			coach_id,
 			hall_id,
-			direction,
+			specialization_id,
 			age_label,
 			note,
 			activity_status
@@ -116,7 +111,7 @@ BEGIN
 			v_name,
 			p_coach_id,
 			p_hall_id,
-			v_direction,
+			p_specialization_id,
 			v_age_label,
 			v_note,
 			'active'

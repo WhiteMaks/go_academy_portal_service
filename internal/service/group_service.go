@@ -49,11 +49,15 @@ type GroupService interface {
 }
 
 type groupService struct {
-	groupRepository repository.GroupRepository
+	groupRepository   repository.GroupRepository
+	paymentRepository repository.PaymentRepository
 }
 
-func NewGroupService(groupRepository repository.GroupRepository) GroupService {
-	return &groupService{groupRepository: groupRepository}
+func NewGroupService(groupRepository repository.GroupRepository, paymentRepository repository.PaymentRepository) GroupService {
+	return &groupService{
+		groupRepository:   groupRepository,
+		paymentRepository: paymentRepository,
+	}
 }
 
 func (s *groupService) CreateGroupV1(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error) {
@@ -96,6 +100,10 @@ func (s *groupService) GetGroupsV1(ctx context.Context, query model.GetGroupsV1Q
 	if query.HallID != nil {
 		listParams.PHallID = sql.NullInt64{Int64: *query.HallID, Valid: true}
 		countParams.PHallID = listParams.PHallID
+	}
+	if query.SpecializationID != nil {
+		listParams.PSpecializationID = sql.NullInt64{Int64: *query.SpecializationID, Valid: true}
+		countParams.PSpecializationID = listParams.PSpecializationID
 	}
 	if query.ActivityStatus != nil {
 		status := sql.NullString{String: strings.ToLower(strings.TrimSpace(*query.ActivityStatus)), Valid: true}
@@ -261,7 +269,9 @@ func (s *groupService) GetGroupAttendanceV1(ctx context.Context, groupID int64, 
 		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
 	}
 
-	return buildGroupAttendanceV1Response(session, rows), nil
+	resp := buildGroupAttendanceV1Response(session, rows)
+	resp.PaymentAlerts, _ = s.loadPaymentAlertsForGroup(ctx, groupID)
+	return resp, nil
 }
 
 func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error) {
@@ -291,11 +301,38 @@ func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, 
 		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
 	}
 
-	marks := make([]model.AttendanceMarkResponseV1, 0, len(rows))
-	for _, record := range rows {
-		marks = append(marks, mapAttendanceMarkRow(record.AthleteID, record.Status, record.UpdatedAt))
+	marks, warnings := parseUpsertAttendanceRows(rows)
+	resp := mapGroupAttendanceSessionResponseWithWarnings(session, marks, warnings)
+	resp.PaymentAlerts, _ = s.loadPaymentAlertsForGroup(ctx, groupID)
+	return resp, nil
+}
+
+func (s *groupService) loadPaymentAlertsForGroup(ctx context.Context, groupID int64) ([]model.AthletePaymentAlertV1, error) {
+	if s.paymentRepository == nil {
+		return nil, nil
 	}
-	return mapGroupAttendanceSessionResponse(session, marks), nil
+	members, err := s.groupRepository.GetGroupMembersV1(ctx, groupID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(members))
+	for _, member := range members {
+		ids = append(ids, member.AthleteID)
+	}
+	rows, err := s.paymentRepository.GetAthletePaymentAlertsV1(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	alerts := make([]model.AthletePaymentAlertV1, 0, len(rows))
+	for _, row := range rows {
+		alerts = append(alerts, model.AthletePaymentAlertV1{
+			AthleteID: row.AthleteID,
+			Code:      row.Code,
+			Label:     row.Label,
+			Detail:    row.Detail,
+		})
+	}
+	return alerts, nil
 }
 
 func prepareCreateGroupV1Params(request model.PostGroupV1Request) (database.CreateGroupV1Params, error) {
@@ -304,17 +341,17 @@ func prepareCreateGroupV1Params(request model.PostGroupV1Request) (database.Crea
 	}
 
 	name := strings.TrimSpace(request.Name)
-	if name == "" || request.CoachID <= 0 || request.HallID <= 0 {
+	if name == "" || request.CoachID <= 0 || request.HallID <= 0 || request.SpecializationID <= 0 {
 		return database.CreateGroupV1Params{}, ErrGroupValidation
 	}
 
 	return database.CreateGroupV1Params{
-		PName:      name,
-		PCoachID:   request.CoachID,
-		PHallID:    request.HallID,
-		PDirection: optionalTrimmedNullString(request.Direction),
-		PAgeLabel:  optionalTrimmedNullString(request.AgeLabel),
-		PNote:      optionalTrimmedNullString(request.Note),
+		PName:             name,
+		PCoachID:          request.CoachID,
+		PHallID:           request.HallID,
+		PSpecializationID: request.SpecializationID,
+		PAgeLabel:         optionalTrimmedNullString(request.AgeLabel),
+		PNote:             optionalTrimmedNullString(request.Note),
 	}, nil
 }
 
@@ -325,7 +362,7 @@ func prepareUpdateGroupV1Params(id int64, request model.PutGroupV1Request) (data
 	}
 
 	name := strings.TrimSpace(request.Name)
-	if name == "" || request.CoachID <= 0 {
+	if name == "" || request.CoachID <= 0 || request.SpecializationID <= 0 {
 		return database.UpdateGroupV1Params{}, ErrGroupValidation
 	}
 	activityStatus := strings.ToLower(strings.TrimSpace(request.ActivityStatus))
@@ -334,13 +371,13 @@ func prepareUpdateGroupV1Params(id int64, request model.PutGroupV1Request) (data
 	}
 
 	return database.UpdateGroupV1Params{
-		PID:             id,
-		PName:           name,
-		PCoachID:        request.CoachID,
-		PDirection:      optionalTrimmedNullString(request.Direction),
-		PAgeLabel:       optionalTrimmedNullString(request.AgeLabel),
-		PNote:           optionalTrimmedNullString(request.Note),
-		PActivityStatus: activityStatus,
+		PID:               id,
+		PName:             name,
+		PCoachID:          request.CoachID,
+		PSpecializationID: request.SpecializationID,
+		PAgeLabel:         optionalTrimmedNullString(request.AgeLabel),
+		PNote:             optionalTrimmedNullString(request.Note),
+		PActivityStatus:   activityStatus,
 	}, nil
 }
 
@@ -415,7 +452,9 @@ func mapEnrichedGroupRow(record database.GetGroupV1Row) model.GroupV1Response {
 		record.Name,
 		record.CoachID,
 		record.HallID,
-		record.Direction,
+		record.SpecializationID,
+		record.SpecializationName,
+		record.SpecializationArchived,
 		record.AgeLabel,
 		record.Note,
 		record.ActivityStatus,
@@ -441,7 +480,9 @@ func mapEnrichedGroupRowFromList(record database.GetGroupsV1Row) model.GroupV1Re
 		record.Name,
 		record.CoachID,
 		record.HallID,
-		record.Direction,
+		record.SpecializationID,
+		record.SpecializationName,
+		record.SpecializationArchived,
 		record.AgeLabel,
 		record.Note,
 		record.ActivityStatus,
@@ -465,7 +506,10 @@ func mapEnrichedGroupRowGeneric(
 	id int64,
 	name string,
 	coachID, hallID int64,
-	direction, ageLabel interface{},
+	specializationID int64,
+	specializationName interface{},
+	specializationArchived bool,
+	ageLabel interface{},
 	note interface{},
 	activityStatus database.RootGroupActivityStatus,
 	archivedAt interface{},
@@ -481,19 +525,21 @@ func mapEnrichedGroupRowGeneric(
 	branchName interface{},
 ) model.GroupV1Response {
 	response := model.GroupV1Response{
-		ID:              id,
-		Name:            name,
-		CoachID:         coachID,
-		HallID:          hallID,
-		ActivityStatus:  string(activityStatus),
-		MembersCount:    membersCount,
-		CreatedAt:       createdAt,
-		UpdatedAt:       updatedAt,
-		Direction:       interfaceToOptionalString(direction),
-		AgeLabel:        interfaceToOptionalString(ageLabel),
-		Note:            interfaceToOptionalString(note),
-		ScheduleSummary: interfaceToOptionalString(scheduleSummary),
-		ArchivedAt:      interfaceToOptionalTime(archivedAt),
+		ID:                     id,
+		Name:                   name,
+		CoachID:                coachID,
+		HallID:                 hallID,
+		SpecializationID:       specializationID,
+		SpecializationName:     interfaceToString(specializationName),
+		SpecializationArchived: specializationArchived,
+		ActivityStatus:         string(activityStatus),
+		MembersCount:           membersCount,
+		CreatedAt:              createdAt,
+		UpdatedAt:              updatedAt,
+		AgeLabel:               interfaceToOptionalString(ageLabel),
+		Note:                   interfaceToOptionalString(note),
+		ScheduleSummary:        interfaceToOptionalString(scheduleSummary),
+		ArchivedAt:             interfaceToOptionalTime(archivedAt),
 		Coach: model.GroupCoachEmbedV1{
 			ID:             coachID,
 			LastName:       coachLastName,
@@ -528,7 +574,7 @@ func mapGroupMemberRow(record database.GetGroupMembersV1Row) model.GroupMemberV1
 func buildGroupAttendanceV1Response(session database.GetTrainingSessionV1Row, rows []database.GetGroupAttendanceV1Row) model.GetGroupAttendanceV1Response {
 	marks := make([]model.AttendanceMarkResponseV1, 0, len(rows))
 	for _, record := range rows {
-		marks = append(marks, mapAttendanceMarkRow(record.AthleteID, record.Status, record.UpdatedAt))
+		marks = append(marks, mapAttendanceMarkRow(record.AthleteID, database.RootAttendanceStatus(record.Status), record.UpdatedAt))
 	}
 	return mapGroupAttendanceSessionResponse(session, marks)
 }
@@ -679,6 +725,20 @@ func normalizeGroupsPagination(limit, offset int) (int, int) {
 		offset = 0
 	}
 	return limit, offset
+}
+
+func interfaceToString(value interface{}) string {
+	if value == nil {
+		return ""
+	}
+	switch v := value.(type) {
+	case string:
+		return v
+	case []byte:
+		return string(v)
+	default:
+		return fmt.Sprint(v)
+	}
 }
 
 func interfaceToOptionalString(value interface{}) *string {

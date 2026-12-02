@@ -3,30 +3,30 @@ package model
 import "time"
 
 type PostGroupV1Request struct {
-	Name      string  `json:"name" binding:"required,min=1,group_name_max"`
-	CoachID   int64   `json:"coach_id" binding:"required,gt=0"`
-	HallID    int64   `json:"hall_id" binding:"required,gt=0"`
-	Direction *string `json:"direction,omitempty" binding:"omitempty,min=1,group_direction_max"`
-	AgeLabel  *string `json:"age_label,omitempty" binding:"omitempty,min=1,group_age_label_max"`
-	Note      *string `json:"note,omitempty" binding:"omitempty,group_note_max"`
+	Name             string  `json:"name" binding:"required,min=1,group_name_max"`
+	CoachID          int64   `json:"coach_id" binding:"required,gt=0"`
+	HallID           int64   `json:"hall_id" binding:"required,gt=0"`
+	SpecializationID int64   `json:"specialization_id" binding:"required,gt=0"`
+	AgeLabel         *string `json:"age_label,omitempty" binding:"omitempty,min=1,group_age_label_max"`
+	Note             *string `json:"note,omitempty" binding:"omitempty,group_note_max"`
 }
 
 type PutGroupV1Request struct {
-	Name           string  `json:"name" binding:"required,min=1,group_name_max"`
-	CoachID        int64   `json:"coach_id" binding:"required,gt=0"`
-	Direction      *string `json:"direction,omitempty" binding:"omitempty,min=1,group_direction_max"`
-	AgeLabel       *string `json:"age_label,omitempty" binding:"omitempty,min=1,group_age_label_max"`
-	Note           *string `json:"note,omitempty" binding:"omitempty,group_note_max"`
-	ActivityStatus string  `json:"activity_status" binding:"required,oneof=active inactive"`
+	Name             string  `json:"name" binding:"required,min=1,group_name_max"`
+	CoachID          int64   `json:"coach_id" binding:"required,gt=0"`
+	SpecializationID int64   `json:"specialization_id" binding:"required,gt=0"`
+	AgeLabel         *string `json:"age_label,omitempty" binding:"omitempty,min=1,group_age_label_max"`
+	Note             *string `json:"note,omitempty" binding:"omitempty,group_note_max"`
+	ActivityStatus   string  `json:"activity_status" binding:"required,oneof=active inactive"`
 }
 
 func (r PutGroupV1Request) AsCreateShape() PostGroupV1Request {
 	return PostGroupV1Request{
-		Name:      r.Name,
-		CoachID:   r.CoachID,
-		Direction: r.Direction,
-		AgeLabel:  r.AgeLabel,
-		Note:      r.Note,
+		Name:             r.Name,
+		CoachID:          r.CoachID,
+		SpecializationID: r.SpecializationID,
+		AgeLabel:         r.AgeLabel,
+		Note:             r.Note,
 	}
 }
 
@@ -47,30 +47,33 @@ type GroupHallEmbedV1 struct {
 }
 
 type GroupV1Response struct {
-	ID              int64             `json:"id"`
-	Name            string            `json:"name"`
-	CoachID         int64             `json:"coach_id"`
-	HallID          int64             `json:"hall_id"`
-	Direction       *string           `json:"direction,omitempty"`
-	AgeLabel        *string           `json:"age_label,omitempty"`
-	Note            *string           `json:"note,omitempty"`
-	ActivityStatus  string            `json:"activity_status"`
-	MembersCount    int64             `json:"members_count"`
-	ScheduleSummary *string           `json:"schedule_summary,omitempty"`
-	Coach           GroupCoachEmbedV1 `json:"coach"`
-	Hall            GroupHallEmbedV1  `json:"hall"`
-	ArchivedAt      *time.Time        `json:"archived_at,omitempty"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
+	ID                     int64             `json:"id"`
+	Name                   string            `json:"name"`
+	CoachID                int64             `json:"coach_id"`
+	HallID                 int64             `json:"hall_id"`
+	SpecializationID       int64             `json:"specialization_id"`
+	SpecializationName     string            `json:"specialization_name"`
+	SpecializationArchived bool              `json:"specialization_archived"`
+	AgeLabel               *string           `json:"age_label,omitempty"`
+	Note                   *string           `json:"note,omitempty"`
+	ActivityStatus         string            `json:"activity_status"`
+	MembersCount           int64             `json:"members_count"`
+	ScheduleSummary        *string           `json:"schedule_summary,omitempty"`
+	Coach                  GroupCoachEmbedV1 `json:"coach"`
+	Hall                   GroupHallEmbedV1  `json:"hall"`
+	ArchivedAt             *time.Time        `json:"archived_at,omitempty"`
+	CreatedAt              time.Time         `json:"created_at"`
+	UpdatedAt              time.Time         `json:"updated_at"`
 }
 
 type GetGroupsV1Query struct {
-	Q              string  `form:"q" binding:"omitempty,groups_search_q_max"`
-	CoachID        *int64  `form:"coach_id" binding:"omitempty,gt=0"`
-	HallID         *int64  `form:"hall_id" binding:"omitempty,gt=0"`
-	ActivityStatus *string `form:"activity_status" binding:"omitempty,oneof=active inactive"`
-	Limit          int     `form:"limit" binding:"omitempty,groups_page_limit"`
-	Offset         int     `form:"offset" binding:"omitempty,gte=0"`
+	Q                string  `form:"q" binding:"omitempty,groups_search_q_max"`
+	CoachID          *int64  `form:"coach_id" binding:"omitempty,gt=0"`
+	HallID           *int64  `form:"hall_id" binding:"omitempty,gt=0"`
+	SpecializationID *int64  `form:"specialization_id" binding:"omitempty,gt=0"`
+	ActivityStatus   *string `form:"activity_status" binding:"omitempty,oneof=active inactive"`
+	Limit            int     `form:"limit" binding:"omitempty,groups_page_limit"`
+	Offset           int     `form:"offset" binding:"omitempty,gte=0"`
 }
 
 type GetGroupsV1Response struct {

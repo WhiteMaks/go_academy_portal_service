@@ -14,18 +14,21 @@ import (
 func enrichedGroupRow(id int64) database.GetGroupV1Row {
 	now := time.Now().UTC()
 	return database.GetGroupV1Row{
-		ID:                  id,
-		Name:                "Дзюдо 10–12",
-		CoachID:             1,
-		HallID:              2,
-		ActivityStatus:      database.RootGroupActivityStatusActive,
-		CreatedAt:           now,
-		UpdatedAt:           now,
-		CoachLastName:       "Ivanov",
-		CoachFirstName:      "Ivan",
-		CoachActivityStatus: database.RootCoachActivityStatusActive,
-		HallName:            "Зал 1",
-		HallActivityStatus:  database.RootHallActivityStatusActive,
+		ID:                     id,
+		Name:                   "Дзюдо 10–12",
+		CoachID:                1,
+		HallID:                 2,
+		SpecializationID:       1,
+		SpecializationName:     "Дзюдо",
+		SpecializationArchived: false,
+		ActivityStatus:         database.RootGroupActivityStatusActive,
+		CreatedAt:              now,
+		UpdatedAt:              now,
+		CoachLastName:          "Ivanov",
+		CoachFirstName:         "Ivan",
+		CoachActivityStatus:    database.RootCoachActivityStatusActive,
+		HallName:               "Зал 1",
+		HallActivityStatus:     database.RootHallActivityStatusActive,
 	}
 }
 
@@ -49,11 +52,12 @@ func TestGroupService_CreateGroupV1_Success(t *testing.T) {
 		},
 	}
 
-	svc := NewGroupService(mock)
+	svc := NewGroupService(mock, nil)
 	response, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
-		Name:    "Дзюдо 10–12",
-		CoachID: 1,
-		HallID:  2,
+		Name:             "Дзюдо 10–12",
+		CoachID:          1,
+		HallID:           2,
+		SpecializationID: 1,
 	})
 
 	require.NoError(t, err)
@@ -68,22 +72,24 @@ func TestGroupService_CreateGroupV1_NameConflict(t *testing.T) {
 		},
 	}
 
-	svc := NewGroupService(mock)
+	svc := NewGroupService(mock, nil)
 	_, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
-		Name:    "Дубль",
-		CoachID: 1,
-		HallID:  2,
+		Name:             "Дубль",
+		CoachID:          1,
+		HallID:           2,
+		SpecializationID: 1,
 	})
 
 	require.ErrorIs(t, err, ErrGroupNameConflict)
 }
 
 func TestGroupService_CreateGroupV1_ValidationEmptyName(t *testing.T) {
-	svc := NewGroupService(&mockGroupRepository{})
+	svc := NewGroupService(&mockGroupRepository{}, nil)
 	_, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
-		Name:    "   ",
-		CoachID: 1,
-		HallID:  2,
+		Name:             "   ",
+		CoachID:          1,
+		HallID:           2,
+		SpecializationID: 1,
 	})
 	require.ErrorIs(t, err, ErrGroupValidation)
 }
@@ -98,11 +104,12 @@ func TestGroupService_UpdateGroupV1_CannotActivateInactiveHall(t *testing.T) {
 		},
 	}
 
-	svc := NewGroupService(mock)
+	svc := NewGroupService(mock, nil)
 	_, err := svc.UpdateGroupV1(context.Background(), 1, model.PutGroupV1Request{
-		Name:           "Группа",
-		CoachID:        1,
-		ActivityStatus: "active",
+		Name:             "Группа",
+		CoachID:          1,
+		SpecializationID: 1,
+		ActivityStatus:   "active",
 	})
 
 	require.ErrorIs(t, err, ErrGroupCannotActivateInactiveHall)
@@ -118,14 +125,14 @@ func TestGroupService_AddGroupMemberV1_Duplicate(t *testing.T) {
 		},
 	}
 
-	svc := NewGroupService(mock)
+	svc := NewGroupService(mock, nil)
 	err := svc.AddGroupMemberV1(context.Background(), 1, model.PostGroupMemberV1Request{AthleteID: 99})
 
 	require.ErrorIs(t, err, ErrGroupMemberAlreadyExists)
 }
 
 func TestGroupService_CreateGroupScheduleRuleV1_WeeklyMissingDays(t *testing.T) {
-	svc := NewGroupService(&mockGroupRepository{})
+	svc := NewGroupService(&mockGroupRepository{}, nil)
 	_, err := svc.CreateGroupScheduleRuleV1(context.Background(), 1, model.PostGroupScheduleRuleV1Request{
 		Recurrence: "weekly",
 		StartTime:  groupRuleStart,
@@ -154,7 +161,7 @@ func TestGroupService_CreateGroupScheduleRuleV1_WeeklySuccess(t *testing.T) {
 		},
 	}
 
-	svc := NewGroupService(mock)
+	svc := NewGroupService(mock, nil)
 	response, err := svc.CreateGroupScheduleRuleV1(context.Background(), 1, model.PostGroupScheduleRuleV1Request{
 		Recurrence: "weekly",
 		DaysOfWeek: []int{1, 3},
@@ -168,7 +175,7 @@ func TestGroupService_CreateGroupScheduleRuleV1_WeeklySuccess(t *testing.T) {
 }
 
 func TestGroupService_GetGroupsV1_InvalidLimit(t *testing.T) {
-	svc := NewGroupService(&mockGroupRepository{})
+	svc := NewGroupService(&mockGroupRepository{}, nil)
 	_, err := svc.GetGroupsV1(context.Background(), model.GetGroupsV1Query{Limit: 25})
 	require.ErrorIs(t, err, ErrGroupListQuery)
 }

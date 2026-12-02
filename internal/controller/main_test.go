@@ -29,5 +29,8 @@ func TestMain(m *testing.M) {
 	if err := model.RegisterGroupBindingValidatorsFromGin(); err != nil {
 		panic(err)
 	}
+	if err := model.RegisterSpecializationBindingValidatorsFromGin(); err != nil {
+		panic(err)
+	}
 	os.Exit(m.Run())
 }

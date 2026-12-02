@@ -48,7 +48,7 @@ func TestGroupController_GetGroupAttendanceV1_200(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).GetGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).GetGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusOK, recorder.Code)
 }
@@ -67,7 +67,7 @@ func TestGroupController_GetGroupAttendanceV1_400_missingSessionID(t *testing.T)
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).GetGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).GetGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
@@ -86,7 +86,7 @@ func TestGroupController_GetGroupAttendanceV1_400_invalidSessionID(t *testing.T)
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).GetGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).GetGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
@@ -105,7 +105,7 @@ func TestGroupController_GetGroupAttendanceV1_403(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("coach", string(database.RootUserRoleCoach), time.Minute))
 
-	NewGroupController(groupMock, userMock).GetGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).GetGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusForbidden, recorder.Code)
 }
@@ -136,7 +136,7 @@ func TestGroupController_PutGroupAttendanceV1_200(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).PutGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).PutGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusOK, recorder.Code)
 }
@@ -157,7 +157,7 @@ func TestGroupController_PutGroupAttendanceV1_400_invalidStatus(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).PutGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).PutGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
@@ -183,7 +183,7 @@ func TestGroupController_PutGroupAttendanceV1_200_emptyMarksAllowed(t *testing.T
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).PutGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).PutGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusOK, recorder.Code)
 }
@@ -206,7 +206,7 @@ func TestGroupController_GetGroupAttendanceV1_404_groupNotFound(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "5"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	NewGroupController(groupMock, userMock).GetGroupAttendanceV1(testContext)
+	NewGroupController(groupMock, &mockPaymentService{}, userMock).GetGroupAttendanceV1(testContext)
 
 	require.Equal(t, http.StatusNotFound, recorder.Code)
 }

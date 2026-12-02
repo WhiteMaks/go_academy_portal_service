@@ -24,7 +24,7 @@ func RegisterCoachBindingValidators(v *validator.Validate) error {
 	if err := v.RegisterValidation("coach_name_max", validateCoachNameMax); err != nil {
 		return err
 	}
-	if err := v.RegisterValidation("coach_specialization_max", validateCoachSpecializationMax); err != nil {
+	if err := v.RegisterValidation("coach_specialization_ids_max", validateCoachSpecializationIDsMax); err != nil {
 		return err
 	}
 	if err := v.RegisterValidation("coach_note_max", validateCoachNoteMax); err != nil {
@@ -74,16 +74,11 @@ func validateCoachNameMax(fl validator.FieldLevel) bool {
 	return utf8.RuneCountInString(s) <= CoachNameMaxLen
 }
 
-func validateCoachSpecializationMax(fl validator.FieldLevel) bool {
-	s, ok := validatorStringField(fl)
-	if !ok {
+func validateCoachSpecializationIDsMax(fl validator.FieldLevel) bool {
+	if fl.Field().Kind() != reflect.Slice {
 		return false
 	}
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return true
-	}
-	return utf8.RuneCountInString(s) <= CoachSpecializationMaxLen
+	return fl.Field().Len() <= CoachSpecializationIDsMaxLen
 }
 
 func validateCoachNoteMax(fl validator.FieldLevel) bool {
@@ -107,11 +102,28 @@ func ValidateCoachCreateFieldLengths(req PostCoachV1Request) error {
 	if req.Patronymic != nil && runeLen(strings.TrimSpace(*req.Patronymic)) > CoachNameMaxLen {
 		return errors.New("coach field too long")
 	}
-	if runeLen(strings.TrimSpace(req.Specialization)) > CoachSpecializationMaxLen {
-		return errors.New("coach field too long")
+	if err := validateCoachSpecializationIDsUnique(req.SpecializationIDs); err != nil {
+		return err
 	}
 	if req.Note != nil && runeLen(strings.TrimSpace(*req.Note)) > CoachNoteMaxLen {
 		return errors.New("coach field too long")
+	}
+	return nil
+}
+
+func validateCoachSpecializationIDsUnique(ids []int64) error {
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return errors.New("invalid specialization_ids")
+		}
+		if _, ok := seen[id]; ok {
+			return errors.New("specialization_ids must be unique")
+		}
+		seen[id] = struct{}{}
+	}
+	if len(ids) > CoachSpecializationIDsMaxLen {
+		return errors.New("too many specialization_ids")
 	}
 	return nil
 }

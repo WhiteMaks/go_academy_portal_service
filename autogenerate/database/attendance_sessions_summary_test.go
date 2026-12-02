@@ -28,14 +28,15 @@ func TestAttendanceSessionsSummaryV1_CountsAndUnmarked(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()
 
+	specID := testCreateSpecialization(t, ctx, "Karate "+suffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
-		PLastName:       "Sum",
-		PFirstName:      suffix,
-		PBirthDate:      time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:          uniqueTestPhoneE164("+7901"),
-		PPatronymic:     sql.NullString{},
-		PSpecialization: "Karate",
-		PNote:           sql.NullString{},
+		PLastName:          "Sum",
+		PFirstName:         suffix,
+		PBirthDate:         time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
+		PPhone:             uniqueTestPhoneE164("+7901"),
+		PPatronymic:        sql.NullString{},
+		PSpecializationIds: []int64{specID},
+		PNote:              sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -55,12 +56,12 @@ func TestAttendanceSessionsSummaryV1_CountsAndUnmarked(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName:      "Summary Group " + suffix,
-		PCoachID:   coach.ID,
-		PHallID:    hall.ID,
-		PDirection: sql.NullString{},
-		PAgeLabel:  sql.NullString{},
-		PNote:      sql.NullString{},
+		PName:             "Summary Group " + suffix,
+		PCoachID:          coach.ID,
+		PHallID:           hall.ID,
+		PSpecializationID: specID,
+		PAgeLabel:         sql.NullString{},
+		PNote:             sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -224,10 +225,11 @@ func TestAttendanceSessionsSummaryV1_TwoSessionsSameGroupIndependent(t *testing.
 
 func createAttendanceTestGroupFixtures(t *testing.T, ctx context.Context, suffix string) (RootCoach, RootBranch, RootHall, RootGroup) {
 	t.Helper()
+	specID := testCreateSpecialization(t, ctx, "MMA "+suffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName: "C", PFirstName: suffix, PBirthDate: time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
 		PPhone: uniqueTestPhoneE164("+7900"), PPatronymic: sql.NullString{},
-		PSpecialization: "MMA", PNote: sql.NullString{},
+		PSpecializationIds: []int64{specID}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
 	branch, err := testQueries.CreateBranchV1(ctx, CreateBranchV1Params{
@@ -240,7 +242,7 @@ func createAttendanceTestGroupFixtures(t *testing.T, ctx context.Context, suffix
 	require.NoError(t, err)
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
 		PName: "G " + suffix, PCoachID: coach.ID, PHallID: hall.ID,
-		PDirection: sql.NullString{}, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
+		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
 	return coach, branch, hall, group

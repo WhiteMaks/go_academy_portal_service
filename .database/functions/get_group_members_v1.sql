@@ -26,6 +26,7 @@ CREATE OR REPLACE FUNCTION root.add_group_member_v1(p_group_id BIGINT, p_athlete
 RETURNS root.group_members AS $$
 DECLARE
 	v_athlete root.athletes;
+	v_row     root.athlete_billing_profiles%ROWTYPE;
 	new_member root.group_members;
 BEGIN
 	PERFORM root.assert_group_membership_group_v1(p_group_id);
@@ -50,6 +51,38 @@ BEGIN
 		WHEN unique_violation THEN
 			RAISE EXCEPTION 'athlete already in group' USING ERRCODE = '23505';
 	END;
+
+	-- Группа тарификации: только если ещё не зафиксирована в billing-profile.
+	SELECT * INTO v_row
+	FROM root.athlete_billing_profiles abp
+	WHERE abp.athlete_id = p_athlete_id;
+
+	IF NOT FOUND THEN
+		INSERT INTO root.athlete_billing_profiles (
+			athlete_id,
+			billing_mode,
+			pricing_group_id,
+			tariff_override,
+			is_exempt,
+			training_access_when_in_debt,
+			updated_at
+		)
+		VALUES (
+			p_athlete_id,
+			'monthly'::root.billing_mode,
+			p_group_id,
+			'inherit_group'::root.tariff_override,
+			false,
+			'allow'::root.training_access_when_in_debt,
+			now()
+		);
+	ELSIF v_row.pricing_group_id IS NULL THEN
+		UPDATE root.athlete_billing_profiles abp
+		SET
+			pricing_group_id = p_group_id,
+			updated_at = now()
+		WHERE abp.athlete_id = p_athlete_id;
+	END IF;
 
 	RETURN new_member;
 END;

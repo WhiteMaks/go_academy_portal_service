@@ -1,0 +1,550 @@
+package service
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
+	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
+	"github.com/WhiteMaks/go_academy_portal_service/internal/repository"
+	"github.com/lib/pq"
+)
+
+var (
+	ErrPaymentValidation = errors.New("payment validation failed")
+	ErrPaymentNotFound   = errors.New("payment resource not found")
+)
+
+type PaymentService interface {
+	GetPaymentsOverviewV1(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error)
+	RecordPaymentV1(ctx context.Context, request model.PostPaymentRecordV1Request) (model.PaymentRecordV1Response, error)
+	GetAthleteBillingProfileV1(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error)
+	PatchAthleteBillingProfileV1(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error)
+	GetGroupPricingV1(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error)
+	PutGroupPricingV1(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
+	GetAthleteWalletV1(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error)
+}
+
+type paymentService struct {
+	paymentRepository repository.PaymentRepository
+}
+
+func NewPaymentService(paymentRepository repository.PaymentRepository) PaymentService {
+	return &paymentService{paymentRepository: paymentRepository}
+}
+
+func (s *paymentService) GetPaymentsOverviewV1(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error) {
+	params := database.GetPaymentsOverviewV1Params{
+		PIncludeInactive: query.IncludeInactive,
+	}
+	q := strings.TrimSpace(query.Q)
+	if q != "" {
+		params.PQ = sql.NullString{String: q, Valid: true}
+	}
+	mode := strings.TrimSpace(query.BillingMode)
+	if mode != "" {
+		params.PBillingMode = database.NullRootBillingMode{
+			RootBillingMode: database.RootBillingMode(mode),
+			Valid:           true,
+		}
+	}
+
+	rows, err := s.paymentRepository.GetPaymentsOverviewV1(ctx, params)
+	if err != nil {
+		return model.GetPaymentsOverviewV1Response{}, classifyPaymentError(err)
+	}
+
+	resp := model.GetPaymentsOverviewV1Response{
+		NegativeBalance:      make([]model.PaymentOverviewAthleteV1, 0),
+		SubscriptionExpiring: make([]model.PaymentOverviewAthleteV1, 0),
+		NoCoverage:           make([]model.PaymentOverviewAthleteV1, 0),
+	}
+	for _, row := range rows {
+		item := mapPaymentOverviewRow(row)
+		switch row.Segment {
+		case "negative_balance":
+			resp.NegativeBalance = append(resp.NegativeBalance, item)
+		case "subscription_expiring":
+			resp.SubscriptionExpiring = append(resp.SubscriptionExpiring, item)
+		default:
+			resp.NoCoverage = append(resp.NoCoverage, item)
+		}
+	}
+	return resp, nil
+}
+
+func (s *paymentService) GetAthleteWalletV1(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error) {
+	limit := query.LedgerLimit
+	if limit <= 0 {
+		limit = 20
+	}
+
+	walletRow, err := s.paymentRepository.GetAthleteWalletV1(ctx, database.GetAthleteWalletV1Params{
+		PAthleteID:   athleteID,
+		PLedgerLimit: limit,
+	})
+	if err != nil {
+		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
+	}
+
+	ledgerRows, err := s.paymentRepository.GetWalletLedgerTailV1(ctx, database.GetWalletLedgerTailV1Params{
+		PAthleteID: athleteID,
+		PLimit:     limit,
+	})
+	if err != nil {
+		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
+	}
+
+	ledgerTotal, err := s.paymentRepository.CountWalletLedgerEntriesV1(ctx, athleteID)
+	if err != nil {
+		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
+	}
+
+	subRows, err := s.paymentRepository.ListActiveAthleteSubscriptionsV1(ctx, athleteID)
+	if err != nil {
+		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
+	}
+
+	resp := model.GetAthleteWalletV1Response{
+		AthleteID:        walletRow.AthleteID,
+		BalanceCents:     walletRow.BalanceCents,
+		LedgerTotalCount: ledgerTotal,
+		Subscriptions:    make([]model.AthleteSubscriptionV1, 0, len(subRows)),
+		Ledger:           make([]model.WalletLedgerEntryV1, 0, len(ledgerRows)),
+	}
+	for _, row := range subRows {
+		resp.Subscriptions = append(resp.Subscriptions, mapAthleteSubscriptionRow(row))
+	}
+	for _, row := range ledgerRows {
+		resp.Ledger = append(resp.Ledger, mapWalletLedgerRow(row))
+	}
+	return resp, nil
+}
+
+func (s *paymentService) RecordPaymentV1(ctx context.Context, request model.PostPaymentRecordV1Request) (model.PaymentRecordV1Response, error) {
+	if strings.TrimSpace(request.Method) == "" {
+		return model.PaymentRecordV1Response{}, ErrPaymentValidation
+	}
+	if request.PaidAt.Time.IsZero() {
+		return model.PaymentRecordV1Response{}, ErrPaymentValidation
+	}
+
+	params := database.RecordPaymentV1Params{
+		PAthleteID:   request.AthleteID,
+		PKind:        database.RootPaymentKind(request.Kind),
+		PAmountCents: request.AmountCents,
+		PPaidAt:      dateOnlyToTime(request.PaidAt),
+		PMethod:      database.RootPaymentMethod(request.Method),
+	}
+	if request.MonthsCount != nil {
+		params.PMonthsCount = sql.NullInt32{Int32: *request.MonthsCount, Valid: true}
+	}
+	if request.SessionsCount != nil {
+		params.PSessionsCount = sql.NullInt32{Int32: *request.SessionsCount, Valid: true}
+	}
+	if request.Note != nil {
+		note := strings.TrimSpace(*request.Note)
+		if note != "" {
+			params.PNote = sql.NullString{String: note, Valid: true}
+		}
+	}
+
+	row, err := s.paymentRepository.RecordPaymentV1(ctx, params)
+	if err != nil {
+		return model.PaymentRecordV1Response{}, classifyPaymentError(err)
+	}
+	return mapPaymentRecordRow(row), nil
+}
+
+func (s *paymentService) GetAthleteBillingProfileV1(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error) {
+	row, err := s.paymentRepository.GetAthleteBillingProfileV1(ctx, athleteID)
+	if err != nil {
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+	}
+	resp := mapAthleteBillingProfileRow(row)
+	resp, err = s.enrichBillingProfileGroupOptions(ctx, athleteID, resp)
+	if err != nil {
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+	}
+	return resp, nil
+}
+
+func (s *paymentService) PatchAthleteBillingProfileV1(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error) {
+	params := database.UpsertAthleteBillingProfileV1Params{
+		PAthleteID:                athleteID,
+		PBillingMode:              database.RootBillingMode(request.BillingMode),
+		PTariffOverride:           database.RootTariffOverride(request.TariffOverride),
+		PIsExempt:                 request.IsExempt,
+		PTrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebt(request.TrainingAccessWhenInDebt),
+	}
+	if request.PricingGroupID != nil {
+		params.PPricingGroupID = sql.NullInt64{Int64: *request.PricingGroupID, Valid: true}
+	}
+	if request.MonthlyAmountCents != nil {
+		params.PMonthlyAmountCents = sql.NullInt64{Int64: *request.MonthlyAmountCents, Valid: true}
+	}
+	if request.SessionAmountCents != nil {
+		params.PSessionAmountCents = sql.NullInt64{Int64: *request.SessionAmountCents, Valid: true}
+	}
+	if request.GroupPriceMultiplier != nil {
+		params.PGroupPriceMultiplier = sql.NullString{
+			String: strconv.FormatFloat(*request.GroupPriceMultiplier, 'f', -1, 64),
+			Valid:  true,
+		}
+	}
+
+	row, err := s.paymentRepository.UpsertAthleteBillingProfileV1(ctx, params)
+	if err != nil {
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+	}
+	resp := mapUpsertAthleteBillingProfileRow(row)
+	resp, err = s.enrichBillingProfileGroupOptions(ctx, athleteID, resp)
+	if err != nil {
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+	}
+	return resp, nil
+}
+
+func (s *paymentService) enrichBillingProfileGroupOptions(
+	ctx context.Context,
+	athleteID int64,
+	resp model.AthleteBillingProfileV1Response,
+) (model.AthleteBillingProfileV1Response, error) {
+	rows, err := s.paymentRepository.ListAthleteMemberGroupsV1(ctx, athleteID)
+	if err != nil {
+		return model.AthleteBillingProfileV1Response{}, err
+	}
+	resp.PricingGroupOptions = make([]model.AthletePricingGroupOptionV1, 0, len(rows))
+	for _, row := range rows {
+		resp.PricingGroupOptions = append(resp.PricingGroupOptions, model.AthletePricingGroupOptionV1{
+			ID:   row.ID,
+			Name: row.Name,
+		})
+	}
+	return resp, nil
+}
+
+func (s *paymentService) GetGroupPricingV1(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error) {
+	row, err := s.paymentRepository.GetGroupPricingV1(ctx, groupID)
+	if err != nil {
+		return model.GroupPricingV1Response{}, classifyPaymentError(err)
+	}
+	return mapGroupPricingRow(row), nil
+}
+
+func (s *paymentService) PutGroupPricingV1(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error) {
+	params := database.SetGroupPricingV1Params{
+		PGroupID:             groupID,
+		PMonthlyDefaultCents: request.MonthlyDefaultCents,
+		PSessionDefaultCents: request.SessionDefaultCents,
+	}
+	if request.EffectiveFrom != nil && !request.EffectiveFrom.Time.IsZero() {
+		params.PEffectiveFrom = sql.NullTime{Time: dateOnlyToTime(*request.EffectiveFrom), Valid: true}
+	}
+
+	row, err := s.paymentRepository.SetGroupPricingV1(ctx, params)
+	if err != nil {
+		return model.GroupPricingV1Response{}, classifyPaymentError(err)
+	}
+	return mapSetGroupPricingRow(row), nil
+}
+
+func normalizeBillingMode(mode string) string {
+	if mode == "session_package" {
+		return "single_session"
+	}
+	return mode
+}
+
+func mapPaymentOverviewRow(row database.GetPaymentsOverviewV1Row) model.PaymentOverviewAthleteV1 {
+	item := model.PaymentOverviewAthleteV1{
+		AthleteID:                row.AthleteID,
+		LastName:                 row.LastName,
+		FirstName:                row.FirstName,
+		BillingMode:              normalizeBillingMode(string(row.BillingMode)),
+		BalanceCents:             row.BalanceCents,
+		TrainingAccessWhenInDebt: string(row.TrainingAccessWhenInDebt),
+	}
+	if strings.TrimSpace(row.Patronymic) != "" {
+		p := row.Patronymic
+		item.Patronymic = &p
+	}
+	if row.PricingGroupID > 0 {
+		id := row.PricingGroupID
+		item.PricingGroupID = &id
+	}
+	if strings.TrimSpace(row.PricingGroupName) != "" {
+		n := row.PricingGroupName
+		item.PricingGroupName = &n
+	}
+	sentinel := time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
+	if !row.MonthlyValidUntil.IsZero() && !row.MonthlyValidUntil.Equal(sentinel) {
+		d := model.DateOnly{Time: row.MonthlyValidUntil}
+		item.MonthlyValidUntil = &d
+	}
+	if !row.MonthlyValidUntil.IsZero() && !row.MonthlyValidUntil.Equal(sentinel) && row.DaysUntilMonthlyEnd != 0 {
+		d := row.DaysUntilMonthlyEnd
+		item.DaysUntilMonthlyEnd = &d
+	}
+	return item
+}
+
+func mapWalletLedgerRow(row database.GetWalletLedgerTailV1Row) model.WalletLedgerEntryV1 {
+	entry := model.WalletLedgerEntryV1{
+		ID:                row.ID,
+		EntryKind:         row.EntryKind,
+		AmountCents:       row.AmountCents,
+		BalanceAfterCents: row.BalanceAfterCents,
+		CreatedAt:         row.CreatedAt,
+	}
+	if row.PaymentRecordID > 0 {
+		id := row.PaymentRecordID
+		entry.PaymentRecordID = &id
+	}
+	if row.PaymentMethod.Valid && strings.TrimSpace(row.PaymentMethod.String) != "" {
+		m := row.PaymentMethod.String
+		entry.PaymentMethod = &m
+	}
+	if row.PaymentRecordKind.Valid && strings.TrimSpace(row.PaymentRecordKind.String) != "" {
+		k := row.PaymentRecordKind.String
+		entry.PaymentRecordKind = &k
+	}
+	if strings.TrimSpace(row.Note) != "" {
+		n := row.Note
+		entry.Note = &n
+	}
+	return entry
+}
+
+func mapAthleteSubscriptionRow(row database.ListActiveAthleteSubscriptionsV1Row) model.AthleteSubscriptionV1 {
+	sub := model.AthleteSubscriptionV1{
+		ID:               row.ID,
+		SubscriptionType: string(row.SubscriptionType),
+		Status:           string(row.Status),
+		CreatedAt:        row.CreatedAt,
+		UpdatedAt:        row.UpdatedAt,
+	}
+	if row.ValidFrom.Valid && !row.ValidFrom.Time.IsZero() {
+		d := model.DateOnly{Time: row.ValidFrom.Time}
+		sub.ValidFrom = &d
+	}
+	if row.ValidUntil.Valid && !row.ValidUntil.Time.IsZero() {
+		d := model.DateOnly{Time: row.ValidUntil.Time}
+		sub.ValidUntil = &d
+	}
+	if row.SessionsTotal > 0 {
+		v := row.SessionsTotal
+		sub.SessionsTotal = &v
+	}
+	if row.SessionsRemaining >= 0 && row.SessionsTotal > 0 {
+		v := row.SessionsRemaining
+		sub.SessionsRemaining = &v
+	}
+	if row.PaymentRecordID > 0 {
+		id := row.PaymentRecordID
+		sub.PaymentRecordID = &id
+	}
+	return sub
+}
+
+func mapPaymentRecordRow(row database.RecordPaymentV1Row) model.PaymentRecordV1Response {
+	resp := model.PaymentRecordV1Response{
+		ID:          row.ID,
+		AthleteID:   row.AthleteID,
+		Kind:        string(row.Kind),
+		AmountCents: row.AmountCents,
+		PaidAt:      model.DateOnly{Time: row.PaidAt},
+		Method:      string(row.Method),
+		CreatedAt:   row.CreatedAt,
+	}
+	if row.MonthsCount > 0 {
+		v := row.MonthsCount
+		resp.MonthsCount = &v
+	}
+	if row.SessionsCount > 0 {
+		v := row.SessionsCount
+		resp.SessionsCount = &v
+	}
+	if strings.TrimSpace(row.Note) != "" {
+		n := row.Note
+		resp.Note = &n
+	}
+	resp.BalanceCentsAfter = row.BalanceCentsAfter
+	if row.SubscriptionID > 0 {
+		id := row.SubscriptionID
+		resp.SubscriptionID = &id
+	}
+	return resp
+}
+
+func mapAthleteBillingProfileRow(row database.GetAthleteBillingProfileV1Row) model.AthleteBillingProfileV1Response {
+	return mapBillingProfileCommon(
+		row.AthleteID,
+		string(row.BillingMode),
+		row.PricingGroupID,
+		string(row.TariffOverride),
+		row.MonthlyAmountCents,
+		row.SessionAmountCents,
+		row.IsExempt,
+		row.GroupPriceMultiplier,
+		string(row.TrainingAccessWhenInDebt),
+		row.UpdatedAt,
+	)
+}
+
+func mapUpsertAthleteBillingProfileRow(row database.UpsertAthleteBillingProfileV1Row) model.AthleteBillingProfileV1Response {
+	return mapBillingProfileCommon(
+		row.AthleteID,
+		string(row.BillingMode),
+		row.PricingGroupID,
+		string(row.TariffOverride),
+		row.MonthlyAmountCents,
+		row.SessionAmountCents,
+		row.IsExempt,
+		row.GroupPriceMultiplier,
+		string(row.TrainingAccessWhenInDebt),
+		row.UpdatedAt,
+	)
+}
+
+func nullInt64FromZero(v int64) sql.NullInt64 {
+	if v <= 0 {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: v, Valid: true}
+}
+
+func nullStringFromEmpty(v string) sql.NullString {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: v, Valid: true}
+}
+
+func mapBillingProfileCommon(
+	athleteID int64,
+	billingMode string,
+	pricingGroupID sql.NullInt64,
+	tariffOverride string,
+	monthlyCents sql.NullInt64,
+	sessionCents sql.NullInt64,
+	isExempt bool,
+	multiplier sql.NullString,
+	access string,
+	updatedAt time.Time,
+) model.AthleteBillingProfileV1Response {
+	resp := model.AthleteBillingProfileV1Response{
+		AthleteID:                athleteID,
+		BillingMode:              normalizeBillingMode(billingMode),
+		TariffOverride:           tariffOverride,
+		IsExempt:                 isExempt,
+		TrainingAccessWhenInDebt: access,
+		UpdatedAt:                updatedAt,
+	}
+	if pricingGroupID.Valid && pricingGroupID.Int64 > 0 {
+		id := pricingGroupID.Int64
+		resp.PricingGroupID = &id
+	}
+	if monthlyCents.Valid && monthlyCents.Int64 > 0 {
+		v := monthlyCents.Int64
+		resp.MonthlyAmountCents = &v
+	}
+	if sessionCents.Valid && sessionCents.Int64 > 0 {
+		v := sessionCents.Int64
+		resp.SessionAmountCents = &v
+	}
+	if multiplier.Valid && strings.TrimSpace(multiplier.String) != "" {
+		if v, err := strconv.ParseFloat(multiplier.String, 64); err == nil {
+			resp.GroupPriceMultiplier = &v
+		}
+	}
+	return resp
+}
+
+func mapGroupPricingRow(row database.GetGroupPricingV1Row) model.GroupPricingV1Response {
+	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.EffectiveFrom, row.UpdatedAt)
+}
+
+func mapSetGroupPricingRow(row database.SetGroupPricingV1Row) model.GroupPricingV1Response {
+	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.EffectiveFrom, row.UpdatedAt)
+}
+
+func mapGroupPricingCommon(
+	groupID, monthly, session int64,
+	effectiveFrom time.Time,
+	updatedAt time.Time,
+) model.GroupPricingV1Response {
+	return model.GroupPricingV1Response{
+		GroupID:             groupID,
+		MonthlyDefaultCents: monthly,
+		SessionDefaultCents: session,
+		EffectiveFrom:       model.DateOnly{Time: effectiveFrom},
+		UpdatedAt:           updatedAt,
+	}
+}
+
+func classifyPaymentError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		switch pqErr.Code {
+		case database.PgErrNoDataFound:
+			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "athlete") {
+				return ErrAthleteNotFound
+			}
+			if strings.Contains(lower, "group") {
+				return ErrGroupNotFound
+			}
+			return ErrPaymentNotFound
+		case database.PgErrInvalidParameterValue:
+			return ErrPaymentValidation
+		}
+	}
+	return err
+}
+
+func parseUpsertAttendanceRows(rows []database.UpsertGroupAttendanceV1Row) ([]model.AttendanceMarkResponseV1, []model.AttendanceWarningV1) {
+	marks := make([]model.AttendanceMarkResponseV1, 0, len(rows))
+	warnings := make([]model.AttendanceWarningV1, 0)
+	seenWarn := make(map[int64]struct{})
+	for _, row := range rows {
+		switch row.ItemType {
+		case "warning":
+			if _, ok := seenWarn[row.AthleteID]; ok {
+				continue
+			}
+			seenWarn[row.AthleteID] = struct{}{}
+			warnings = append(warnings, model.AttendanceWarningV1{
+				AthleteID: row.AthleteID,
+				Code:      row.WarningCode,
+				Message:   row.WarningMessage,
+			})
+		default:
+			if strings.TrimSpace(row.Status) == "" {
+				continue
+			}
+			marks = append(marks, mapAttendanceMarkRow(row.AthleteID, database.RootAttendanceStatus(row.Status), row.UpdatedAt))
+		}
+	}
+	return marks, warnings
+}
+
+func mapGroupAttendanceSessionResponseWithWarnings(
+	session database.GetTrainingSessionV1Row,
+	marks []model.AttendanceMarkResponseV1,
+	warnings []model.AttendanceWarningV1,
+) model.GetGroupAttendanceV1Response {
+	resp := mapGroupAttendanceSessionResponse(session, marks)
+	if len(warnings) > 0 {
+		resp.Warnings = warnings
+	}
+	return resp
+}

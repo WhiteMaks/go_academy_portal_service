@@ -49,7 +49,7 @@ func TestAthleteController_CreateAthleteV1_201(t *testing.T) {
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.CreateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusCreated, recorder.Code)
@@ -76,7 +76,7 @@ func TestAthleteController_CreateAthleteV1_403(t *testing.T) {
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("coach", string(database.RootUserRoleCoach), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.CreateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusForbidden, recorder.Code)
@@ -104,7 +104,7 @@ func TestAthleteController_CreateAthleteV1_400Validation(t *testing.T) {
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.CreateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -134,7 +134,7 @@ func TestAthleteController_GetAthletesV1_200(t *testing.T) {
 	testContext.Request = tPrepareGetRequest(route.ApiAthletesV1 + "?q=2017")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.GetAthletesV1(testContext)
 
 	require.Equal(t, http.StatusOK, recorder.Code)
@@ -153,7 +153,7 @@ func TestAthleteController_GetAthletesV1_400_invalidLimit(t *testing.T) {
 	testContext.Request = tPrepareGetRequest(route.ApiAthletesV1 + "?limit=999")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.GetAthletesV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -182,7 +182,7 @@ func TestAthleteController_CreateAthleteV1_400_nameTooLong(t *testing.T) {
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.CreateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -201,7 +201,7 @@ func TestAthleteController_GetAthletesV1_400_invalidOffset(t *testing.T) {
 	testContext.Request = tPrepareGetRequest(route.ApiAthletesV1 + "?offset=-1")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.GetAthletesV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
@@ -228,7 +228,7 @@ func TestAthleteController_GetAthleteV1_200(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.GetAthleteV1(testContext)
 
 	require.Equal(t, http.StatusOK, recorder.Code)
@@ -269,7 +269,7 @@ func TestAthleteController_UpdateAthleteV1_200(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.UpdateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusOK, recorder.Code)
@@ -302,7 +302,7 @@ func TestAthleteController_UpdateAthleteV1_404(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "99"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.UpdateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusNotFound, recorder.Code)
@@ -328,7 +328,7 @@ func TestAthleteController_UpdateAthleteV1_403(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("coach", string(database.RootUserRoleCoach), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.UpdateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusForbidden, recorder.Code)
@@ -358,7 +358,7 @@ func TestAthleteController_UpdateAthleteV1_409_phoneConflict(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.UpdateAthleteV1(testContext)
 
 	require.Equal(t, http.StatusConflict, recorder.Code)
@@ -378,7 +378,7 @@ func TestAthleteController_GetAthleteV1_400_invalidID(t *testing.T) {
 	testContext.Params = gin.Params{{Key: "id", Value: "not-id"}}
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
-	controller := NewAthleteController(athleteMock, userMock)
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
 	controller.GetAthleteV1(testContext)
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)

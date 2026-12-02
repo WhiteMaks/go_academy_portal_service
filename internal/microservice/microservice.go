@@ -42,6 +42,9 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	if err := model.RegisterGroupBindingValidatorsFromGin(); err != nil {
 		panic(err)
 	}
+	if err := model.RegisterSpecializationBindingValidatorsFromGin(); err != nil {
+		panic(err)
+	}
 
 	tokenMaker := util.NewJWTTokenMaker(config.TokenKey, config.TokenLifeTime)
 
@@ -59,6 +62,8 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	groupRepository := repository.NewGroupRepository(ms.store)
 	attendanceRepository := repository.NewAttendanceRepository(ms.store)
 	scheduleRepository := repository.NewScheduleRepository(ms.store)
+	paymentRepository := repository.NewPaymentRepository(ms.store)
+	specializationRepository := repository.NewSpecializationRepository(ms.store)
 
 	microserviceService := service.NewMicroserviceService(userRepository)
 	userService := service.NewUserService(userRepository, ms.tokenMaker)
@@ -66,25 +71,32 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	coachService := service.NewCoachService(coachRepository)
 	branchService := service.NewBranchService(branchRepository)
 	hallService := service.NewHallService(hallRepository, branchRepository)
-	groupService := service.NewGroupService(groupRepository)
+	groupService := service.NewGroupService(groupRepository, paymentRepository)
 	attendanceService := service.NewAttendanceService(attendanceRepository)
 	scheduleService := service.NewScheduleService(scheduleRepository)
+	paymentService := service.NewPaymentService(paymentRepository)
+	specializationService := service.NewSpecializationService(specializationRepository)
 
 	microserviceController := controller.NewMicroserviceController(microserviceService)
 	userController := controller.NewUserController(userService)
-	athleteController := controller.NewAthleteController(athleteService, userService)
+	athleteController := controller.NewAthleteController(athleteService, paymentService, userService)
 	coachController := controller.NewCoachController(coachService, userService)
 	branchController := controller.NewBranchController(branchService, userService)
 	hallController := controller.NewHallController(hallService, userService)
-	groupController := controller.NewGroupController(groupService, userService)
+	groupController := controller.NewGroupController(groupService, paymentService, userService)
+	paymentController := controller.NewPaymentController(paymentService, userService)
 	attendanceController := controller.NewAttendanceController(attendanceService, userService)
 	scheduleController := controller.NewScheduleController(scheduleService, userService)
+	specializationController := controller.NewSpecializationController(specializationService, userService)
 
 	router := gin.Default()
 
 	router.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"http://localhost:3000"},
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowOrigins: []string{
+			"http://localhost:3000",
+			"http://127.0.0.1:3000",
+		},
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
@@ -106,6 +118,14 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.GET(route.ApiAthletesV1, athleteController.GetAthletesV1)
 	authRoutes.GET(route.ApiAthleteByIDV1, athleteController.GetAthleteV1)
 	authRoutes.PUT(route.ApiAthleteByIDV1, athleteController.UpdateAthleteV1)
+	authRoutes.GET(route.ApiAthleteBillingProfileV1, athleteController.GetAthleteBillingProfileV1)
+	authRoutes.PATCH(route.ApiAthleteBillingProfileV1, athleteController.PatchAthleteBillingProfileV1)
+	authRoutes.GET(route.ApiAthleteWalletV1, athleteController.GetAthleteWalletV1)
+
+	authRoutes.POST(route.ApiSpecializationV1, specializationController.CreateSpecializationV1)
+	authRoutes.GET(route.ApiSpecializationsV1, specializationController.GetSpecializationsV1)
+	authRoutes.GET(route.ApiSpecializationByIDV1, specializationController.GetSpecializationV1)
+	authRoutes.PUT(route.ApiSpecializationByIDV1, specializationController.UpdateSpecializationV1)
 
 	authRoutes.POST(route.ApiCoachV1, coachController.CreateCoachV1)
 	authRoutes.GET(route.ApiCoachesV1, coachController.GetCoachesV1)
@@ -133,6 +153,11 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 
 	authRoutes.GET(route.ApiGroupAttendanceV1, groupController.GetGroupAttendanceV1)
 	authRoutes.PUT(route.ApiGroupAttendanceV1, groupController.PutGroupAttendanceV1)
+	authRoutes.GET(route.ApiGroupPricingV1, groupController.GetGroupPricingV1)
+	authRoutes.PUT(route.ApiGroupPricingV1, groupController.PutGroupPricingV1)
+
+	authRoutes.GET(route.ApiPaymentsOverviewV1, paymentController.GetPaymentsOverviewV1)
+	authRoutes.POST(route.ApiPaymentRecordsV1, paymentController.PostPaymentRecordV1)
 
 	authRoutes.GET(route.ApiAttendanceSessionsSummaryV1, attendanceController.GetAttendanceSessionsSummaryV1)
 
