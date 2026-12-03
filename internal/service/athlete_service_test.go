@@ -79,6 +79,58 @@ func TestAthleteService_CreateAthleteV1_ParentPartial(t *testing.T) {
 	require.ErrorIs(t, err, ErrAthleteParentPartial)
 }
 
+func TestAthleteService_CreateAthleteV1_Parent2Partial(t *testing.T) {
+	svc := NewAthleteService(&mockAthleteRepository{})
+	parent2Last := "Ivanova"
+	_, err := svc.CreateAthleteV1(context.Background(), model.PostAthleteV1Request{
+		LastName:        "Ivanov",
+		FirstName:       "Ivan",
+		BirthDate:       model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
+		Phone:           "+79001234567",
+		Parent2LastName: &parent2Last,
+	})
+
+	require.ErrorIs(t, err, ErrAthleteParentPartial)
+}
+
+func TestAthleteService_CreateAthleteV1_Parent2OnlyMapsParams(t *testing.T) {
+	parent2Last := "Ivanova"
+	parent2First := "Maria"
+	parent2Phone := "+79161234567"
+	parent2Birth := model.DateOnly{Time: time.Date(1980, 5, 12, 0, 0, 0, 0, time.UTC)}
+
+	mock := &mockAthleteRepository{
+		createAthleteV1Func: func(ctx context.Context, params database.CreateAthleteV1Params) (database.RootAthlete, error) {
+			require.True(t, params.PParent2LastName.Valid)
+			require.Equal(t, parent2Last, params.PParent2LastName.String)
+			require.True(t, params.PParent2FirstName.Valid)
+			require.False(t, params.PParentLastName.Valid)
+			return database.RootAthlete{
+				ID:             1,
+				LastName:       "Ivanov",
+				FirstName:      "Ivan",
+				BirthDate:      time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
+				Phone:          "+79001234567",
+				ActivityStatus: database.RootAthleteActivityStatusActive,
+				CreatedAt:      time.Now().UTC(),
+				UpdatedAt:      time.Now().UTC(),
+			}, nil
+		},
+	}
+	svc := NewAthleteService(mock)
+	_, err := svc.CreateAthleteV1(context.Background(), model.PostAthleteV1Request{
+		LastName:         "Ivanov",
+		FirstName:        "Ivan",
+		BirthDate:        model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
+		Phone:            "+79001234567",
+		Parent2LastName:  &parent2Last,
+		Parent2FirstName: &parent2First,
+		Parent2BirthDate: &parent2Birth,
+		Parent2Phone:     &parent2Phone,
+	})
+	require.NoError(t, err)
+}
+
 func TestAthleteService_GetAthletesV1_WithQuery(t *testing.T) {
 	record := database.RootAthlete{
 		ID:             1,
@@ -260,6 +312,21 @@ func TestAthleteService_UpdateAthleteV1_ParentPartial(t *testing.T) {
 		Phone:          "+79001234567",
 		ParentLastName: &parentLast,
 		ActivityStatus: "active",
+	})
+
+	require.ErrorIs(t, err, ErrAthleteParentPartial)
+}
+
+func TestAthleteService_UpdateAthleteV1_Parent2Partial(t *testing.T) {
+	svc := NewAthleteService(&mockAthleteRepository{})
+	parent2Last := "Ivanova"
+	_, err := svc.UpdateAthleteV1(context.Background(), 1, model.PutAthleteV1Request{
+		LastName:        "Ivanov",
+		FirstName:       "Ivan",
+		BirthDate:       model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
+		Phone:           "+79001234567",
+		Parent2LastName: &parent2Last,
+		ActivityStatus:  "active",
 	})
 
 	require.ErrorIs(t, err, ErrAthleteParentPartial)

@@ -65,6 +65,11 @@ type PostAthleteV1Request struct {
 	ParentPatronymic     *string   `json:"parent_patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	ParentBirthDate      *DateOnly `json:"parent_birth_date,omitempty"`
 	ParentPhone          *string   `json:"parent_phone,omitempty" binding:"omitempty,e164"`
+	Parent2LastName      *string   `json:"parent2_last_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
+	Parent2FirstName     *string   `json:"parent2_first_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
+	Parent2Patronymic    *string   `json:"parent2_patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
+	Parent2BirthDate     *DateOnly `json:"parent2_birth_date,omitempty"`
+	Parent2Phone         *string   `json:"parent2_phone,omitempty" binding:"omitempty,e164"`
 	Note                 *string   `json:"note,omitempty" binding:"omitempty,athlete_note_max"`
 	IdentityDocumentKind *string   `json:"identity_document_kind,omitempty" binding:"omitempty,oneof=passport birth_certificate"`
 	IdentitySeries       *string   `json:"identity_series,omitempty" binding:"omitempty,athlete_identity_series_max"`
@@ -85,6 +90,11 @@ type PutAthleteV1Request struct {
 	ParentPatronymic     *string   `json:"parent_patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	ParentBirthDate      *DateOnly `json:"parent_birth_date,omitempty"`
 	ParentPhone          *string   `json:"parent_phone,omitempty" binding:"omitempty,e164"`
+	Parent2LastName      *string   `json:"parent2_last_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
+	Parent2FirstName     *string   `json:"parent2_first_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
+	Parent2Patronymic    *string   `json:"parent2_patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
+	Parent2BirthDate     *DateOnly `json:"parent2_birth_date,omitempty"`
+	Parent2Phone         *string   `json:"parent2_phone,omitempty" binding:"omitempty,e164"`
 	Note                 *string   `json:"note,omitempty" binding:"omitempty,athlete_note_max"`
 	ActivityStatus       string    `json:"activity_status" binding:"required,oneof=active inactive"`
 	IdentityDocumentKind *string   `json:"identity_document_kind,omitempty" binding:"omitempty,oneof=passport birth_certificate"`
@@ -108,6 +118,11 @@ func (r PutAthleteV1Request) AsCreateShape() PostAthleteV1Request {
 		ParentPatronymic:     r.ParentPatronymic,
 		ParentBirthDate:      r.ParentBirthDate,
 		ParentPhone:          r.ParentPhone,
+		Parent2LastName:      r.Parent2LastName,
+		Parent2FirstName:     r.Parent2FirstName,
+		Parent2Patronymic:    r.Parent2Patronymic,
+		Parent2BirthDate:     r.Parent2BirthDate,
+		Parent2Phone:         r.Parent2Phone,
 		Note:                 r.Note,
 		IdentityDocumentKind: r.IdentityDocumentKind,
 		IdentitySeries:       r.IdentitySeries,
@@ -130,6 +145,11 @@ type AthleteV1Response struct {
 	ParentPatronymic     *string    `json:"parent_patronymic,omitempty"`
 	ParentBirthDate      *DateOnly  `json:"parent_birth_date,omitempty"`
 	ParentPhone          *string    `json:"parent_phone,omitempty"`
+	Parent2LastName      *string    `json:"parent2_last_name,omitempty"`
+	Parent2FirstName     *string    `json:"parent2_first_name,omitempty"`
+	Parent2Patronymic    *string    `json:"parent2_patronymic,omitempty"`
+	Parent2BirthDate     *DateOnly  `json:"parent2_birth_date,omitempty"`
+	Parent2Phone         *string    `json:"parent2_phone,omitempty"`
 	Note                 *string    `json:"note,omitempty"`
 	ActivityStatus       string     `json:"activity_status"`
 	ArchivedAt           *time.Time `json:"archived_at,omitempty"`

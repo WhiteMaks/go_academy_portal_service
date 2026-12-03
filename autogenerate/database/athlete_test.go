@@ -153,6 +153,99 @@ func TestCreateAthleteV1_IdentityPassportAndGet(t *testing.T) {
 	require.Equal(t, PgErrInvalidParameterValue, pqErr.Code)
 }
 
+func TestCreateAthleteV1_Parent2OnlyAndBothParents(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2015, 6, 1, 0, 0, 0, 0, time.UTC)
+	parent2Birth := time.Date(1982, 4, 10, 0, 0, 0, 0, time.UTC)
+
+	parent2Only, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:         "Kidov",
+		PFirstName:        "Petr",
+		PBirthDate:        birthDate,
+		PPhone:            uniqueTestPhoneE164("+7920"),
+		PParent2LastName:  sql.NullString{String: "Ivanova", Valid: true},
+		PParent2FirstName: sql.NullString{String: "Maria", Valid: true},
+		PParent2BirthDate: sql.NullTime{Time: parent2Birth, Valid: true},
+		PParent2Phone:     sql.NullString{String: "+79161234567", Valid: true},
+	})
+	require.NoError(t, err)
+	require.False(t, parent2Only.ParentLastName.Valid)
+	require.Equal(t, "Ivanova", parent2Only.Parent2LastName.String)
+
+	both, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:         "Bothov",
+		PFirstName:        "Denis",
+		PBirthDate:        birthDate,
+		PPhone:            uniqueTestPhoneE164("+7921"),
+		PParentLastName:   sql.NullString{String: "Bothov", Valid: true},
+		PParentFirstName:  sql.NullString{String: "Oleg", Valid: true},
+		PParentBirthDate:  sql.NullTime{Time: parent2Birth, Valid: true},
+		PParentPhone:      sql.NullString{String: "+79161111111", Valid: true},
+		PParent2LastName:  sql.NullString{String: "Bothova", Valid: true},
+		PParent2FirstName: sql.NullString{String: "Anna", Valid: true},
+		PParent2BirthDate: sql.NullTime{Time: parent2Birth, Valid: true},
+		PParent2Phone:     sql.NullString{String: "+79162222222", Valid: true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "+79161111111", both.ParentPhone.String)
+	require.Equal(t, "+79162222222", both.Parent2Phone.String)
+
+	fetched, err := testQueries.GetAthleteV1(ctx, both.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Bothova", fetched.Parent2LastName.String)
+
+	_, err = testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:        "Partial",
+		PFirstName:       "Two",
+		PBirthDate:       birthDate,
+		PPhone:           uniqueTestPhoneE164("+7922"),
+		PParent2LastName: sql.NullString{String: "OnlyLast", Valid: true},
+	})
+	require.Error(t, err)
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	require.Equal(t, PgErrInvalidParameterValue, pqErr.Code)
+}
+
+func TestUpdateAthleteV1_Parent2ClearPreservesParent1(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2014, 1, 1, 0, 0, 0, 0, time.UTC)
+	parentBirth := time.Date(1985, 2, 2, 0, 0, 0, 0, time.UTC)
+
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:         "Keepov",
+		PFirstName:        "Alex",
+		PBirthDate:        birthDate,
+		PPhone:            uniqueTestPhoneE164("+7923"),
+		PParentLastName:   sql.NullString{String: "Keepov", Valid: true},
+		PParentFirstName:  sql.NullString{String: "Igor", Valid: true},
+		PParentBirthDate:  sql.NullTime{Time: parentBirth, Valid: true},
+		PParentPhone:      sql.NullString{String: "+79163333333", Valid: true},
+		PParent2LastName:  sql.NullString{String: "Keepova", Valid: true},
+		PParent2FirstName: sql.NullString{String: "Elena", Valid: true},
+		PParent2BirthDate: sql.NullTime{Time: parentBirth, Valid: true},
+		PParent2Phone:     sql.NullString{String: "+79164444444", Valid: true},
+	})
+	require.NoError(t, err)
+
+	cleared, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:              created.ID,
+		PLastName:        created.LastName,
+		PFirstName:       created.FirstName,
+		PBirthDate:       birthDate,
+		PPhone:           created.Phone,
+		PActivityStatus:  string(RootAthleteActivityStatusActive),
+		PParentLastName:  created.ParentLastName,
+		PParentFirstName: created.ParentFirstName,
+		PParentBirthDate: created.ParentBirthDate,
+		PParentPhone:     created.ParentPhone,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "+79163333333", cleared.ParentPhone.String)
+	require.False(t, cleared.Parent2LastName.Valid)
+	require.False(t, cleared.Parent2Phone.Valid)
+}
+
 func TestUpdateAthleteV1_IdentityClearAndBirthCertificate(t *testing.T) {
 	ctx := context.Background()
 	birthDate := time.Date(2012, 2, 2, 0, 0, 0, 0, time.UTC)

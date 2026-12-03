@@ -36,5 +36,10 @@ func ValidateAthleteCreateBirthDates(req PostAthleteV1Request) error {
 			return ErrAthleteBirthDateFuture
 		}
 	}
+	if req.Parent2BirthDate != nil && !req.Parent2BirthDate.Time.IsZero() {
+		if !BirthDateNotAfterToday(*req.Parent2BirthDate) {
+			return ErrAthleteBirthDateFuture
+		}
+	}
 	return nil
 }

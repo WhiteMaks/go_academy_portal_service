@@ -181,6 +181,15 @@ func ValidateAthleteCreateFieldLengths(req PostAthleteV1Request) error {
 	if req.ParentPatronymic != nil && runeLen(strings.TrimSpace(*req.ParentPatronymic)) > AthleteNameMaxLen {
 		return errors.New("athlete field too long")
 	}
+	if req.Parent2LastName != nil && runeLen(strings.TrimSpace(*req.Parent2LastName)) > AthleteNameMaxLen {
+		return errors.New("athlete field too long")
+	}
+	if req.Parent2FirstName != nil && runeLen(strings.TrimSpace(*req.Parent2FirstName)) > AthleteNameMaxLen {
+		return errors.New("athlete field too long")
+	}
+	if req.Parent2Patronymic != nil && runeLen(strings.TrimSpace(*req.Parent2Patronymic)) > AthleteNameMaxLen {
+		return errors.New("athlete field too long")
+	}
 	return nil
 }
 

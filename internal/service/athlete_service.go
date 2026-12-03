@@ -136,6 +136,11 @@ func prepareUpdateAthleteV1Params(id int64, request model.PutAthleteV1Request) (
 		PParentPatronymic:     createParams.PParentPatronymic,
 		PParentBirthDate:      createParams.PParentBirthDate,
 		PParentPhone:          createParams.PParentPhone,
+		PParent2LastName:      createParams.PParent2LastName,
+		PParent2FirstName:     createParams.PParent2FirstName,
+		PParent2Patronymic:    createParams.PParent2Patronymic,
+		PParent2BirthDate:     createParams.PParent2BirthDate,
+		PParent2Phone:         createParams.PParent2Phone,
 		PActivityStatus:       request.ActivityStatus,
 		PIdentityDocumentKind: createParams.PIdentityDocumentKind,
 		PIdentitySeries:       createParams.PIdentitySeries,
@@ -169,19 +174,28 @@ func prepareCreateAthleteV1Params(request model.PostAthleteV1Request) (database.
 		return database.CreateAthleteV1Params{}, ErrAthleteValidation
 	}
 
-	parentPartial := isParentFieldSet(request.ParentLastName) ||
-		isParentFieldSet(request.ParentFirstName) ||
-		isParentFieldSet(request.ParentPatronymic) ||
-		request.ParentBirthDate != nil && !request.ParentBirthDate.Time.IsZero() ||
-		isParentFieldSet(request.ParentPhone)
-	parentComplete := isParentFieldSet(request.ParentLastName) &&
-		isParentFieldSet(request.ParentFirstName) &&
-		request.ParentBirthDate != nil && !request.ParentBirthDate.Time.IsZero() &&
-		isParentFieldSet(request.ParentPhone)
-
-	if parentPartial && !parentComplete {
+	parentBlock := athleteParentBlockFields{
+		lastName:   request.ParentLastName,
+		firstName:  request.ParentFirstName,
+		patronymic: request.ParentPatronymic,
+		birthDate:  request.ParentBirthDate,
+		phone:      request.ParentPhone,
+	}
+	parent2Block := athleteParentBlockFields{
+		lastName:   request.Parent2LastName,
+		firstName:  request.Parent2FirstName,
+		patronymic: request.Parent2Patronymic,
+		birthDate:  request.Parent2BirthDate,
+		phone:      request.Parent2Phone,
+	}
+	if athleteParentBlockPartial(parentBlock) && !athleteParentBlockComplete(parentBlock) {
 		return database.CreateAthleteV1Params{}, ErrAthleteParentPartial
 	}
+	if athleteParentBlockPartial(parent2Block) && !athleteParentBlockComplete(parent2Block) {
+		return database.CreateAthleteV1Params{}, ErrAthleteParentPartial
+	}
+	parentComplete := athleteParentBlockComplete(parentBlock)
+	parent2Complete := athleteParentBlockComplete(parent2Block)
 
 	if err := model.ValidateAthleteIdentityBlock(request); err != nil {
 		switch err.Error() {
@@ -202,16 +216,14 @@ func prepareCreateAthleteV1Params(request model.PostAthleteV1Request) (database.
 	}
 
 	if parentComplete {
-		params.PParentLastName = optionalTrimmedNullString(request.ParentLastName)
-		params.PParentFirstName = optionalTrimmedNullString(request.ParentFirstName)
-		params.PParentPatronymic = optionalTrimmedNullString(request.ParentPatronymic)
-		parentBirth := dateOnlyToTime(*request.ParentBirthDate)
-		params.PParentBirthDate = sql.NullTime{Time: parentBirth, Valid: true}
-		parentPhone, phoneErr := normalizeAthletePhone(ptrToString(request.ParentPhone))
-		if phoneErr != nil {
-			return database.CreateAthleteV1Params{}, phoneErr
+		if err := applyAthleteParentBlockToCreateParams(&params, parentBlock); err != nil {
+			return database.CreateAthleteV1Params{}, err
 		}
-		params.PParentPhone = sql.NullString{String: parentPhone, Valid: true}
+	}
+	if parent2Complete {
+		if err := applyAthleteParent2BlockToCreateParams(&params, parent2Block); err != nil {
+			return database.CreateAthleteV1Params{}, err
+		}
 	}
 
 	appendAthleteIdentityParams(&params, request)
@@ -254,6 +266,25 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 		value := record.ParentPhone.String
 		response.ParentPhone = &value
 	}
+	if record.Parent2LastName.Valid {
+		value := record.Parent2LastName.String
+		response.Parent2LastName = &value
+	}
+	if record.Parent2FirstName.Valid {
+		value := record.Parent2FirstName.String
+		response.Parent2FirstName = &value
+	}
+	if record.Parent2Patronymic.Valid {
+		value := record.Parent2Patronymic.String
+		response.Parent2Patronymic = &value
+	}
+	if record.Parent2BirthDate.Valid {
+		response.Parent2BirthDate = &model.DateOnly{Time: record.Parent2BirthDate.Time}
+	}
+	if record.Parent2Phone.Valid {
+		value := record.Parent2Phone.String
+		response.Parent2Phone = &value
+	}
 	if record.Note.Valid {
 		value := record.Note.String
 		response.Note = &value
@@ -276,6 +307,11 @@ func mapAthleteRecordToListResponse(record database.RootAthlete) model.AthleteV1
 	response.IdentityIssuedOn = nil
 	response.IdentityIssuedBy = nil
 	response.IdentityUnitCode = nil
+	response.Parent2LastName = nil
+	response.Parent2FirstName = nil
+	response.Parent2Patronymic = nil
+	response.Parent2BirthDate = nil
+	response.Parent2Phone = nil
 	return response
 }
 
@@ -408,6 +444,57 @@ func sqlNullInt32(value int) sql.NullInt32 {
 
 func isParentFieldSet(value *string) bool {
 	return value != nil && strings.TrimSpace(*value) != ""
+}
+
+type athleteParentBlockFields struct {
+	lastName   *string
+	firstName  *string
+	patronymic *string
+	birthDate  *model.DateOnly
+	phone      *string
+}
+
+func athleteParentBlockPartial(block athleteParentBlockFields) bool {
+	return isParentFieldSet(block.lastName) ||
+		isParentFieldSet(block.firstName) ||
+		isParentFieldSet(block.patronymic) ||
+		block.birthDate != nil && !block.birthDate.Time.IsZero() ||
+		isParentFieldSet(block.phone)
+}
+
+func athleteParentBlockComplete(block athleteParentBlockFields) bool {
+	return isParentFieldSet(block.lastName) &&
+		isParentFieldSet(block.firstName) &&
+		block.birthDate != nil && !block.birthDate.Time.IsZero() &&
+		isParentFieldSet(block.phone)
+}
+
+func applyAthleteParentBlockToCreateParams(params *database.CreateAthleteV1Params, block athleteParentBlockFields) error {
+	params.PParentLastName = optionalTrimmedNullString(block.lastName)
+	params.PParentFirstName = optionalTrimmedNullString(block.firstName)
+	params.PParentPatronymic = optionalTrimmedNullString(block.patronymic)
+	parentBirth := dateOnlyToTime(*block.birthDate)
+	params.PParentBirthDate = sql.NullTime{Time: parentBirth, Valid: true}
+	parentPhone, phoneErr := normalizeAthletePhone(ptrToString(block.phone))
+	if phoneErr != nil {
+		return phoneErr
+	}
+	params.PParentPhone = sql.NullString{String: parentPhone, Valid: true}
+	return nil
+}
+
+func applyAthleteParent2BlockToCreateParams(params *database.CreateAthleteV1Params, block athleteParentBlockFields) error {
+	params.PParent2LastName = optionalTrimmedNullString(block.lastName)
+	params.PParent2FirstName = optionalTrimmedNullString(block.firstName)
+	params.PParent2Patronymic = optionalTrimmedNullString(block.patronymic)
+	parentBirth := dateOnlyToTime(*block.birthDate)
+	params.PParent2BirthDate = sql.NullTime{Time: parentBirth, Valid: true}
+	parentPhone, phoneErr := normalizeAthletePhone(ptrToString(block.phone))
+	if phoneErr != nil {
+		return phoneErr
+	}
+	params.PParent2Phone = sql.NullString{String: parentPhone, Valid: true}
+	return nil
 }
 
 func ptrToString(value *string) string {
