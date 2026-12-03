@@ -54,6 +54,7 @@ type CoachV1Response struct {
 	ArchivedAt        *time.Time                   `json:"archived_at,omitempty"`
 	CreatedAt         time.Time                    `json:"created_at"`
 	UpdatedAt         time.Time                    `json:"updated_at"`
+	GroupsCount       *int64                       `json:"groups_count,omitempty"`
 }
 
 type GetCoachesV1Query struct {

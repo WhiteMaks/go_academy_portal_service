@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"testing"
 
-	"github.com/WhiteMaks/go_academy_portal_service/util"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
@@ -169,8 +168,4 @@ func TestCreateHallV1_InactiveBranchAllowed(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, branch.ID, hall.BranchID)
 	require.Equal(t, RootHallActivityStatusInactive, hall.ActivityStatus)
-}
-
-func randomTestSuffix() string {
-	return util.RandomString(8)
 }

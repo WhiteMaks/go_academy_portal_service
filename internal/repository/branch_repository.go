@@ -9,7 +9,7 @@ import (
 
 type BranchRepository interface {
 	CreateBranchV1(ctx context.Context, params database.CreateBranchV1Params) (database.RootBranch, error)
-	GetBranchesV1(ctx context.Context, params database.GetBranchesV1Params) ([]database.RootBranch, error)
+	GetBranchesV1(ctx context.Context, params database.GetBranchesV1Params) ([]database.GetBranchesV1Row, error)
 	CountBranchesV1(ctx context.Context, pQ sql.NullString) (int64, error)
 	GetBranchV1(ctx context.Context, id int64) (database.RootBranch, error)
 	UpdateBranchV1(ctx context.Context, params database.UpdateBranchV1Params) (database.RootBranch, error)
@@ -27,7 +27,7 @@ func (r *branchRepository) CreateBranchV1(ctx context.Context, params database.C
 	return r.store.CreateBranchV1(ctx, params)
 }
 
-func (r *branchRepository) GetBranchesV1(ctx context.Context, params database.GetBranchesV1Params) ([]database.RootBranch, error) {
+func (r *branchRepository) GetBranchesV1(ctx context.Context, params database.GetBranchesV1Params) ([]database.GetBranchesV1Row, error) {
 	return r.store.GetBranchesV1(ctx, params)
 }
 

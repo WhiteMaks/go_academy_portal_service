@@ -54,7 +54,7 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
 	require.NoError(t, err)
 
-	paidAt := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	paidAt := testTodayUTC()
 	monthlyRow, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
 		PAthleteID: athlete.ID, PKind: RootPaymentKindMonthly, PAmountCents: 350000,
 		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
@@ -77,7 +77,7 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 
 	topUp, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
 		PAthleteID: athlete.ID, PKind: RootPaymentKindBalanceTopUp, PAmountCents: 50000,
-		PPaidAt: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), PMethod: RootPaymentMethodCash,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
 		PSessionsCount: sql.NullInt32{Int32: 1, Valid: true},
 	})
 	require.NoError(t, err)
@@ -86,14 +86,15 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 	start := time.Date(2000, 1, 1, 19, 0, 0, 0, time.UTC)
 	end := time.Date(2000, 1, 1, 20, 0, 0, 0, time.UTC)
 	rule, err := testQueries.CreateGroupScheduleRuleV1(ctx, CreateGroupScheduleRuleV1Params{
-		PGroupID: group.ID, PRecurrence: "weekly", POnceDate: sql.NullTime{}, PDaysOfWeek: []int32{3},
-		PStartTime: start, PEndTime: end, PUntilDate: sql.NullTime{}, PNote: sql.NullString{},
+		PGroupID: group.ID, PRecurrence: "weekly", POnceDate: sql.NullTime{},
+		PDaysOfWeek: []int32{testISOWeekday(paidAt)},
+		PStartTime:  start, PEndTime: end, PUntilDate: sql.NullTime{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
 
 	sessionID, err := testQueries.EnsureTrainingSessionV1(ctx, EnsureTrainingSessionV1Params{
 		PGroupID: group.ID, PRuleID: rule.ID,
-		POccurrenceDate: time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC),
+		POccurrenceDate: paidAt,
 		PStartTime:      start,
 	})
 	require.NoError(t, err)
@@ -157,7 +158,7 @@ func TestWalletV1_MultiSessionBalanceTopUp(t *testing.T) {
 	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
 	require.NoError(t, err)
 
-	paidAt := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	paidAt := testTodayUTC()
 	topUp, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
 		PAthleteID: athlete.ID, PKind: RootPaymentKindBalanceTopUp, PAmountCents: 250000,
 		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,

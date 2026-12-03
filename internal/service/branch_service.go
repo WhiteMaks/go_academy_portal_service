@@ -80,7 +80,7 @@ func (s *branchService) GetBranchesV1(ctx context.Context, query model.GetBranch
 
 	branches := make([]model.BranchV1Response, 0, len(records))
 	for _, record := range records {
-		branches = append(branches, mapBranchRecordToResponse(record))
+		branches = append(branches, mapBranchListRowToResponse(record))
 	}
 
 	return model.GetBranchesV1Response{
@@ -165,6 +165,24 @@ func mapBranchRecordToResponse(record database.RootBranch) model.BranchV1Respons
 		response.ArchivedAt = &value
 	}
 
+	return response
+}
+
+func mapBranchListRowToResponse(record database.GetBranchesV1Row) model.BranchV1Response {
+	active := record.HallsActive
+	total := record.HallsTotal
+	response := model.BranchV1Response{
+		ID:             record.ID,
+		Name:           record.Name,
+		Address:        record.Address,
+		ActivityStatus: string(record.ActivityStatus),
+		CreatedAt:      record.CreatedAt,
+		UpdatedAt:      record.UpdatedAt,
+		HallsActive:    &active,
+		HallsTotal:     &total,
+	}
+	response.Note = interfaceToOptionalString(record.Note)
+	response.ArchivedAt = interfaceToOptionalTime(record.ArchivedAt)
 	return response
 }
 

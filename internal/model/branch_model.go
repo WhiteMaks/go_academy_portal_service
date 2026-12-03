@@ -32,6 +32,8 @@ type BranchV1Response struct {
 	ArchivedAt     *time.Time `json:"archived_at,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
+	HallsActive    *int64     `json:"halls_active,omitempty"`
+	HallsTotal     *int64     `json:"halls_total,omitempty"`
 }
 
 type GetBranchesV1Query struct {

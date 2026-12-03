@@ -12,9 +12,10 @@ import (
 
 func TestCreateCoachV1_AndSearchByBirthDateFragment(t *testing.T) {
 	ctx := context.Background()
-	phone := "+7900" + time.Now().UTC().Format("1504059")
+	suffix := randomTestSuffix()
+	phone := uniqueTestPhoneE164("+7905")
 	birthDate := time.Date(1975, 3, 15, 0, 0, 0, 0, time.UTC)
-	specID := testCreateSpecialization(t, ctx, "Swimming")
+	specID := testCreateSpecialization(t, ctx, "Swimming "+suffix)
 
 	created, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName:          "Searchov",
@@ -55,9 +56,10 @@ func TestCreateCoachV1_AndSearchByBirthDateFragment(t *testing.T) {
 
 func TestCreateCoachV1_FutureBirthDateRejected(t *testing.T) {
 	ctx := context.Background()
+	suffix := randomTestSuffix()
 	future := time.Now().UTC().AddDate(1, 0, 0)
-	phone := "+7900" + time.Now().UTC().Format("1504058")
-	specID := testCreateSpecialization(t, ctx, "Judo")
+	phone := uniqueTestPhoneE164("+7906")
+	specID := testCreateSpecialization(t, ctx, "Judo "+suffix)
 
 	_, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName:          "Future",
@@ -92,7 +94,7 @@ func TestCreateCoachV1_EmptySpecializationIDs(t *testing.T) {
 		PLastName:          "NoSpec",
 		PFirstName:         "Coach",
 		PBirthDate:         time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:             "+7900" + time.Now().UTC().Format("1504057"),
+		PPhone:             uniqueTestPhoneE164("+7907"),
 		PSpecializationIds: []int64{},
 	})
 	require.Error(t, err)

@@ -15,6 +15,7 @@ import (
 
 type ScheduleController interface {
 	GetScheduleEventsV1(ctx *gin.Context)
+	GetScheduleFilterOptionsV1(ctx *gin.Context)
 }
 
 type scheduleController struct {
@@ -43,6 +44,26 @@ func (c *scheduleController) GetScheduleEventsV1(ctx *gin.Context) {
 	response, err := c.scheduleService.GetScheduleEventsV1(ctx.Request.Context(), query)
 	if err != nil {
 		writeScheduleServiceError(ctx, err)
+		return
+	}
+
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *scheduleController) GetScheduleFilterOptionsV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+
+	var query model.GetScheduleFilterOptionsV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+		return
+	}
+
+	response, err := c.scheduleService.GetScheduleFilterOptionsV1(ctx.Request.Context(), query)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 		return
 	}
 

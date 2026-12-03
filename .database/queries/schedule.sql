@@ -1,3 +1,25 @@
+-- name: GetScheduleFilterOptionsV1 :one
+SELECT
+	COALESCE(
+		(SELECT json_agg(row_to_json(branch_row)) FROM unnest((source.result).branches) AS branch_row),
+		'[]'::json
+	) AS branches,
+	COALESCE(
+		(SELECT json_agg(row_to_json(hall_row)) FROM unnest((source.result).halls) AS hall_row),
+		'[]'::json
+	) AS halls,
+	COALESCE(
+		(SELECT json_agg(row_to_json(coach_row)) FROM unnest((source.result).coaches) AS coach_row),
+		'[]'::json
+	) AS coaches,
+	COALESCE(
+		(SELECT json_agg(row_to_json(group_row)) FROM unnest((source.result).groups) AS group_row),
+		'[]'::json
+	) AS groups
+FROM (
+	SELECT root.get_schedule_filter_options_v1(sqlc.arg('p_include_inactive_groups')) AS result
+) AS source;
+
 -- name: GetScheduleEventsV1 :many
 SELECT
 	(row).occurrence_date::date AS occurrence_date,

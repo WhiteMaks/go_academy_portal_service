@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -16,6 +17,7 @@ var ErrScheduleEventsQuery = errors.New("invalid schedule events query")
 
 type ScheduleService interface {
 	GetScheduleEventsV1(ctx context.Context, query model.GetScheduleEventsV1Query) (model.GetScheduleEventsV1Response, error)
+	GetScheduleFilterOptionsV1(ctx context.Context, query model.GetScheduleFilterOptionsV1Query) (model.GetScheduleFilterOptionsV1Response, error)
 }
 
 type scheduleService struct {
@@ -71,6 +73,159 @@ func (s *scheduleService) GetScheduleEventsV1(ctx context.Context, query model.G
 		To:     query.To,
 		Total:  len(events),
 	}, nil
+}
+
+func (s *scheduleService) GetScheduleFilterOptionsV1(ctx context.Context, query model.GetScheduleFilterOptionsV1Query) (model.GetScheduleFilterOptionsV1Response, error) {
+	record, err := s.scheduleRepository.GetScheduleFilterOptionsV1(ctx, query.IncludeInactiveGroups)
+	if err != nil {
+		return model.GetScheduleFilterOptionsV1Response{}, err
+	}
+
+	branches, err := decodeScheduleFilterBranches(record.Branches)
+	if err != nil {
+		return model.GetScheduleFilterOptionsV1Response{}, err
+	}
+	halls, err := decodeScheduleFilterHalls(record.Halls)
+	if err != nil {
+		return model.GetScheduleFilterOptionsV1Response{}, err
+	}
+	coaches, err := decodeScheduleFilterCoaches(record.Coaches)
+	if err != nil {
+		return model.GetScheduleFilterOptionsV1Response{}, err
+	}
+	groups, err := decodeScheduleFilterGroups(record.Groups)
+	if err != nil {
+		return model.GetScheduleFilterOptionsV1Response{}, err
+	}
+
+	return model.GetScheduleFilterOptionsV1Response{
+		Branches: branches,
+		Halls:    halls,
+		Coaches:  coaches,
+		Groups:   groups,
+	}, nil
+}
+
+func decodeScheduleFilterJSON(raw interface{}, dest interface{}) error {
+	bytes, err := scheduleFilterJSONBytes(raw)
+	if err != nil {
+		return err
+	}
+	if len(bytes) == 0 {
+		return nil
+	}
+	return json.Unmarshal(bytes, dest)
+}
+
+func scheduleFilterJSONBytes(raw interface{}) ([]byte, error) {
+	switch value := raw.(type) {
+	case nil:
+		return nil, nil
+	case []byte:
+		return value, nil
+	case string:
+		return []byte(value), nil
+	default:
+		return nil, errors.New("unexpected schedule filter options json payload")
+	}
+}
+
+type scheduleFilterBranchJSON struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type scheduleFilterHallJSON struct {
+	ID         int64   `json:"id"`
+	BranchID   int64   `json:"branch_id"`
+	Name       string  `json:"name"`
+	Subtitle   *string `json:"subtitle"`
+	BranchName string  `json:"branch_name"`
+}
+
+type scheduleFilterCoachJSON struct {
+	ID         int64   `json:"id"`
+	FirstName  string  `json:"first_name"`
+	LastName   string  `json:"last_name"`
+	Patronymic *string `json:"patronymic"`
+}
+
+type scheduleFilterGroupJSON struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	ActivityStatus string `json:"activity_status"`
+}
+
+func decodeScheduleFilterBranches(raw interface{}) ([]model.ScheduleFilterBranchOptionV1, error) {
+	var rows []scheduleFilterBranchJSON
+	if err := decodeScheduleFilterJSON(raw, &rows); err != nil {
+		return nil, err
+	}
+	out := make([]model.ScheduleFilterBranchOptionV1, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.ScheduleFilterBranchOptionV1{
+			ID:   row.ID,
+			Name: row.Name,
+		})
+	}
+	return out, nil
+}
+
+func decodeScheduleFilterHalls(raw interface{}) ([]model.ScheduleFilterHallOptionV1, error) {
+	var rows []scheduleFilterHallJSON
+	if err := decodeScheduleFilterJSON(raw, &rows); err != nil {
+		return nil, err
+	}
+	out := make([]model.ScheduleFilterHallOptionV1, 0, len(rows))
+	for _, row := range rows {
+		hall := model.ScheduleFilterHallOptionV1{
+			ID:         row.ID,
+			BranchID:   row.BranchID,
+			Name:       row.Name,
+			BranchName: row.BranchName,
+		}
+		if row.Subtitle != nil && strings.TrimSpace(*row.Subtitle) != "" {
+			hall.Subtitle = row.Subtitle
+		}
+		out = append(out, hall)
+	}
+	return out, nil
+}
+
+func decodeScheduleFilterCoaches(raw interface{}) ([]model.ScheduleFilterCoachOptionV1, error) {
+	var rows []scheduleFilterCoachJSON
+	if err := decodeScheduleFilterJSON(raw, &rows); err != nil {
+		return nil, err
+	}
+	out := make([]model.ScheduleFilterCoachOptionV1, 0, len(rows))
+	for _, row := range rows {
+		coach := model.ScheduleFilterCoachOptionV1{
+			ID:        row.ID,
+			FirstName: row.FirstName,
+			LastName:  row.LastName,
+		}
+		if row.Patronymic != nil && strings.TrimSpace(*row.Patronymic) != "" {
+			coach.Patronymic = row.Patronymic
+		}
+		out = append(out, coach)
+	}
+	return out, nil
+}
+
+func decodeScheduleFilterGroups(raw interface{}) ([]model.ScheduleFilterGroupOptionV1, error) {
+	var rows []scheduleFilterGroupJSON
+	if err := decodeScheduleFilterJSON(raw, &rows); err != nil {
+		return nil, err
+	}
+	out := make([]model.ScheduleFilterGroupOptionV1, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, model.ScheduleFilterGroupOptionV1{
+			ID:             row.ID,
+			Name:           row.Name,
+			ActivityStatus: row.ActivityStatus,
+		})
+	}
+	return out, nil
 }
 
 func mapScheduleEventRow(record database.GetScheduleEventsV1Row) model.ScheduleEventV1Response {

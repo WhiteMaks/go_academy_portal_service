@@ -187,7 +187,7 @@ func mapCoachEnrichedRow(record database.GetCoachV1Row) model.CoachV1Response {
 }
 
 func mapCoachEnrichedListRow(record database.GetCoachesV1Row) model.CoachV1Response {
-	return mapCoachEnrichedFields(
+	response := mapCoachEnrichedFields(
 		record.ID,
 		record.LastName,
 		record.FirstName,
@@ -202,6 +202,8 @@ func mapCoachEnrichedListRow(record database.GetCoachesV1Row) model.CoachV1Respo
 		record.SpecializationIds,
 		stringSliceFromDB(record.SpecializationNames),
 	)
+	response.GroupsCount = &record.GroupsCount
+	return response
 }
 
 func mapCoachEnrichedFields(

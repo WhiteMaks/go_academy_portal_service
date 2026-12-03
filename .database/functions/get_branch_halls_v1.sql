@@ -30,13 +30,15 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE;
 
+DROP FUNCTION IF EXISTS root.get_branch_halls_v1(BIGINT, TEXT, INTEGER, INTEGER);
+
 CREATE OR REPLACE FUNCTION root.get_branch_halls_v1(
 	p_branch_id BIGINT,
 	p_q TEXT,
 	p_limit INTEGER,
 	p_offset INTEGER
 )
-RETURNS SETOF root.halls AS $$
+RETURNS SETOF root.hall_list_item_v1 AS $$
 DECLARE
 	v_q TEXT;
 	v_limit INTEGER;
@@ -62,7 +64,21 @@ BEGIN
 	v_offset := greatest(coalesce(p_offset, 0), 0);
 
 	RETURN QUERY
-	SELECT h.*
+	SELECT
+		h.id,
+		h.branch_id,
+		h.name,
+		h.subtitle,
+		h.note,
+		h.activity_status,
+		h.archived_at,
+		h.created_at,
+		h.updated_at,
+		(
+			SELECT count(*)::BIGINT
+			FROM root.groups g
+			WHERE g.archived_at IS NULL AND g.hall_id = h.id
+		)
 	FROM root.halls h
 	WHERE h.branch_id = p_branch_id
 		AND h.archived_at IS NULL

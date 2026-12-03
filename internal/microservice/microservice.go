@@ -167,6 +167,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.DELETE(route.ApiGroupScheduleRuleByIDV1, groupController.DeleteGroupScheduleRuleV1)
 
 	authRoutes.GET(route.ApiScheduleEventsV1, scheduleController.GetScheduleEventsV1)
+	authRoutes.GET(route.ApiScheduleFilterOptionsV1, scheduleController.GetScheduleFilterOptionsV1)
 
 	ms.Router = router
 

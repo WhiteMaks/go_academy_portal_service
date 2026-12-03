@@ -41,7 +41,8 @@ const (
 
 	ApiAttendanceSessionsSummaryV1 = "/api/attendance/v1/sessions-summary"
 
-	ApiScheduleEventsV1 = "/api/schedule/v1/events"
+	ApiScheduleEventsV1        = "/api/schedule/v1/events"
+	ApiScheduleFilterOptionsV1 = "/api/schedule/v1/filter-options"
 
 	ApiMicroserviceV1 = "/api/microservice/v1"
 )

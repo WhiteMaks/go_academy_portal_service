@@ -42,3 +42,40 @@ type GetScheduleEventsV1Response struct {
 	To     DateOnly                  `json:"to"`
 	Total  int                       `json:"total"`
 }
+
+type GetScheduleFilterOptionsV1Query struct {
+	IncludeInactiveGroups bool `form:"include_inactive_groups"`
+}
+
+type ScheduleFilterBranchOptionV1 struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type ScheduleFilterHallOptionV1 struct {
+	ID         int64   `json:"id"`
+	BranchID   int64   `json:"branch_id"`
+	Name       string  `json:"name"`
+	Subtitle   *string `json:"subtitle,omitempty"`
+	BranchName string  `json:"branch_name"`
+}
+
+type ScheduleFilterCoachOptionV1 struct {
+	ID         int64   `json:"id"`
+	FirstName  string  `json:"first_name"`
+	LastName   string  `json:"last_name"`
+	Patronymic *string `json:"patronymic,omitempty"`
+}
+
+type ScheduleFilterGroupOptionV1 struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	ActivityStatus string `json:"activity_status"`
+}
+
+type GetScheduleFilterOptionsV1Response struct {
+	Branches []ScheduleFilterBranchOptionV1 `json:"branches"`
+	Halls    []ScheduleFilterHallOptionV1   `json:"halls"`
+	Coaches  []ScheduleFilterCoachOptionV1  `json:"coaches"`
+	Groups   []ScheduleFilterGroupOptionV1  `json:"groups"`
+}

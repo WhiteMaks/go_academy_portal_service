@@ -170,7 +170,3 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 func formatAttendanceMarkComposite(athleteID int64, status string) string {
 	return fmt.Sprintf("(%d,%s)", athleteID, status)
 }
-
-func uniqueTestPhoneE164(prefix string) string {
-	return fmt.Sprintf("%s%09d", prefix, time.Now().UnixNano()%1_000_000_000)
-}

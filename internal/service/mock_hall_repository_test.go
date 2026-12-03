@@ -8,7 +8,7 @@ import (
 
 type mockHallRepository struct {
 	createHallV1Func     func(ctx context.Context, params database.CreateHallV1Params) (database.RootHall, error)
-	getBranchHallsV1Func func(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.RootHall, error)
+	getBranchHallsV1Func func(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.GetBranchHallsV1Row, error)
 	countBranchHallsFunc func(ctx context.Context, params database.CountBranchHallsV1Params) (int64, error)
 	getHallV1Func        func(ctx context.Context, id int64) (database.RootHall, error)
 	updateHallV1Func     func(ctx context.Context, params database.UpdateHallV1Params) (database.RootHall, error)
@@ -18,7 +18,7 @@ func (m *mockHallRepository) CreateHallV1(ctx context.Context, params database.C
 	return m.createHallV1Func(ctx, params)
 }
 
-func (m *mockHallRepository) GetBranchHallsV1(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.RootHall, error) {
+func (m *mockHallRepository) GetBranchHallsV1(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.GetBranchHallsV1Row, error) {
 	return m.getBranchHallsV1Func(ctx, params)
 }
 

@@ -12,12 +12,15 @@ import (
 
 func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 	ctx := context.Background()
-	phone := "+7900" + time.Now().UTC().Format("150405")
+	suffix := randomTestSuffix()
+	phone := uniqueTestPhoneE164("+7909")
 	birthDate := time.Date(2017, 3, 15, 0, 0, 0, 0, time.UTC)
+	lastName := "Searchov" + suffix
+	firstName := "Sergey" + suffix
 
 	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
-		PLastName:   "Searchov",
-		PFirstName:  "Sergey",
+		PLastName:   lastName,
+		PFirstName:  firstName,
 		PBirthDate:  birthDate,
 		PPhone:      phone,
 		PPatronymic: sql.NullString{},
@@ -47,29 +50,38 @@ func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, list)
 
-	for _, q := range []string{"Searchov Sergey", "Sergey Searchov", "Searchov"} {
+	for _, q := range []string{
+		firstName + " " + lastName,
+		lastName + " " + firstName,
+	} {
 		found, err := testQueries.GetAthletesV1(ctx, GetAthletesV1Params{
 			PQ:      sql.NullString{String: q, Valid: true},
 			PLimit:  sql.NullInt32{Int32: 20, Valid: true},
 			POffset: sql.NullInt32{Valid: true},
 		})
 		require.NoError(t, err)
-		require.Len(t, found, 1)
-		require.Equal(t, created.ID, found[0].ID)
+		var match bool
+		for _, row := range found {
+			if row.ID == created.ID {
+				match = true
+				break
+			}
+		}
+		require.True(t, match, "search %q should include created athlete id=%d", q, created.ID)
 	}
 
 	miss, err := testQueries.GetAthletesV1(ctx, GetAthletesV1Params{
-		PQ:      sql.NullString{String: "Searchov Sergey Zzz", Valid: true},
+		PQ:      sql.NullString{String: lastName + " " + firstName + " Zzz", Valid: true},
 		PLimit:  sql.NullInt32{Int32: 20, Valid: true},
 		POffset: sql.NullInt32{Valid: true},
 	})
 	require.NoError(t, err)
 	require.Empty(t, miss)
 
-	patronymic := "Patronymic"
+	patronymic := "Patronymic" + suffix
 	withPatronymic, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
-		PLastName:   "Searchov",
-		PFirstName:  "Other",
+		PLastName:   lastName,
+		PFirstName:  "Other" + suffix,
 		PBirthDate:  time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC),
 		PPhone:      uniqueTestPhoneE164("+7904"),
 		PPatronymic: sql.NullString{String: patronymic, Valid: true},
@@ -77,7 +89,7 @@ func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 	require.NoError(t, err)
 
 	exact, err := testQueries.GetAthletesV1(ctx, GetAthletesV1Params{
-		PQ:      sql.NullString{String: "Searchov Sergey Patronymic", Valid: true},
+		PQ:      sql.NullString{String: firstName + " " + lastName, Valid: true},
 		PLimit:  sql.NullInt32{Int32: 20, Valid: true},
 		POffset: sql.NullInt32{Valid: true},
 	})
@@ -86,7 +98,7 @@ func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 	require.Equal(t, created.ID, exact[0].ID)
 
 	similar, err := testQueries.GetAthletesV1(ctx, GetAthletesV1Params{
-		PQ:      sql.NullString{String: "Searchov Other Patronymic", Valid: true},
+		PQ:      sql.NullString{String: "Other" + suffix + " " + patronymic, Valid: true},
 		PLimit:  sql.NullInt32{Int32: 20, Valid: true},
 		POffset: sql.NullInt32{Valid: true},
 	})

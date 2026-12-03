@@ -29,12 +29,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE;
 
+DROP FUNCTION IF EXISTS root.get_branches_v1(TEXT, INTEGER, INTEGER);
+
 CREATE OR REPLACE FUNCTION root.get_branches_v1(
 	p_q TEXT,
 	p_limit INTEGER,
 	p_offset INTEGER
 )
-RETURNS SETOF root.branches AS $$
+RETURNS SETOF root.branch_list_item_v1 AS $$
 DECLARE
 	v_q TEXT;
 	v_limit INTEGER;
@@ -51,7 +53,28 @@ BEGIN
 	v_offset := greatest(coalesce(p_offset, 0), 0);
 
 	RETURN QUERY
-	SELECT b.*
+	SELECT
+		b.id,
+		b.name,
+		b.address,
+		b.note,
+		b.activity_status,
+		b.archived_at,
+		b.created_at,
+		b.updated_at,
+		(
+			SELECT count(*)::BIGINT
+			FROM root.halls h
+			WHERE h.branch_id = b.id
+				AND h.archived_at IS NULL
+				AND h.activity_status = 'active'
+		),
+		(
+			SELECT count(*)::BIGINT
+			FROM root.halls h
+			WHERE h.branch_id = b.id
+				AND h.archived_at IS NULL
+		)
 	FROM root.branches b
 	WHERE b.archived_at IS NULL
 		AND root.branches_search_matches_v1(b, coalesce(v_q, ''))

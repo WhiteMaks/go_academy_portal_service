@@ -8,13 +8,27 @@ FROM root.create_hall_v1(
 );
 
 -- name: GetBranchHallsV1 :many
-SELECT *
-FROM root.get_branch_halls_v1(
-    sqlc.arg('p_branch_id'),
-    sqlc.narg('p_q'),
-    sqlc.narg('p_limit'),
-    sqlc.narg('p_offset')
-);
+SELECT
+    (row).id::bigint AS id,
+    (row).branch_id::bigint AS branch_id,
+    (row).name::varchar AS name,
+    (row).subtitle AS subtitle,
+    (row).note AS note,
+    (row).activity_status::root.hall_activity_status AS activity_status,
+    (row).archived_at AS archived_at,
+    (row).created_at::timestamptz AS created_at,
+    (row).updated_at::timestamptz AS updated_at,
+    (row).groups_count::bigint AS groups_count
+FROM (
+    SELECT
+        unnest
+    FROM root.get_branch_halls_v1(
+        sqlc.arg('p_branch_id'),
+        sqlc.narg('p_q'),
+        sqlc.narg('p_limit'),
+        sqlc.narg('p_offset')
+    ) AS unnest
+) AS source(row);
 
 -- name: CountBranchHallsV1 :one
 SELECT root.count_branch_halls_v1(

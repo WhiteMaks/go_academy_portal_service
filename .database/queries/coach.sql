@@ -24,7 +24,8 @@ SELECT
     (row).created_at::timestamptz AS created_at,
     (row).updated_at::timestamptz AS updated_at,
     (row).specialization_ids::bigint[] AS specialization_ids,
-    (row).specialization_names::text[] AS specialization_names
+    (row).specialization_names::text[] AS specialization_names,
+    (row).groups_count::bigint AS groups_count
 FROM (
     SELECT
         unnest

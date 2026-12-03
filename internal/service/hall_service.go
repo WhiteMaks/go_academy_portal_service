@@ -85,7 +85,7 @@ func (s *hallService) GetBranchHallsV1(ctx context.Context, branchID int64, quer
 
 	halls := make([]model.HallV1Response, 0, len(records))
 	for _, record := range records {
-		response, err := s.mapHallRecordToResponse(ctx, record)
+		response, err := s.mapHallListRowToResponse(ctx, record)
 		if err != nil {
 			return model.GetBranchHallsV1Response{}, err
 		}
@@ -201,12 +201,34 @@ func (s *hallService) mapHallRecordToResponse(ctx context.Context, record databa
 		response.ArchivedAt = &value
 	}
 
-	branch, err := s.branchRepository.GetBranchV1(ctx, record.BranchID)
+	return s.attachBranchEmbed(ctx, record.BranchID, response)
+}
+
+func (s *hallService) mapHallListRowToResponse(ctx context.Context, record database.GetBranchHallsV1Row) (model.HallV1Response, error) {
+	count := record.GroupsCount
+	response := model.HallV1Response{
+		ID:             record.ID,
+		BranchID:       record.BranchID,
+		Name:           record.Name,
+		ActivityStatus: string(record.ActivityStatus),
+		CreatedAt:      record.CreatedAt,
+		UpdatedAt:      record.UpdatedAt,
+		GroupsCount:    &count,
+	}
+	response.Subtitle = interfaceToOptionalString(record.Subtitle)
+	response.Note = interfaceToOptionalString(record.Note)
+	response.ArchivedAt = interfaceToOptionalTime(record.ArchivedAt)
+
+	return s.attachBranchEmbed(ctx, record.BranchID, response)
+}
+
+func (s *hallService) attachBranchEmbed(ctx context.Context, branchID int64, response model.HallV1Response) (model.HallV1Response, error) {
+	branch, err := s.branchRepository.GetBranchV1(ctx, branchID)
 	if err == nil {
-		name := branch.Name
+		branchName := branch.Name
 		address := branch.Address
 		branchStatus := string(branch.ActivityStatus)
-		response.BranchName = &name
+		response.BranchName = &branchName
 		response.BranchAddress = &address
 		response.BranchActivityStatus = &branchStatus
 	}

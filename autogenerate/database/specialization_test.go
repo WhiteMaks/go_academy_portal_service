@@ -47,7 +47,7 @@ func TestGroupV1_RequiresSpecializationID(t *testing.T) {
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName:          "Coach",
 		PFirstName:         suffix,
-		PPhone:             "+7900" + suffix,
+		PPhone:             uniqueTestPhoneE164("+7908"),
 		PSpecializationIds: []int64{specID},
 		PBirthDate:         time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC),
 	})

@@ -8,7 +8,7 @@ import (
 
 type HallRepository interface {
 	CreateHallV1(ctx context.Context, params database.CreateHallV1Params) (database.RootHall, error)
-	GetBranchHallsV1(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.RootHall, error)
+	GetBranchHallsV1(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.GetBranchHallsV1Row, error)
 	CountBranchHallsV1(ctx context.Context, params database.CountBranchHallsV1Params) (int64, error)
 	GetHallV1(ctx context.Context, id int64) (database.RootHall, error)
 	UpdateHallV1(ctx context.Context, params database.UpdateHallV1Params) (database.RootHall, error)
@@ -26,7 +26,7 @@ func (r *hallRepository) CreateHallV1(ctx context.Context, params database.Creat
 	return r.store.CreateHallV1(ctx, params)
 }
 
-func (r *hallRepository) GetBranchHallsV1(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.RootHall, error) {
+func (r *hallRepository) GetBranchHallsV1(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.GetBranchHallsV1Row, error) {
 	return r.store.GetBranchHallsV1(ctx, params)
 }
 

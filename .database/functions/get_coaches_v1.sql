@@ -47,7 +47,7 @@ CREATE OR REPLACE FUNCTION root.get_coaches_v1(
 	p_limit INTEGER,
 	p_offset INTEGER
 )
-RETURNS SETOF root.coach_enriched_v1 AS $$
+RETURNS SETOF root.coach_list_item_v1 AS $$
 DECLARE
 	v_q TEXT;
 	v_limit INTEGER;
@@ -76,7 +76,12 @@ BEGIN
 		c.created_at,
 		c.updated_at,
 		COALESCE(agg.specialization_ids, ARRAY[]::BIGINT[]),
-		COALESCE(agg.specialization_names, ARRAY[]::VARCHAR(120)[])::VARCHAR(120)[]
+		COALESCE(agg.specialization_names, ARRAY[]::VARCHAR(120)[])::VARCHAR(120)[],
+		(
+			SELECT count(*)::BIGINT
+			FROM root.groups g
+			WHERE g.archived_at IS NULL AND g.coach_id = c.id
+		)
 	FROM root.coaches c
 	LEFT JOIN LATERAL root.coach_specializations_aggregate_v1(c.id) agg ON TRUE
 	LEFT JOIN LATERAL (

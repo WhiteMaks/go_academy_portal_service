@@ -17,6 +17,51 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestScheduleController_GetScheduleFilterOptionsV1_200(t *testing.T) {
+	scheduleMock := &mockScheduleService{
+		getScheduleFilterOptionsV1Func: func(ctx context.Context, query model.GetScheduleFilterOptionsV1Query) (model.GetScheduleFilterOptionsV1Response, error) {
+			require.True(t, query.IncludeInactiveGroups)
+			return model.GetScheduleFilterOptionsV1Response{
+				Branches: []model.ScheduleFilterBranchOptionV1{{ID: 1, Name: "Центр"}},
+			}, nil
+		},
+	}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	req := httptest.NewRequest(http.MethodGet, route.ApiScheduleFilterOptionsV1+"?include_inactive_groups=true", nil)
+	testContext.Request = req
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	NewScheduleController(scheduleMock, userMock).GetScheduleFilterOptionsV1(testContext)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+}
+
+func TestScheduleController_GetScheduleFilterOptionsV1_403(t *testing.T) {
+	scheduleMock := &mockScheduleService{}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return false
+		},
+	}
+
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	req := httptest.NewRequest(http.MethodGet, route.ApiScheduleFilterOptionsV1, nil)
+	testContext.Request = req
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("coach", string(database.RootUserRoleCoach), time.Minute))
+
+	NewScheduleController(scheduleMock, userMock).GetScheduleFilterOptionsV1(testContext)
+
+	require.Equal(t, http.StatusForbidden, recorder.Code)
+}
+
 func TestScheduleController_GetScheduleEventsV1_200(t *testing.T) {
 	scheduleMock := &mockScheduleService{
 		getScheduleEventsV1Func: func(ctx context.Context, query model.GetScheduleEventsV1Query) (model.GetScheduleEventsV1Response, error) {
