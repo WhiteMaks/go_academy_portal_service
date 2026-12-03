@@ -50,8 +50,7 @@ func TestAddGroupMemberV1_SetsPricingGroupWhenUnset(t *testing.T) {
 
 	profile, err := testQueries.GetAthleteBillingProfileV1(ctx, athlete.ID)
 	require.NoError(t, err)
-	require.True(t, profile.PricingGroupID.Valid)
-	require.Equal(t, group.ID, profile.PricingGroupID.Int64)
+	require.Equal(t, group.ID, profile.PricingGroupID)
 }
 
 func TestAddGroupMemberV1_DoesNotOverridePricingGroup(t *testing.T) {
@@ -84,6 +83,5 @@ func TestAddGroupMemberV1_DoesNotOverridePricingGroup(t *testing.T) {
 
 	profile, err := testQueries.GetAthleteBillingProfileV1(ctx, athlete.ID)
 	require.NoError(t, err)
-	require.True(t, profile.PricingGroupID.Valid)
-	require.Equal(t, groupA.ID, profile.PricingGroupID.Int64)
+	require.Equal(t, groupA.ID, profile.PricingGroupID)
 }

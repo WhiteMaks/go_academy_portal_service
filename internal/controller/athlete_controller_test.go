@@ -383,3 +383,33 @@ func TestAthleteController_GetAthleteV1_400_invalidID(t *testing.T) {
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
+
+func TestAthleteController_CreateAthleteV1_400_identityPartial(t *testing.T) {
+	athleteMock := &mockAthleteService{
+		createAthleteV1Func: func(ctx context.Context, request model.PostAthleteV1Request) (model.AthleteV1Response, error) {
+			return model.AthleteV1Response{}, service.ErrAthleteIdentityPartial
+		},
+	}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+
+	series := "1234"
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	testContext.Request = tPreparePostRequest(route.ApiAthleteV1, model.PostAthleteV1Request{
+		LastName:       "Ivanov",
+		FirstName:      "Ivan",
+		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
+		Phone:          "+79001234567",
+		IdentitySeries: &series,
+	})
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
+	controller.CreateAthleteV1(testContext)
+
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+}

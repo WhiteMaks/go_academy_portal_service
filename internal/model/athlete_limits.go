@@ -7,6 +7,17 @@ const (
 	AthleteNoteMaxLen  = 2000
 	AthletePhoneMaxLen = 16 // E.164: '+' и до 15 цифр
 
+	AthleteIdentitySeriesMaxLen         = 20
+	AthleteIdentityNumberMaxLen         = 20
+	AthleteIdentityIssuedByMaxLen       = 500
+	AthleteIdentityUnitCodeMaxLen       = 7
+	AthleteIdentityPassportSeriesLen    = 4
+	AthleteIdentityPassportNumberLen    = 6
+	AthleteIdentityCertificateNumberLen = 6
+
+	AthleteIdentityKindPassport         = "passport"
+	AthleteIdentityKindBirthCertificate = "birth_certificate"
+
 	AthletesListDefaultLimit = ListQueryDefaultLimit
 	AthletesListMaxLimit     = ListQueryMaxLimit
 	AthletesSearchQMaxLen    = 200

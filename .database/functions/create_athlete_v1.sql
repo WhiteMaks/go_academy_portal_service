@@ -11,6 +11,10 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql IMMUTABLE;
 
+DROP FUNCTION IF EXISTS root.create_athlete_v1(
+	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT
+);
+
 CREATE OR REPLACE FUNCTION root.create_athlete_v1(
 	p_last_name TEXT,
 	p_first_name TEXT,
@@ -22,7 +26,13 @@ CREATE OR REPLACE FUNCTION root.create_athlete_v1(
 	p_parent_patronymic TEXT,
 	p_parent_birth_date DATE,
 	p_parent_phone TEXT,
-	p_note TEXT
+	p_note TEXT,
+	p_identity_document_kind TEXT,
+	p_identity_series TEXT,
+	p_identity_number TEXT,
+	p_identity_issued_on DATE,
+	p_identity_issued_by TEXT,
+	p_identity_unit_code TEXT
 )
 RETURNS root.athletes AS $$
 DECLARE
@@ -37,6 +47,12 @@ DECLARE
 	v_note TEXT;
 	v_parent_core_set BOOLEAN;
 	v_parent_partial BOOLEAN;
+	v_identity_kind TEXT;
+	v_identity_series VARCHAR(20);
+	v_identity_number VARCHAR(20);
+	v_identity_issued_on DATE;
+	v_identity_issued_by VARCHAR(500);
+	v_identity_unit_code VARCHAR(7);
 	new_athlete root.athletes;
 BEGIN
 	v_last_name := btrim(coalesce(p_last_name, ''));
@@ -102,6 +118,24 @@ BEGIN
 		RAISE EXCEPTION 'parent_birth_date cannot be in the future' USING ERRCODE = '22023';
 	END IF;
 
+	SELECT *
+	INTO
+		v_identity_kind,
+		v_identity_series,
+		v_identity_number,
+		v_identity_issued_on,
+		v_identity_issued_by,
+		v_identity_unit_code
+	FROM root.resolve_athlete_identity_v1(
+		p_identity_document_kind,
+		p_identity_series,
+		p_identity_number,
+		p_identity_issued_on,
+		p_identity_issued_by,
+		p_identity_unit_code,
+		p_birth_date
+	);
+
 	BEGIN
 		INSERT INTO root.athletes (
 			last_name,
@@ -115,6 +149,12 @@ BEGIN
 			parent_birth_date,
 			parent_phone,
 			note,
+			identity_document_kind,
+			identity_series,
+			identity_number,
+			identity_issued_on,
+			identity_issued_by,
+			identity_unit_code,
 			activity_status
 		)
 		VALUES (
@@ -129,6 +169,12 @@ BEGIN
 			CASE WHEN v_parent_core_set THEN p_parent_birth_date END,
 			CASE WHEN v_parent_core_set THEN v_parent_phone END,
 			v_note,
+			v_identity_kind,
+			v_identity_series,
+			v_identity_number,
+			v_identity_issued_on,
+			v_identity_issued_by,
+			v_identity_unit_code,
 			'active'
 		)
 		RETURNING * INTO new_athlete;

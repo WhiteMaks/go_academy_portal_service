@@ -228,7 +228,8 @@ func writeAthleteServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrAthleteListQuery):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrAthleteValidation),
-		errors.Is(err, service.ErrAthleteParentPartial):
+		errors.Is(err, service.ErrAthleteParentPartial),
+		errors.Is(err, service.ErrAthleteIdentityPartial):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrAthleteNotFound):
 		ctx.JSON(http.StatusNotFound, service.PrepareErrorResponse(errors.New("athlete not found")))

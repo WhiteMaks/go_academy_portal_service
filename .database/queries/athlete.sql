@@ -11,7 +11,13 @@ FROM root.create_athlete_v1(
     sqlc.narg('p_parent_patronymic'),
     sqlc.narg('p_parent_birth_date'),
     sqlc.narg('p_parent_phone'),
-    sqlc.narg('p_note')
+    sqlc.narg('p_note'),
+    sqlc.narg('p_identity_document_kind'),
+    sqlc.narg('p_identity_series'),
+    sqlc.narg('p_identity_number'),
+    sqlc.narg('p_identity_issued_on'),
+    sqlc.narg('p_identity_issued_by'),
+    sqlc.narg('p_identity_unit_code')
 );
 
 -- name: GetAthletesV1 :many
@@ -44,7 +50,13 @@ FROM root.update_athlete_v1(
     sqlc.narg('p_parent_birth_date'),
     sqlc.narg('p_parent_phone'),
     sqlc.narg('p_note'),
-    sqlc.arg('p_activity_status')
+    sqlc.arg('p_activity_status'),
+    sqlc.narg('p_identity_document_kind'),
+    sqlc.narg('p_identity_series'),
+    sqlc.narg('p_identity_number'),
+    sqlc.narg('p_identity_issued_on'),
+    sqlc.narg('p_identity_issued_by'),
+    sqlc.narg('p_identity_unit_code')
 );
 
 -- name: ListAthleteMemberGroupsV1 :many

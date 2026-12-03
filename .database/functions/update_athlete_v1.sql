@@ -1,3 +1,7 @@
+DROP FUNCTION IF EXISTS root.update_athlete_v1(
+	BIGINT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT
+);
+
 CREATE OR REPLACE FUNCTION root.update_athlete_v1(
 	p_id BIGINT,
 	p_last_name TEXT,
@@ -11,7 +15,13 @@ CREATE OR REPLACE FUNCTION root.update_athlete_v1(
 	p_parent_birth_date DATE,
 	p_parent_phone TEXT,
 	p_note TEXT,
-	p_activity_status TEXT
+	p_activity_status TEXT,
+	p_identity_document_kind TEXT,
+	p_identity_series TEXT,
+	p_identity_number TEXT,
+	p_identity_issued_on DATE,
+	p_identity_issued_by TEXT,
+	p_identity_unit_code TEXT
 )
 RETURNS root.athletes AS $$
 DECLARE
@@ -27,6 +37,12 @@ DECLARE
 	v_activity_status TEXT;
 	v_parent_core_set BOOLEAN;
 	v_parent_partial BOOLEAN;
+	v_identity_kind TEXT;
+	v_identity_series VARCHAR(20);
+	v_identity_number VARCHAR(20);
+	v_identity_issued_on DATE;
+	v_identity_issued_by VARCHAR(500);
+	v_identity_unit_code VARCHAR(7);
 	current_athlete root.athletes;
 	updated_athlete root.athletes;
 BEGIN
@@ -107,6 +123,24 @@ BEGIN
 		RAISE EXCEPTION 'invalid activity_status' USING ERRCODE = '22023';
 	END IF;
 
+	SELECT *
+	INTO
+		v_identity_kind,
+		v_identity_series,
+		v_identity_number,
+		v_identity_issued_on,
+		v_identity_issued_by,
+		v_identity_unit_code
+	FROM root.resolve_athlete_identity_v1(
+		p_identity_document_kind,
+		p_identity_series,
+		p_identity_number,
+		p_identity_issued_on,
+		p_identity_issued_by,
+		p_identity_unit_code,
+		p_birth_date
+	);
+
 	BEGIN
 		UPDATE root.athletes
 		SET
@@ -121,6 +155,12 @@ BEGIN
 			parent_birth_date = CASE WHEN v_parent_core_set THEN p_parent_birth_date END,
 			parent_phone = CASE WHEN v_parent_core_set THEN v_parent_phone END,
 			note = v_note,
+			identity_document_kind = v_identity_kind,
+			identity_series = v_identity_series,
+			identity_number = v_identity_number,
+			identity_issued_on = v_identity_issued_on,
+			identity_issued_by = v_identity_issued_by,
+			identity_unit_code = v_identity_unit_code,
 			activity_status = v_activity_status::root.athlete_activity_status,
 			updated_at = now()
 		WHERE id = p_id

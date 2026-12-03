@@ -2,12 +2,12 @@
 SELECT
     (row).athlete_id::bigint AS athlete_id,
     (row).billing_mode::root.billing_mode AS billing_mode,
-    (row).pricing_group_id::bigint AS pricing_group_id,
+    COALESCE((row).pricing_group_id, 0)::bigint AS pricing_group_id,
     (row).tariff_override::root.tariff_override AS tariff_override,
-    (row).monthly_amount_cents::bigint AS monthly_amount_cents,
-    (row).session_amount_cents::bigint AS session_amount_cents,
+    COALESCE((row).monthly_amount_cents, 0)::bigint AS monthly_amount_cents,
+    COALESCE((row).session_amount_cents, 0)::bigint AS session_amount_cents,
     (row).is_exempt::boolean AS is_exempt,
-    (row).group_price_multiplier::numeric AS group_price_multiplier,
+    COALESCE((row).group_price_multiplier::text, '')::text AS group_price_multiplier,
     (row).training_access_when_in_debt::root.training_access_when_in_debt AS training_access_when_in_debt,
     (row).updated_at::timestamptz AS updated_at
 FROM (
@@ -19,12 +19,12 @@ FROM (
 SELECT
     (row).athlete_id::bigint AS athlete_id,
     (row).billing_mode::root.billing_mode AS billing_mode,
-    (row).pricing_group_id::bigint AS pricing_group_id,
+    COALESCE((row).pricing_group_id, 0)::bigint AS pricing_group_id,
     (row).tariff_override::root.tariff_override AS tariff_override,
-    (row).monthly_amount_cents::bigint AS monthly_amount_cents,
-    (row).session_amount_cents::bigint AS session_amount_cents,
+    COALESCE((row).monthly_amount_cents, 0)::bigint AS monthly_amount_cents,
+    COALESCE((row).session_amount_cents, 0)::bigint AS session_amount_cents,
     (row).is_exempt::boolean AS is_exempt,
-    (row).group_price_multiplier::numeric AS group_price_multiplier,
+    COALESCE((row).group_price_multiplier::text, '')::text AS group_price_multiplier,
     (row).training_access_when_in_debt::root.training_access_when_in_debt AS training_access_when_in_debt,
     (row).updated_at::timestamptz AS updated_at
 FROM (

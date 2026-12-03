@@ -3,12 +3,15 @@ package model
 import (
 	"errors"
 	"reflect"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 )
+
+var identityUnitCodeBindingPattern = regexp.MustCompile(`^\d{3}-\d{3}$`)
 
 // RegisterAthleteBindingValidatorsFromGin attaches athlete length rules to gin's validator engine.
 func RegisterAthleteBindingValidatorsFromGin() error {
@@ -28,6 +31,18 @@ func RegisterAthleteBindingValidators(v *validator.Validate) error {
 		return err
 	}
 	if err := v.RegisterValidation("athletes_search_q_max", validateAthletesSearchQMax); err != nil {
+		return err
+	}
+	if err := v.RegisterValidation("athlete_identity_series_max", validateAthleteIdentitySeriesMax); err != nil {
+		return err
+	}
+	if err := v.RegisterValidation("athlete_identity_number_max", validateAthleteIdentityNumberMax); err != nil {
+		return err
+	}
+	if err := v.RegisterValidation("athlete_identity_issued_by_max", validateAthleteIdentityIssuedByMax); err != nil {
+		return err
+	}
+	if err := v.RegisterValidation("athlete_identity_unit_code", validateAthleteIdentityUnitCode); err != nil {
 		return err
 	}
 	return v.RegisterValidation("athletes_page_limit", validateAthletesPageLimit)
@@ -69,6 +84,54 @@ func validateAthleteNameMax(fl validator.FieldLevel) bool {
 		return true
 	}
 	return utf8.RuneCountInString(s) <= AthleteNameMaxLen
+}
+
+func validateAthleteIdentitySeriesMax(fl validator.FieldLevel) bool {
+	s, ok := validatorStringField(fl)
+	if !ok {
+		return false
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true
+	}
+	return utf8.RuneCountInString(s) <= AthleteIdentitySeriesMaxLen
+}
+
+func validateAthleteIdentityNumberMax(fl validator.FieldLevel) bool {
+	s, ok := validatorStringField(fl)
+	if !ok {
+		return false
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true
+	}
+	return utf8.RuneCountInString(s) <= AthleteIdentityNumberMaxLen
+}
+
+func validateAthleteIdentityIssuedByMax(fl validator.FieldLevel) bool {
+	s, ok := validatorStringField(fl)
+	if !ok {
+		return false
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true
+	}
+	return utf8.RuneCountInString(s) <= AthleteIdentityIssuedByMaxLen
+}
+
+func validateAthleteIdentityUnitCode(fl validator.FieldLevel) bool {
+	s, ok := validatorStringField(fl)
+	if !ok {
+		return false
+	}
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return true
+	}
+	return utf8.RuneCountInString(s) == AthleteIdentityUnitCodeMaxLen && identityUnitCodeBindingPattern.MatchString(s)
 }
 
 func validateAthleteNoteMax(fl validator.FieldLevel) bool {

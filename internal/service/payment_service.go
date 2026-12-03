@@ -305,12 +305,12 @@ func mapWalletLedgerRow(row database.GetWalletLedgerTailV1Row) model.WalletLedge
 		id := row.PaymentRecordID
 		entry.PaymentRecordID = &id
 	}
-	if row.PaymentMethod.Valid && strings.TrimSpace(row.PaymentMethod.String) != "" {
-		m := row.PaymentMethod.String
+	if strings.TrimSpace(row.PaymentMethod) != "" {
+		m := row.PaymentMethod
 		entry.PaymentMethod = &m
 	}
-	if row.PaymentRecordKind.Valid && strings.TrimSpace(row.PaymentRecordKind.String) != "" {
-		k := row.PaymentRecordKind.String
+	if strings.TrimSpace(row.PaymentRecordKind) != "" {
+		k := row.PaymentRecordKind
 		entry.PaymentRecordKind = &k
 	}
 	if strings.TrimSpace(row.Note) != "" {
@@ -328,12 +328,12 @@ func mapAthleteSubscriptionRow(row database.ListActiveAthleteSubscriptionsV1Row)
 		CreatedAt:        row.CreatedAt,
 		UpdatedAt:        row.UpdatedAt,
 	}
-	if row.ValidFrom.Valid && !row.ValidFrom.Time.IsZero() {
-		d := model.DateOnly{Time: row.ValidFrom.Time}
+	if !row.ValidFrom.IsZero() {
+		d := model.DateOnly{Time: row.ValidFrom}
 		sub.ValidFrom = &d
 	}
-	if row.ValidUntil.Valid && !row.ValidUntil.Time.IsZero() {
-		d := model.DateOnly{Time: row.ValidUntil.Time}
+	if !row.ValidUntil.IsZero() {
+		d := model.DateOnly{Time: row.ValidUntil}
 		sub.ValidUntil = &d
 	}
 	if row.SessionsTotal > 0 {
@@ -385,12 +385,12 @@ func mapAthleteBillingProfileRow(row database.GetAthleteBillingProfileV1Row) mod
 	return mapBillingProfileCommon(
 		row.AthleteID,
 		string(row.BillingMode),
-		row.PricingGroupID,
+		nullInt64FromZero(row.PricingGroupID),
 		string(row.TariffOverride),
-		row.MonthlyAmountCents,
-		row.SessionAmountCents,
+		nullInt64FromZero(row.MonthlyAmountCents),
+		nullInt64FromZero(row.SessionAmountCents),
 		row.IsExempt,
-		row.GroupPriceMultiplier,
+		nullStringFromEmpty(row.GroupPriceMultiplier),
 		string(row.TrainingAccessWhenInDebt),
 		row.UpdatedAt,
 	)
@@ -400,12 +400,12 @@ func mapUpsertAthleteBillingProfileRow(row database.UpsertAthleteBillingProfileV
 	return mapBillingProfileCommon(
 		row.AthleteID,
 		string(row.BillingMode),
-		row.PricingGroupID,
+		nullInt64FromZero(row.PricingGroupID),
 		string(row.TariffOverride),
-		row.MonthlyAmountCents,
-		row.SessionAmountCents,
+		nullInt64FromZero(row.MonthlyAmountCents),
+		nullInt64FromZero(row.SessionAmountCents),
 		row.IsExempt,
-		row.GroupPriceMultiplier,
+		nullStringFromEmpty(row.GroupPriceMultiplier),
 		string(row.TrainingAccessWhenInDebt),
 		row.UpdatedAt,
 	)

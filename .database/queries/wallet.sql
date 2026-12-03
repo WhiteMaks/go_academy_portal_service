@@ -18,8 +18,8 @@ SELECT
     COALESCE(wl.payment_record_id, 0)::bigint AS payment_record_id,
     COALESCE(wl.note, '')::text AS note,
     wl.created_at::timestamptz AS created_at,
-    pr.method::text AS payment_method,
-    pr.kind::text AS payment_record_kind
+    COALESCE(pr.method::text, '')::text AS payment_method,
+    COALESCE(pr.kind::text, '')::text AS payment_record_kind
 FROM root.wallet_ledger wl
 LEFT JOIN root.payment_records pr ON pr.id = wl.payment_record_id
 WHERE wl.athlete_id = sqlc.arg('p_athlete_id')

@@ -15,11 +15,12 @@ import (
 )
 
 var (
-	ErrAthleteValidation    = errors.New("athlete validation failed")
-	ErrAthleteNotFound      = errors.New("athlete not found")
-	ErrAthletePhoneConflict = errors.New("athlete with the same phone already exists")
-	ErrAthleteParentPartial = errors.New("fill all parent fields or leave the parent block empty")
-	ErrAthleteListQuery     = errors.New("invalid athletes list query")
+	ErrAthleteValidation      = errors.New("athlete validation failed")
+	ErrAthleteNotFound        = errors.New("athlete not found")
+	ErrAthletePhoneConflict   = errors.New("athlete with the same phone already exists")
+	ErrAthleteParentPartial   = errors.New("fill all parent fields or leave the parent block empty")
+	ErrAthleteIdentityPartial = errors.New("fill all identity document fields or leave the identity block empty")
+	ErrAthleteListQuery       = errors.New("invalid athletes list query")
 )
 
 type AthleteService interface {
@@ -83,7 +84,7 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 
 	athletes := make([]model.AthleteV1Response, 0, len(records))
 	for _, record := range records {
-		athletes = append(athletes, mapAthleteRecordToResponse(record))
+		athletes = append(athletes, mapAthleteRecordToListResponse(record))
 	}
 
 	return model.GetAthletesV1Response{
@@ -123,19 +124,25 @@ func prepareUpdateAthleteV1Params(id int64, request model.PutAthleteV1Request) (
 	}
 
 	return database.UpdateAthleteV1Params{
-		PID:               id,
-		PLastName:         createParams.PLastName,
-		PFirstName:        createParams.PFirstName,
-		PBirthDate:        createParams.PBirthDate,
-		PPhone:            createParams.PPhone,
-		PPatronymic:       createParams.PPatronymic,
-		PNote:             createParams.PNote,
-		PParentLastName:   createParams.PParentLastName,
-		PParentFirstName:  createParams.PParentFirstName,
-		PParentPatronymic: createParams.PParentPatronymic,
-		PParentBirthDate:  createParams.PParentBirthDate,
-		PParentPhone:      createParams.PParentPhone,
-		PActivityStatus:   request.ActivityStatus,
+		PID:                   id,
+		PLastName:             createParams.PLastName,
+		PFirstName:            createParams.PFirstName,
+		PBirthDate:            createParams.PBirthDate,
+		PPhone:                createParams.PPhone,
+		PPatronymic:           createParams.PPatronymic,
+		PNote:                 createParams.PNote,
+		PParentLastName:       createParams.PParentLastName,
+		PParentFirstName:      createParams.PParentFirstName,
+		PParentPatronymic:     createParams.PParentPatronymic,
+		PParentBirthDate:      createParams.PParentBirthDate,
+		PParentPhone:          createParams.PParentPhone,
+		PActivityStatus:       request.ActivityStatus,
+		PIdentityDocumentKind: createParams.PIdentityDocumentKind,
+		PIdentitySeries:       createParams.PIdentitySeries,
+		PIdentityNumber:       createParams.PIdentityNumber,
+		PIdentityIssuedOn:     createParams.PIdentityIssuedOn,
+		PIdentityIssuedBy:     createParams.PIdentityIssuedBy,
+		PIdentityUnitCode:     createParams.PIdentityUnitCode,
 	}, nil
 }
 
@@ -176,6 +183,15 @@ func prepareCreateAthleteV1Params(request model.PostAthleteV1Request) (database.
 		return database.CreateAthleteV1Params{}, ErrAthleteParentPartial
 	}
 
+	if err := model.ValidateAthleteIdentityBlock(request); err != nil {
+		switch err.Error() {
+		case "identity block partial":
+			return database.CreateAthleteV1Params{}, ErrAthleteIdentityPartial
+		default:
+			return database.CreateAthleteV1Params{}, ErrAthleteValidation
+		}
+	}
+
 	params := database.CreateAthleteV1Params{
 		PLastName:   lastName,
 		PFirstName:  firstName,
@@ -197,6 +213,8 @@ func prepareCreateAthleteV1Params(request model.PostAthleteV1Request) (database.
 		}
 		params.PParentPhone = sql.NullString{String: parentPhone, Valid: true}
 	}
+
+	appendAthleteIdentityParams(&params, request)
 
 	return params, nil
 }
@@ -245,7 +263,75 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 		response.ArchivedAt = &value
 	}
 
+	mapAthleteIdentityRecordToResponse(record, &response)
+
 	return response
+}
+
+func mapAthleteRecordToListResponse(record database.RootAthlete) model.AthleteV1Response {
+	response := mapAthleteRecordToResponse(record)
+	response.IdentityDocumentKind = nil
+	response.IdentitySeries = nil
+	response.IdentityNumber = nil
+	response.IdentityIssuedOn = nil
+	response.IdentityIssuedBy = nil
+	response.IdentityUnitCode = nil
+	return response
+}
+
+func mapAthleteIdentityRecordToResponse(record database.RootAthlete, response *model.AthleteV1Response) {
+	if !record.IdentityDocumentKind.Valid {
+		return
+	}
+	kind := record.IdentityDocumentKind.String
+	response.IdentityDocumentKind = &kind
+	if record.IdentitySeries.Valid {
+		value := record.IdentitySeries.String
+		response.IdentitySeries = &value
+	}
+	if record.IdentityNumber.Valid {
+		value := record.IdentityNumber.String
+		response.IdentityNumber = &value
+	}
+	if record.IdentityIssuedOn.Valid {
+		response.IdentityIssuedOn = &model.DateOnly{Time: record.IdentityIssuedOn.Time}
+	}
+	if record.IdentityIssuedBy.Valid {
+		value := record.IdentityIssuedBy.String
+		response.IdentityIssuedBy = &value
+	}
+	if record.IdentityUnitCode.Valid {
+		value := record.IdentityUnitCode.String
+		response.IdentityUnitCode = &value
+	}
+}
+
+func appendAthleteIdentityParams(params *database.CreateAthleteV1Params, request model.PostAthleteV1Request) {
+	if !identityFieldAnySetInRequest(request) {
+		return
+	}
+	kind := strings.ToLower(strings.TrimSpace(ptrToString(request.IdentityDocumentKind)))
+	params.PIdentityDocumentKind = sql.NullString{String: kind, Valid: true}
+	params.PIdentitySeries = optionalTrimmedNullString(request.IdentitySeries)
+	params.PIdentityNumber = optionalTrimmedNullString(request.IdentityNumber)
+	if request.IdentityIssuedOn != nil && !request.IdentityIssuedOn.Time.IsZero() {
+		params.PIdentityIssuedOn = sql.NullTime{
+			Time:  dateOnlyToTime(*request.IdentityIssuedOn),
+			Valid: true,
+		}
+	}
+	params.PIdentityIssuedBy = optionalTrimmedNullString(request.IdentityIssuedBy)
+	if kind == model.AthleteIdentityKindPassport {
+		params.PIdentityUnitCode = optionalTrimmedNullString(request.IdentityUnitCode)
+	}
+}
+
+func identityFieldAnySetInRequest(request model.PostAthleteV1Request) bool {
+	return model.AthleteIdentityBlockConfigured(request)
+}
+
+func isIdentityKindSet(value *string) bool {
+	return value != nil && strings.TrimSpace(*value) != ""
 }
 
 func classifyAthleteError(err error) error {
@@ -268,6 +354,15 @@ func mapAthleteValidationMessage(message string) error {
 	switch {
 	case strings.Contains(lower, "parent"):
 		return ErrAthleteParentPartial
+	case strings.Contains(lower, "identity"):
+		if strings.Contains(lower, "fill all identity") {
+			return ErrAthleteIdentityPartial
+		}
+		return ErrAthleteValidation
+	case strings.Contains(lower, "passport"):
+		return ErrAthleteValidation
+	case strings.Contains(lower, "birth certificate"):
+		return ErrAthleteValidation
 	case strings.Contains(lower, "phone"):
 		return ErrAthleteValidation
 	default:

@@ -95,3 +95,89 @@ func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 	require.Equal(t, withPatronymic.ID, similar[0].ID)
 	require.NotEqual(t, created.ID, similar[0].ID)
 }
+
+func TestCreateAthleteV1_IdentityPassportAndGet(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2010, 6, 1, 0, 0, 0, 0, time.UTC)
+	issuedOn := time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)
+	kind := "passport"
+	series := "1234"
+	number := "567890"
+	issuedBy := "УМВД России по г. Саранску"
+	unit := "130-001"
+
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:             "Passportov",
+		PFirstName:            "Petr",
+		PBirthDate:            birthDate,
+		PPhone:                uniqueTestPhoneE164("+7910"),
+		PIdentityDocumentKind: sql.NullString{String: kind, Valid: true},
+		PIdentitySeries:       sql.NullString{String: series, Valid: true},
+		PIdentityNumber:       sql.NullString{String: number, Valid: true},
+		PIdentityIssuedOn:     sql.NullTime{Time: issuedOn, Valid: true},
+		PIdentityIssuedBy:     sql.NullString{String: issuedBy, Valid: true},
+		PIdentityUnitCode:     sql.NullString{String: unit, Valid: true},
+	})
+	require.NoError(t, err)
+	require.True(t, created.IdentityDocumentKind.Valid)
+	require.Equal(t, kind, created.IdentityDocumentKind.String)
+	require.Equal(t, series, created.IdentitySeries.String)
+	require.Equal(t, unit, created.IdentityUnitCode.String)
+
+	fetched, err := testQueries.GetAthleteV1(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, number, fetched.IdentityNumber.String)
+
+	_, err = testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:       "Partial",
+		PFirstName:      "Doc",
+		PBirthDate:      birthDate,
+		PPhone:          uniqueTestPhoneE164("+7911"),
+		PIdentitySeries: sql.NullString{String: "1234", Valid: true},
+	})
+	require.Error(t, err)
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	require.Equal(t, PgErrInvalidParameterValue, pqErr.Code)
+}
+
+func TestUpdateAthleteV1_IdentityClearAndBirthCertificate(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2012, 2, 2, 0, 0, 0, 0, time.UTC)
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:  "Certov",
+		PFirstName: "Anna",
+		PBirthDate: birthDate,
+		PPhone:     uniqueTestPhoneE164("+7912"),
+	})
+	require.NoError(t, err)
+
+	issuedOn := time.Date(2012, 3, 1, 0, 0, 0, 0, time.UTC)
+	updated, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:                   created.ID,
+		PLastName:             created.LastName,
+		PFirstName:            created.FirstName,
+		PBirthDate:            birthDate,
+		PPhone:                created.Phone,
+		PActivityStatus:       string(RootAthleteActivityStatusActive),
+		PIdentityDocumentKind: sql.NullString{String: "birth_certificate", Valid: true},
+		PIdentitySeries:       sql.NullString{String: "II-МЮ", Valid: true},
+		PIdentityNumber:       sql.NullString{String: "123456", Valid: true},
+		PIdentityIssuedOn:     sql.NullTime{Time: issuedOn, Valid: true},
+		PIdentityIssuedBy:     sql.NullString{String: "ЗАГС г. Саранска", Valid: true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "birth_certificate", updated.IdentityDocumentKind.String)
+	require.False(t, updated.IdentityUnitCode.Valid)
+
+	cleared, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:             created.ID,
+		PLastName:       created.LastName,
+		PFirstName:      created.FirstName,
+		PBirthDate:      birthDate,
+		PPhone:          created.Phone,
+		PActivityStatus: string(RootAthleteActivityStatusActive),
+	})
+	require.NoError(t, err)
+	require.False(t, cleared.IdentityDocumentKind.Valid)
+}
