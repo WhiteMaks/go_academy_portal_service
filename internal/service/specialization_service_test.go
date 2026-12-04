@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -62,4 +63,89 @@ func TestSpecializationService_GetSpecializationsV1_InvalidLimit(t *testing.T) {
 	svc := NewSpecializationService(&mockSpecializationRepository{})
 	_, err := svc.GetSpecializationsV1(context.Background(), model.GetSpecializationsV1Query{Limit: model.SpecializationsListMaxLimit + 1})
 	require.ErrorIs(t, err, ErrSpecializationListQuery)
+}
+
+func TestSpecializationService_CreateSpecializationV1_Success(t *testing.T) {
+	now := time.Now().UTC()
+	mock := &mockSpecializationRepository{
+		createSpecializationV1Func: func(ctx context.Context, name string) (database.RootSpecialization, error) {
+			require.Equal(t, "Дзюдо", name)
+			return database.RootSpecialization{
+				ID: 10, Name: name, ActivityStatus: database.RootSpecializationActivityStatusActive,
+				CreatedAt: now, UpdatedAt: now,
+			}, nil
+		},
+	}
+	svc := NewSpecializationService(mock)
+	resp, err := svc.CreateSpecializationV1(context.Background(), model.PostSpecializationV1Request{Name: "  Дзюдо  "})
+	require.NoError(t, err)
+	require.Equal(t, int64(10), resp.ID)
+}
+
+func TestSpecializationService_CreateSpecializationV1_NameConflict(t *testing.T) {
+	mock := &mockSpecializationRepository{
+		createSpecializationV1Func: func(ctx context.Context, name string) (database.RootSpecialization, error) {
+			return database.RootSpecialization{}, &pq.Error{Code: database.PgErrUniqueViolation}
+		},
+	}
+	svc := NewSpecializationService(mock)
+	_, err := svc.CreateSpecializationV1(context.Background(), model.PostSpecializationV1Request{Name: "Дубль"})
+	require.ErrorIs(t, err, ErrSpecializationNameConflict)
+}
+
+func TestSpecializationService_CreateSpecializationV1_EmptyName(t *testing.T) {
+	svc := NewSpecializationService(&mockSpecializationRepository{})
+	_, err := svc.CreateSpecializationV1(context.Background(), model.PostSpecializationV1Request{Name: "   "})
+	require.ErrorIs(t, err, ErrSpecializationValidation)
+}
+
+func TestSpecializationService_GetSpecializationV1_Success(t *testing.T) {
+	now := time.Now().UTC()
+	archived := now.Add(-time.Hour)
+	mock := &mockSpecializationRepository{
+		getSpecializationV1Func: func(ctx context.Context, id int64) (database.RootSpecialization, error) {
+			return database.RootSpecialization{
+				ID: id, Name: "Бокс", ActivityStatus: database.RootSpecializationActivityStatusInactive,
+				ArchivedAt: sql.NullTime{Time: archived, Valid: true},
+				CreatedAt:  now, UpdatedAt: now,
+			}, nil
+		},
+	}
+	svc := NewSpecializationService(mock)
+	resp, err := svc.GetSpecializationV1(context.Background(), 5)
+	require.NoError(t, err)
+	require.NotNil(t, resp.ArchivedAt)
+}
+
+func TestSpecializationService_UpdateSpecializationV1_InvalidStatus(t *testing.T) {
+	svc := NewSpecializationService(&mockSpecializationRepository{})
+	_, err := svc.UpdateSpecializationV1(context.Background(), 1, model.PutSpecializationV1Request{
+		Name: "X", ActivityStatus: "paused",
+	})
+	require.ErrorIs(t, err, ErrSpecializationValidation)
+}
+
+func TestSpecializationService_GetSpecializationsV1_WithFilters(t *testing.T) {
+	active := "active"
+	includeArchived := true
+	mock := &mockSpecializationRepository{
+		getSpecializationsV1Func: func(ctx context.Context, params database.GetSpecializationsV1Params) ([]database.GetSpecializationsV1Row, error) {
+			require.True(t, params.PQ.Valid)
+			require.True(t, params.PActivityStatus.Valid)
+			require.True(t, params.PIncludeArchived.Valid)
+			return nil, nil
+		},
+		countSpecializationsV1Func: func(ctx context.Context, params database.CountSpecializationsV1Params) (int64, error) {
+			return 0, nil
+		},
+	}
+	svc := NewSpecializationService(mock)
+	_, err := svc.GetSpecializationsV1(context.Background(), model.GetSpecializationsV1Query{
+		Q: "дз", ActivityStatus: &active, IncludeArchived: &includeArchived,
+	})
+	require.NoError(t, err)
+}
+
+func TestClassifySpecializationError(t *testing.T) {
+	require.ErrorIs(t, classifySpecializationError(&pq.Error{Code: database.PgErrInvalidParameterValue}), ErrSpecializationValidation)
 }

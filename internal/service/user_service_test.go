@@ -267,3 +267,28 @@ func TestUserService_GenerateUserTokenV1_Error(t *testing.T) {
 		})
 	}
 }
+
+func TestUserService_HasAccess(t *testing.T) {
+	adminUser := database.RootUser{Username: "admin", Role: database.RootUserRoleAdmin}
+	mock := &mockUserRepository{
+		getUserByUsernameV1Func: func(ctx context.Context, username string) (database.RootUser, error) {
+			return adminUser, nil
+		},
+	}
+	svc := NewUserService(mock, util.NewJWTTokenMaker("secret", time.Minute))
+	payload := util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute)
+
+	require.True(t, svc.HasAccess(context.Background(), payload, []database.RootUserRole{database.RootUserRoleAdmin}))
+	require.False(t, svc.HasAccess(context.Background(), payload, []database.RootUserRole{database.RootUserRoleCoach}))
+}
+
+func TestUserService_HasAccess_UserLookupFails(t *testing.T) {
+	mock := &mockUserRepository{
+		getUserByUsernameV1Func: func(ctx context.Context, username string) (database.RootUser, error) {
+			return database.RootUser{}, errors.New("db")
+		},
+	}
+	svc := NewUserService(mock, util.NewJWTTokenMaker("secret", time.Minute))
+	payload := util.NewTokenPayload("ghost", string(database.RootUserRoleAdmin), time.Minute)
+	require.False(t, svc.HasAccess(context.Background(), payload, []database.RootUserRole{database.RootUserRoleAdmin}))
+}

@@ -84,3 +84,37 @@ func TestBranchService_GetBranchV1_NotFound(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrBranchNotFound)
 }
+
+func TestBranchService_UpdateBranchV1_Success(t *testing.T) {
+	now := time.Now().UTC()
+	mock := &mockBranchRepository{
+		updateBranchV1Func: func(ctx context.Context, params database.UpdateBranchV1Params) (database.RootBranch, error) {
+			require.Equal(t, int64(4), params.PID)
+			require.Equal(t, "Новое имя", params.PName)
+			return database.RootBranch{
+				ID:             4,
+				Name:           params.PName,
+				Address:        params.PAddress,
+				ActivityStatus: database.RootBranchActivityStatusInactive,
+				CreatedAt:      now,
+				UpdatedAt:      now,
+			}, nil
+		},
+	}
+	svc := NewBranchService(mock)
+	resp, err := svc.UpdateBranchV1(context.Background(), 4, model.PutBranchV1Request{
+		Name:           "Новое имя",
+		Address:        "Адрес",
+		ActivityStatus: "inactive",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "inactive", resp.ActivityStatus)
+}
+
+func TestBranchService_UpdateBranchV1_Validation(t *testing.T) {
+	svc := NewBranchService(&mockBranchRepository{})
+	_, err := svc.UpdateBranchV1(context.Background(), 1, model.PutBranchV1Request{
+		Name: "", Address: "A", ActivityStatus: "active",
+	})
+	require.ErrorIs(t, err, ErrBranchValidation)
+}

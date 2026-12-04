@@ -7,6 +7,7 @@ import (
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
 	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
 
@@ -98,4 +99,69 @@ func TestHallService_CreateHallV1_InvalidBranchID(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, ErrHallValidation)
+}
+
+func TestHallService_GetBranchHallsV1_Success(t *testing.T) {
+	now := time.Now().UTC()
+	branchID := int64(2)
+	hallMock := &mockHallRepository{
+		getBranchHallsV1Func: func(ctx context.Context, params database.GetBranchHallsV1Params) ([]database.GetBranchHallsV1Row, error) {
+			require.Equal(t, branchID, params.PBranchID)
+			return []database.GetBranchHallsV1Row{{
+				ID: branchID, BranchID: branchID, Name: "Зал А",
+				ActivityStatus: database.RootHallActivityStatusActive,
+				CreatedAt:      now, UpdatedAt: now, GroupsCount: 3,
+			}}, nil
+		},
+		countBranchHallsFunc: func(ctx context.Context, params database.CountBranchHallsV1Params) (int64, error) {
+			return 1, nil
+		},
+	}
+	branchMock := &mockBranchRepository{
+		getBranchV1Func: func(ctx context.Context, id int64) (database.RootBranch, error) {
+			return database.RootBranch{ID: branchID, Name: "Центр", Address: "Адрес"}, nil
+		},
+	}
+	svc := NewHallService(hallMock, branchMock)
+	resp, err := svc.GetBranchHallsV1(context.Background(), branchID, model.GetBranchHallsV1Query{})
+	require.NoError(t, err)
+	require.Len(t, resp.Halls, 1)
+	require.NotNil(t, resp.Halls[0].GroupsCount)
+	require.Equal(t, int64(3), *resp.Halls[0].GroupsCount)
+}
+
+func TestHallService_GetHallV1_Success(t *testing.T) {
+	now := time.Now().UTC()
+	hallID := int64(8)
+	branchID := int64(1)
+	hallMock := &mockHallRepository{
+		getHallV1Func: func(ctx context.Context, id int64) (database.RootHall, error) {
+			return database.RootHall{
+				ID: hallID, BranchID: branchID, Name: "Большой",
+				ActivityStatus: database.RootHallActivityStatusActive,
+				CreatedAt:      now, UpdatedAt: now,
+			}, nil
+		},
+	}
+	branchMock := &mockBranchRepository{
+		getBranchV1Func: func(ctx context.Context, id int64) (database.RootBranch, error) {
+			return database.RootBranch{ID: branchID, Name: "Центр", Address: "Саранск"}, nil
+		},
+	}
+	svc := NewHallService(hallMock, branchMock)
+	resp, err := svc.GetHallV1(context.Background(), hallID)
+	require.NoError(t, err)
+	require.Equal(t, hallID, resp.ID)
+	require.NotNil(t, resp.BranchName)
+}
+
+func TestHallService_GetHallV1_NotFound(t *testing.T) {
+	hallMock := &mockHallRepository{
+		getHallV1Func: func(ctx context.Context, id int64) (database.RootHall, error) {
+			return database.RootHall{}, &pq.Error{Code: database.PgErrNoDataFound}
+		},
+	}
+	svc := NewHallService(hallMock, &mockBranchRepository{})
+	_, err := svc.GetHallV1(context.Background(), 999)
+	require.ErrorIs(t, err, ErrHallNotFound)
 }

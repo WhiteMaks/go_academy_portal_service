@@ -8,6 +8,7 @@ import (
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
 	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
 
@@ -117,4 +118,108 @@ func TestScheduleService_GetScheduleEventsV1_MapsEvent(t *testing.T) {
 	require.Equal(t, "17:00:00", resp.Events[0].StartTime.Time.Format("15:04:05"))
 	require.NotNil(t, resp.Events[0].Note)
 	require.Equal(t, note, *resp.Events[0].Note)
+}
+
+func TestScheduleService_GetScheduleFilterOptionsV1_StringJSON(t *testing.T) {
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleFilterOptionsV1Func: func(ctx context.Context, includeInactiveGroups bool) (database.GetScheduleFilterOptionsV1Row, error) {
+			require.True(t, includeInactiveGroups)
+			return database.GetScheduleFilterOptionsV1Row{
+				Branches: `[{"id":1,"name":"Центр"}]`,
+				Halls:    `[]`,
+				Coaches:  `[]`,
+				Groups:   `[]`,
+			}, nil
+		},
+	})
+	resp, err := svc.GetScheduleFilterOptionsV1(context.Background(), model.GetScheduleFilterOptionsV1Query{IncludeInactiveGroups: true})
+	require.NoError(t, err)
+	require.Len(t, resp.Branches, 1)
+}
+
+func TestScheduleService_GetScheduleFilterOptionsV1_BadJSON(t *testing.T) {
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleFilterOptionsV1Func: func(ctx context.Context, includeInactiveGroups bool) (database.GetScheduleFilterOptionsV1Row, error) {
+			return database.GetScheduleFilterOptionsV1Row{Branches: []byte(`{`)}, nil
+		},
+	})
+	_, err := svc.GetScheduleFilterOptionsV1(context.Background(), model.GetScheduleFilterOptionsV1Query{})
+	require.Error(t, err)
+}
+
+func TestScheduleService_GetScheduleFilterOptionsV1_UnexpectedPayload(t *testing.T) {
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleFilterOptionsV1Func: func(ctx context.Context, includeInactiveGroups bool) (database.GetScheduleFilterOptionsV1Row, error) {
+			return database.GetScheduleFilterOptionsV1Row{Branches: 42}, nil
+		},
+	})
+	_, err := svc.GetScheduleFilterOptionsV1(context.Background(), model.GetScheduleFilterOptionsV1Query{})
+	require.Error(t, err)
+}
+
+func TestScheduleService_GetScheduleEventsV1_RepoQueryError(t *testing.T) {
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleEventsV1Func: func(ctx context.Context, params database.GetScheduleEventsV1Params) ([]database.GetScheduleEventsV1Row, error) {
+			return nil, &pq.Error{Code: database.PgErrInvalidParameterValue}
+		},
+	})
+	_, err := svc.GetScheduleEventsV1(context.Background(), model.GetScheduleEventsV1Query{
+		From: model.DateOnly{Time: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)},
+		To:   model.DateOnly{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)},
+	})
+	require.ErrorIs(t, err, ErrScheduleEventsQuery)
+}
+
+func TestScheduleService_GetScheduleEventsV1_PassesFilters(t *testing.T) {
+	branchID := int64(1)
+	hallID := int64(2)
+	coachID := int64(3)
+	inactive := "inactive"
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleEventsV1Func: func(ctx context.Context, params database.GetScheduleEventsV1Params) ([]database.GetScheduleEventsV1Row, error) {
+			require.True(t, params.PBranchID.Valid)
+			require.True(t, params.PHallID.Valid)
+			require.True(t, params.PCoachID.Valid)
+			require.Equal(t, "inactive", params.PActivityStatus.String)
+			return nil, nil
+		},
+	})
+	_, err := svc.GetScheduleEventsV1(context.Background(), model.GetScheduleEventsV1Query{
+		From:           model.DateOnly{Time: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)},
+		To:             model.DateOnly{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)},
+		BranchID:       &branchID,
+		HallID:         &hallID,
+		CoachID:        &coachID,
+		ActivityStatus: &inactive,
+	})
+	require.NoError(t, err)
+}
+
+func TestScheduleService_GetScheduleEventsV1_MapsCoachPatronymicBytes(t *testing.T) {
+	occurrence := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleEventsV1Func: func(ctx context.Context, params database.GetScheduleEventsV1Params) ([]database.GetScheduleEventsV1Row, error) {
+			return []database.GetScheduleEventsV1Row{{
+				OccurrenceDate: occurrence,
+				StartTime:      time.Date(2000, 1, 1, 10, 0, 0, 0, time.UTC),
+				EndTime:        time.Date(2000, 1, 1, 11, 0, 0, 0, time.UTC),
+				GroupID:        1, GroupName: "G", RuleID: 1,
+				Recurrence: database.RootGroupScheduleRecurrenceWeekly,
+				CoachID:    1, CoachLastName: "A", CoachFirstName: "B",
+				CoachPatronymic: []byte("Петрович"),
+				HallID:          1, HallName: "H", BranchID: 1, BranchName: "C",
+			}}, nil
+		},
+	})
+	resp, err := svc.GetScheduleEventsV1(context.Background(), model.GetScheduleEventsV1Query{
+		From: model.DateOnly{Time: time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)},
+		To:   model.DateOnly{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, resp.Events[0].Coach.Patronymic)
+}
+
+func TestClassifyScheduleError(t *testing.T) {
+	require.Nil(t, classifyScheduleError(nil))
+	require.ErrorIs(t, classifyScheduleError(&pq.Error{Code: database.PgErrInvalidParameterValue}), ErrScheduleEventsQuery)
 }

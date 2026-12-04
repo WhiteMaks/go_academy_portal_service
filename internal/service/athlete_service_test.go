@@ -393,3 +393,74 @@ func TestAthleteService_GetAthletesV1_IncludesKyokushinInList(t *testing.T) {
 	require.NotNil(t, resp.Athletes[0].KyokushinQualificationCode)
 	require.Equal(t, "dan_3", *resp.Athletes[0].KyokushinQualificationCode)
 }
+
+func TestAthleteService_CreateAthleteV1_Parent1AndPassportIdentity(t *testing.T) {
+	parentLast := "Sidorov"
+	parentFirst := "Sergey"
+	parentPhone := "+79161234567"
+	parentBirth := model.DateOnly{Time: time.Date(1985, 2, 2, 0, 0, 0, 0, time.UTC)}
+	kind := model.AthleteIdentityKindPassport
+	series := "1234"
+	number := "567890"
+	unit := "123-456"
+	issued := model.DateOnly{Time: time.Date(2016, 6, 1, 0, 0, 0, 0, time.UTC)}
+	issuedBy := "ОВД"
+
+	mock := &mockAthleteRepository{
+		createAthleteV1Func: func(ctx context.Context, params database.CreateAthleteV1Params) (database.RootAthlete, error) {
+			require.True(t, params.PParentLastName.Valid)
+			require.True(t, params.PIdentityDocumentKind.Valid)
+			require.Equal(t, model.AthleteIdentityKindPassport, params.PIdentityDocumentKind.String)
+			require.True(t, params.PIdentityUnitCode.Valid)
+			return database.RootAthlete{
+				ID: 2, LastName: "Ivanov", FirstName: "Ivan",
+				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC), Phone: "+79001234567",
+				ActivityStatus: database.RootAthleteActivityStatusActive,
+				CreatedAt:      time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+			}, nil
+		},
+	}
+	svc := NewAthleteService(mock)
+	_, err := svc.CreateAthleteV1(context.Background(), model.PostAthleteV1Request{
+		LastName: "Ivanov", FirstName: "Ivan",
+		BirthDate:      model.DateOnly{Time: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC)},
+		Phone:          "+79001234567",
+		ParentLastName: &parentLast, ParentFirstName: &parentFirst, ParentBirthDate: &parentBirth, ParentPhone: &parentPhone,
+		IdentityDocumentKind: &kind, IdentitySeries: &series, IdentityNumber: &number,
+		IdentityIssuedOn: &issued, IdentityIssuedBy: &issuedBy, IdentityUnitCode: &unit,
+	})
+	require.NoError(t, err)
+}
+
+func TestAthleteService_GetAthleteV1_MapsOptionalFields(t *testing.T) {
+	now := time.Now().UTC()
+	patronymic := "Ivanovich"
+	parentPhone := "+79009998877"
+	mock := &mockAthleteRepository{
+		getAthleteV1Func: func(ctx context.Context, id int64) (database.RootAthlete, error) {
+			return database.RootAthlete{
+				ID: id, LastName: "Ivanov", FirstName: "Ivan",
+				Patronymic: sql.NullString{String: patronymic, Valid: true},
+				BirthDate:  time.Date(2014, 6, 1, 0, 0, 0, 0, time.UTC),
+				Phone:      "+79001234567", ActivityStatus: database.RootAthleteActivityStatusActive,
+				ParentLastName:             sql.NullString{String: "Sidorov", Valid: true},
+				ParentFirstName:            sql.NullString{String: "Sergey", Valid: true},
+				ParentPhone:                sql.NullString{String: parentPhone, Valid: true},
+				Note:                       sql.NullString{String: "note", Valid: true},
+				IdentityDocumentKind:       sql.NullString{String: "passport", Valid: true},
+				IdentitySeries:             sql.NullString{String: "1234", Valid: true},
+				IdentityNumber:             sql.NullString{String: "567890", Valid: true},
+				KyokushinQualificationCode: sql.NullString{String: "kyu_1", Valid: true},
+				CreatedAt:                  now, UpdatedAt: now,
+			}, nil
+		},
+	}
+	svc := NewAthleteService(mock)
+	resp, err := svc.GetAthleteV1(context.Background(), 11)
+	require.NoError(t, err)
+	require.NotNil(t, resp.Patronymic)
+	require.NotNil(t, resp.ParentPhone)
+	require.NotNil(t, resp.IdentityDocumentKind)
+	require.NotNil(t, resp.KyokushinQualificationCode)
+	require.Equal(t, "kyu_1", *resp.KyokushinQualificationCode)
+}
