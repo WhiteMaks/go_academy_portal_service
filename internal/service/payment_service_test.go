@@ -245,6 +245,20 @@ func TestClassifyPaymentError(t *testing.T) {
 	require.ErrorIs(t, classifyPaymentError(plain), plain)
 }
 
+func TestMapGroupAttendanceSessionResponseWithWarnings(t *testing.T) {
+	now := time.Now().UTC()
+	session := database.GetTrainingSessionV1Row{
+		ID: 9, GroupID: 1, OccurrenceDate: now,
+	}
+	warnings := []model.AttendanceWarningV1{{AthleteID: 2, Code: "debt", Message: "owe"}}
+	resp := mapGroupAttendanceSessionResponseWithWarnings(session, nil, warnings)
+	require.Equal(t, int64(9), resp.SessionID)
+	require.Len(t, resp.Warnings, 1)
+
+	empty := mapGroupAttendanceSessionResponseWithWarnings(session, nil, nil)
+	require.Empty(t, empty.Warnings)
+}
+
 func TestParseUpsertAttendanceRows_MarksAndWarnings(t *testing.T) {
 	now := time.Now().UTC()
 	marks, warnings := parseUpsertAttendanceRows([]database.UpsertGroupAttendanceV1Row{

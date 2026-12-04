@@ -72,6 +72,32 @@ func TestBranchService_GetBranchesV1_Success(t *testing.T) {
 	require.Len(t, resp.Branches, 1)
 }
 
+func TestBranchService_GetBranchV1_Success_WithOptionalFields(t *testing.T) {
+	now := time.Now().UTC()
+	archived := now.Add(-time.Hour)
+	mock := &mockBranchRepository{
+		getBranchV1Func: func(ctx context.Context, id int64) (database.RootBranch, error) {
+			return database.RootBranch{
+				ID:             id,
+				Name:           "Центр",
+				Address:        "Адрес",
+				Note:           sql.NullString{String: "заметка", Valid: true},
+				ActivityStatus: database.RootBranchActivityStatusActive,
+				ArchivedAt:     sql.NullTime{Time: archived, Valid: true},
+				CreatedAt:      now,
+				UpdatedAt:      now,
+			}, nil
+		},
+	}
+	svc := NewBranchService(mock)
+	resp, err := svc.GetBranchV1(context.Background(), 2)
+	require.NoError(t, err)
+	require.NotNil(t, resp.Note)
+	require.Equal(t, "заметка", *resp.Note)
+	require.NotNil(t, resp.ArchivedAt)
+	require.Equal(t, archived, *resp.ArchivedAt)
+}
+
 func TestBranchService_GetBranchV1_NotFound(t *testing.T) {
 	mock := &mockBranchRepository{
 		getBranchV1Func: func(ctx context.Context, id int64) (database.RootBranch, error) {

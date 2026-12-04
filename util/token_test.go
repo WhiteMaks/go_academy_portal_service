@@ -47,3 +47,15 @@ func TestVerifyToken_Expired(t *testing.T) {
 	require.Empty(t, payload)
 	require.EqualError(t, err, ErrTokenExpired.Error())
 }
+
+func TestVerifyToken_Invalid(t *testing.T) {
+	tokenMaker := NewJWTTokenMaker(RandomString(32), time.Minute)
+	_, err := tokenMaker.VerifyToken("not.a.jwt")
+	require.Error(t, err)
+
+	other := NewJWTTokenMaker(RandomString(32), time.Minute)
+	token, err := tokenMaker.CreateToken("user", "admin")
+	require.NoError(t, err)
+	_, err = other.VerifyToken(token)
+	require.ErrorIs(t, err, ErrTokenInvalid)
+}

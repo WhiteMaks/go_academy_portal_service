@@ -68,3 +68,22 @@ func TestAthleteRepository_DelegatesToStore(t *testing.T) {
 	_, err = repo.CountAthletesV1(ctx, sql.NullString{})
 	require.ErrorIs(t, err, dbErr)
 }
+
+func TestAthleteRepository_CreateAndUpdate_Delegates(t *testing.T) {
+	mock := &mockStore{
+		createAthleteV1Func: func(ctx context.Context, params database.CreateAthleteV1Params) (database.RootAthlete, error) {
+			return database.RootAthlete{ID: 8, LastName: params.PLastName}, nil
+		},
+		updateAthleteV1Func: func(ctx context.Context, params database.UpdateAthleteV1Params) (database.RootAthlete, error) {
+			return database.RootAthlete{ID: params.PID, FirstName: params.PFirstName}, nil
+		},
+	}
+	repo := NewAthleteRepository(mock)
+	created, err := repo.CreateAthleteV1(context.Background(), database.CreateAthleteV1Params{PLastName: "X"})
+	require.NoError(t, err)
+	require.Equal(t, int64(8), created.ID)
+
+	updated, err := repo.UpdateAthleteV1(context.Background(), database.UpdateAthleteV1Params{PID: 8, PFirstName: "Y"})
+	require.NoError(t, err)
+	require.Equal(t, "Y", updated.FirstName)
+}

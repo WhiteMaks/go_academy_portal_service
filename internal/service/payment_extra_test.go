@@ -71,3 +71,46 @@ func TestBranchService_GetBranchesV1_WithSearch(t *testing.T) {
 	_, err := NewBranchService(mock).GetBranchesV1(context.Background(), model.GetBranchesV1Query{Q: "центр"})
 	require.NoError(t, err)
 }
+
+func TestPaymentService_PatchAthleteBillingProfileV1_OptionalFields(t *testing.T) {
+	groupID := int64(3)
+	monthly := int64(50000)
+	mult := 1.5
+	svc := NewPaymentService(&mockPaymentRepository{
+		upsertAthleteBillingProfileV1Func: func(ctx context.Context, params database.UpsertAthleteBillingProfileV1Params) (database.UpsertAthleteBillingProfileV1Row, error) {
+			require.True(t, params.PPricingGroupID.Valid)
+			require.True(t, params.PMonthlyAmountCents.Valid)
+			require.True(t, params.PGroupPriceMultiplier.Valid)
+			return database.UpsertAthleteBillingProfileV1Row{AthleteID: params.PAthleteID, BillingMode: params.PBillingMode}, nil
+		},
+		listAthleteMemberGroupsV1Func: func(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error) {
+			return []database.ListAthleteMemberGroupsV1Row{{ID: groupID, Name: "G"}}, nil
+		},
+	})
+	resp, err := svc.PatchAthleteBillingProfileV1(context.Background(), 1, model.PatchAthleteBillingProfileV1Request{
+		BillingMode:              "monthly",
+		TariffOverride:           "custom",
+		PricingGroupID:           &groupID,
+		MonthlyAmountCents:       &monthly,
+		TrainingAccessWhenInDebt: "allow",
+		GroupPriceMultiplier:     &mult,
+	})
+	require.NoError(t, err)
+	require.Len(t, resp.PricingGroupOptions, 1)
+}
+
+func TestPaymentService_GetAthleteWalletV1_LedgerCountError(t *testing.T) {
+	svc := NewPaymentService(&mockPaymentRepository{
+		getAthleteWalletV1Func: func(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error) {
+			return database.GetAthleteWalletV1Row{AthleteID: 1}, nil
+		},
+		getWalletLedgerTailV1Func: func(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
+			return nil, nil
+		},
+		countWalletLedgerEntriesV1Func: func(ctx context.Context, athleteID int64) (int64, error) {
+			return 0, context.Canceled
+		},
+	})
+	_, err := svc.GetAthleteWalletV1(context.Background(), 1, model.GetAthleteWalletV1Query{})
+	require.Error(t, err)
+}

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/go-playground/validator/v10"
@@ -26,6 +27,14 @@ func TestValidateScheduleRuleDays(t *testing.T) {
 func TestValidateGroupCreateFieldLengths(t *testing.T) {
 	require.NoError(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", SpecializationID: 1}))
 	require.Error(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", SpecializationID: 0}))
+
+	long := strings.Repeat("а", GroupAgeLabelMaxLen+1)
+	label := long
+	require.Error(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", SpecializationID: 1, AgeLabel: &label}))
+}
+
+func TestRegisterGroupBindingValidatorsFromGin(t *testing.T) {
+	require.NoError(t, RegisterGroupBindingValidatorsFromGin())
 }
 
 func TestValidateGroupScheduleRecurrenceValidator(t *testing.T) {

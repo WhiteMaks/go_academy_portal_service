@@ -181,6 +181,16 @@ func TestGroupService_GetGroupsV1_InvalidLimit(t *testing.T) {
 	require.ErrorIs(t, err, ErrGroupListQuery)
 }
 
+func TestGroupService_GetGroupV1_NotFound(t *testing.T) {
+	svc := NewGroupService(&mockGroupRepository{
+		getGroupV1Func: func(ctx context.Context, id int64) (database.GetGroupV1Row, error) {
+			return database.GetGroupV1Row{}, &pq.Error{Code: database.PgErrNoDataFound, Message: "group x"}
+		},
+	}, &mockPaymentRepository{})
+	_, err := svc.GetGroupV1(context.Background(), 99)
+	require.ErrorIs(t, err, ErrGroupNotFound)
+}
+
 func TestGroupService_GetGroupV1_Success(t *testing.T) {
 	mock := &mockGroupRepository{
 		getGroupV1Func: func(ctx context.Context, id int64) (database.GetGroupV1Row, error) {
@@ -333,6 +343,42 @@ func TestGroupService_PutGroupAttendanceV1_InvalidStatus(t *testing.T) {
 	_, err := svc.PutGroupAttendanceV1(context.Background(), 1, model.PutGroupAttendanceV1Request{
 		SessionID: 1,
 		Marks:     []model.AttendanceMarkV1{{AthleteID: 1, Status: "unknown"}},
+	})
+	require.ErrorIs(t, err, ErrGroupAttendanceValidation)
+}
+
+func TestGroupService_PutGroupAttendanceV1_ValidationAndErrors(t *testing.T) {
+	svc := NewGroupService(&mockGroupRepository{}, nil)
+	_, err := svc.PutGroupAttendanceV1(context.Background(), 1, model.PutGroupAttendanceV1Request{SessionID: 0})
+	require.ErrorIs(t, err, ErrGroupAttendanceValidation)
+
+	_, err = svc.PutGroupAttendanceV1(context.Background(), 1, model.PutGroupAttendanceV1Request{
+		SessionID: 1,
+		Marks:     []model.AttendanceMarkV1{{AthleteID: 0, Status: "present"}},
+	})
+	require.ErrorIs(t, err, ErrGroupAttendanceValidation)
+
+	mock := &mockGroupRepository{
+		getTrainingSessionV1Func: func(ctx context.Context, id int64) (database.GetTrainingSessionV1Row, error) {
+			return database.GetTrainingSessionV1Row{}, context.Canceled
+		},
+	}
+	svc = NewGroupService(mock, nil)
+	_, err = svc.PutGroupAttendanceV1(context.Background(), 1, model.PutGroupAttendanceV1Request{
+		SessionID: 1,
+		Marks:     []model.AttendanceMarkV1{{AthleteID: 1, Status: "present"}},
+	})
+	require.Error(t, err)
+
+	mock = &mockGroupRepository{
+		getTrainingSessionV1Func: func(ctx context.Context, id int64) (database.GetTrainingSessionV1Row, error) {
+			return database.GetTrainingSessionV1Row{ID: id, GroupID: 99}, nil
+		},
+	}
+	svc = NewGroupService(mock, nil)
+	_, err = svc.PutGroupAttendanceV1(context.Background(), 1, model.PutGroupAttendanceV1Request{
+		SessionID: 1,
+		Marks:     []model.AttendanceMarkV1{{AthleteID: 1, Status: "present"}},
 	})
 	require.ErrorIs(t, err, ErrGroupAttendanceValidation)
 }

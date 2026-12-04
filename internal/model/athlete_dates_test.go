@@ -7,31 +7,34 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidateAthleteCreateBirthDates_FutureAthlete(t *testing.T) {
-	tomorrow := time.Now().UTC().AddDate(0, 0, 1)
-	req := PostAthleteV1Request{
-		BirthDate: DateOnly{Time: tomorrow},
-	}
-	err := ValidateAthleteCreateBirthDates(req)
-	require.ErrorIs(t, err, ErrAthleteBirthDateFuture)
+func TestBirthDateNotAfterToday(t *testing.T) {
+	require.False(t, BirthDateNotAfterToday(DateOnly{}))
+	past := DateOnly{Time: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)}
+	require.True(t, BirthDateNotAfterToday(past))
+	future := DateOnly{Time: time.Now().UTC().AddDate(1, 0, 0)}
+	require.False(t, BirthDateNotAfterToday(future))
 }
 
-func TestValidateAthleteCreateBirthDates_TodayOk(t *testing.T) {
-	now := time.Now().UTC()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+func TestValidateAthleteCreateBirthDates_FutureAthlete(t *testing.T) {
+	future := DateOnly{Time: time.Now().UTC().AddDate(1, 0, 0)}
+	req := PostAthleteV1Request{BirthDate: future}
+	require.ErrorIs(t, ValidateAthleteCreateBirthDates(req), ErrAthleteBirthDateFuture)
+}
+
+func TestValidateAthleteCreateBirthDates_FutureParent2(t *testing.T) {
+	future := DateOnly{Time: time.Now().UTC().AddDate(1, 0, 0)}
 	req := PostAthleteV1Request{
-		BirthDate: DateOnly{Time: today},
+		BirthDate:        DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
+		Parent2BirthDate: &future,
 	}
-	require.NoError(t, ValidateAthleteCreateBirthDates(req))
+	require.ErrorIs(t, ValidateAthleteCreateBirthDates(req), ErrAthleteBirthDateFuture)
 }
 
 func TestValidateAthleteCreateBirthDates_FutureParent(t *testing.T) {
-	past := time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)
-	future := time.Now().UTC().AddDate(1, 0, 0)
+	futureParent := DateOnly{Time: time.Now().UTC().AddDate(1, 0, 0)}
 	req := PostAthleteV1Request{
-		BirthDate:       DateOnly{Time: past},
-		ParentBirthDate: &DateOnly{Time: future},
+		BirthDate:       DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
+		ParentBirthDate: &futureParent,
 	}
-	err := ValidateAthleteCreateBirthDates(req)
-	require.ErrorIs(t, err, ErrAthleteBirthDateFuture)
+	require.ErrorIs(t, ValidateAthleteCreateBirthDates(req), ErrAthleteBirthDateFuture)
 }

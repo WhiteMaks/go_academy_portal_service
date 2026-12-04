@@ -13,6 +13,10 @@ func TestRegisterHallBindingValidators(t *testing.T) {
 	require.NoError(t, RegisterHallBindingValidators(v))
 }
 
+func TestRegisterHallBindingValidatorsFromGin(t *testing.T) {
+	require.NoError(t, RegisterHallBindingValidatorsFromGin())
+}
+
 func TestHallValidators_SearchAndName(t *testing.T) {
 	v := validator.New()
 	require.NoError(t, RegisterHallBindingValidators(v))
@@ -22,4 +26,12 @@ func TestHallValidators_SearchAndName(t *testing.T) {
 
 	require.NoError(t, ValidateGetBranchHallsV1Query(GetBranchHallsV1Query{Limit: HallsListMaxLimit}))
 	require.Error(t, ValidateGetBranchHallsV1Query(GetBranchHallsV1Query{Limit: HallsListMaxLimit + 1}))
+
+	sub := strings.Repeat("а", HallSubtitleMaxLen+1)
+	require.Error(t, ValidateHallCreateFieldLengths(PostHallV1Request{BranchID: 1, Name: "Z", Subtitle: &sub}))
+
+	require.NoError(t, v.Var("Зал", "hall_name_max"))
+	require.Error(t, v.Var(strings.Repeat("а", HallNameMaxLen+1), "hall_name_max"))
+	note := strings.Repeat("а", HallNoteMaxLen+1)
+	require.Error(t, v.Var(note, "hall_note_max"))
 }

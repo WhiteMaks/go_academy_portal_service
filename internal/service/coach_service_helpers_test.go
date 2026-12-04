@@ -1,9 +1,11 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
+	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
@@ -13,6 +15,25 @@ func TestStringSliceFromDB(t *testing.T) {
 	require.Equal(t, []string{"judo"}, stringSliceFromDB(pq.StringArray{"judo"}))
 	require.Nil(t, stringSliceFromDB(nil))
 	require.Nil(t, stringSliceFromDB(123))
+	require.Nil(t, stringSliceFromDB([]byte("{judo}")))
+	require.Nil(t, stringSliceFromDB("{judo}"))
+}
+
+func TestNormalizeCoachPhone_Validation(t *testing.T) {
+	_, err := normalizeCoachPhone("not-a-phone")
+	require.ErrorIs(t, err, ErrCoachValidation)
+
+	long := "+7" + strings.Repeat("9", model.CoachPhoneMaxLen)
+	_, err = normalizeCoachPhone(long)
+	require.ErrorIs(t, err, ErrCoachValidation)
+
+	normalized, err := normalizeCoachPhone("+7 900 123-45-67")
+	require.NoError(t, err)
+	require.NotEmpty(t, normalized)
+}
+
+func TestMapCoachValidationMessage_OtherField(t *testing.T) {
+	require.ErrorIs(t, mapCoachValidationMessage("unknown field"), ErrCoachValidation)
 }
 
 func TestParsePostgresStringArrayBytes_Empty(t *testing.T) {

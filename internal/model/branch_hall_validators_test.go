@@ -9,6 +9,7 @@ import (
 func TestValidateGetBranchesV1Query(t *testing.T) {
 	require.NoError(t, ValidateGetBranchesV1Query(GetBranchesV1Query{}))
 	require.Error(t, ValidateGetBranchesV1Query(GetBranchesV1Query{Limit: BranchesListMaxLimit + 1}))
+	require.Error(t, ValidateGetBranchesV1Query(GetBranchesV1Query{Offset: -1}))
 }
 
 func TestValidateGetBranchHallsV1Query(t *testing.T) {

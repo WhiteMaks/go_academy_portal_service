@@ -21,6 +21,18 @@ func TestBranchController_CreateAndUpdate_Edges(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
+	t.Run("create service error", func(t *testing.T) {
+		mock := &mockBranchService{
+			createBranchV1Func: func(ctx context.Context, request model.PostBranchV1Request) (model.BranchV1Response, error) {
+				return model.BranchV1Response{}, context.Canceled
+			},
+		}
+		body := model.PostBranchV1Request{Name: "A", Address: "B"}
+		ctx, rec := testGinAdminContext(http.MethodPost, route.ApiBranchesV1, tJSONBody(body), nil)
+		NewBranchController(mock, admin).CreateBranchV1(ctx)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+
 	t.Run("update invalid id", func(t *testing.T) {
 		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiBranchByIDV1, tJSONBody(model.PutBranchV1Request{Name: "A", Address: "B", ActivityStatus: "active"}), gin.Params{{Key: "id", Value: "x"}})
 		NewBranchController(&mockBranchService{}, admin).UpdateBranchV1(ctx)
@@ -38,6 +50,12 @@ func TestBranchController_CreateAndUpdate_Edges(t *testing.T) {
 		NewBranchController(mock, admin).UpdateBranchV1(ctx)
 		require.Equal(t, http.StatusNotFound, rec.Code)
 	})
+}
+
+func TestCoachController_UpdateCoachV1_BindError(t *testing.T) {
+	ctx, rec := testGinAdminContext(http.MethodPut, route.ApiCoachByIDV1, tJSONBody(map[string]any{"phone": 1}), gin.Params{{Key: "id", Value: "1"}})
+	NewCoachController(&mockCoachService{}, testAdminUserService()).UpdateCoachV1(ctx)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
 func TestCoachController_GetCoachesV1_500(t *testing.T) {

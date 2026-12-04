@@ -13,6 +13,10 @@ func TestRegisterSpecializationBindingValidators(t *testing.T) {
 	require.NoError(t, RegisterSpecializationBindingValidators(v))
 }
 
+func TestRegisterSpecializationBindingValidatorsFromGin(t *testing.T) {
+	require.NoError(t, RegisterSpecializationBindingValidatorsFromGin())
+}
+
 func TestSpecializationValidators_SearchAndLimit(t *testing.T) {
 	v := validator.New()
 	require.NoError(t, RegisterSpecializationBindingValidators(v))

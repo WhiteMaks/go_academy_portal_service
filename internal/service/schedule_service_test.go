@@ -12,6 +12,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestScheduleService_GetScheduleFilterOptionsV1_IncludeInactive(t *testing.T) {
+	svc := NewScheduleService(&mockScheduleRepository{
+		getScheduleFilterOptionsV1Func: func(ctx context.Context, includeInactiveGroups bool) (database.GetScheduleFilterOptionsV1Row, error) {
+			require.True(t, includeInactiveGroups)
+			return database.GetScheduleFilterOptionsV1Row{}, nil
+		},
+	})
+	_, err := svc.GetScheduleFilterOptionsV1(context.Background(), model.GetScheduleFilterOptionsV1Query{IncludeInactiveGroups: true})
+	require.NoError(t, err)
+}
+
 func TestScheduleService_GetScheduleFilterOptionsV1_MapsPayload(t *testing.T) {
 	suffix := "Fil"
 	patron := "Петрович"
