@@ -9,6 +9,11 @@ DROP FUNCTION IF EXISTS root.update_athlete_v1(
 	BIGINT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT,
 	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT
 );
+DROP FUNCTION IF EXISTS root.update_athlete_v1(
+	BIGINT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, DATE, TEXT,
+	TEXT, TEXT, TEXT, DATE, TEXT, TEXT,
+	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT
+);
 
 CREATE OR REPLACE FUNCTION root.update_athlete_v1(
 	p_id BIGINT,
@@ -34,7 +39,8 @@ CREATE OR REPLACE FUNCTION root.update_athlete_v1(
 	p_identity_number TEXT,
 	p_identity_issued_on DATE,
 	p_identity_issued_by TEXT,
-	p_identity_unit_code TEXT
+	p_identity_unit_code TEXT,
+	p_kyokushin_qualification_code TEXT
 )
 RETURNS root.athletes AS $$
 DECLARE
@@ -62,6 +68,7 @@ DECLARE
 	v_identity_issued_on DATE;
 	v_identity_issued_by VARCHAR(500);
 	v_identity_unit_code VARCHAR(7);
+	v_kyokushin_qualification_code TEXT;
 	current_athlete root.athletes;
 	updated_athlete root.athletes;
 BEGIN
@@ -175,6 +182,8 @@ BEGIN
 		RAISE EXCEPTION 'parent2_birth_date cannot be in the future' USING ERRCODE = '22023';
 	END IF;
 
+	v_kyokushin_qualification_code := NULLIF(btrim(coalesce(p_kyokushin_qualification_code, '')), '');
+
 	v_activity_status := lower(btrim(coalesce(p_activity_status, '')));
 	IF v_activity_status NOT IN ('active', 'inactive') THEN
 		RAISE EXCEPTION 'invalid activity_status' USING ERRCODE = '22023';
@@ -223,6 +232,7 @@ BEGIN
 			identity_issued_on = v_identity_issued_on,
 			identity_issued_by = v_identity_issued_by,
 			identity_unit_code = v_identity_unit_code,
+			kyokushin_qualification_code = v_kyokushin_qualification_code,
 			activity_status = v_activity_status::root.athlete_activity_status,
 			updated_at = now()
 		WHERE id = p_id

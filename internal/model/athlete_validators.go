@@ -45,7 +45,21 @@ func RegisterAthleteBindingValidators(v *validator.Validate) error {
 	if err := v.RegisterValidation("athlete_identity_unit_code", validateAthleteIdentityUnitCode); err != nil {
 		return err
 	}
+	if err := v.RegisterValidation("kyokushin_qualification_code", validateKyokushinQualificationCode); err != nil {
+		return err
+	}
 	return v.RegisterValidation("athletes_page_limit", validateAthletesPageLimit)
+}
+
+func validateKyokushinQualificationCode(fl validator.FieldLevel) bool {
+	s, ok := validatorStringField(fl)
+	if !ok {
+		return false
+	}
+	if strings.TrimSpace(s) == "" {
+		return true
+	}
+	return IsValidKyokushinQualificationCode(strings.TrimSpace(s))
 }
 
 func validateAthletesSearchQMax(fl validator.FieldLevel) bool {

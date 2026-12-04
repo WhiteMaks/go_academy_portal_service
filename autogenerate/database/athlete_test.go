@@ -286,3 +286,71 @@ func TestUpdateAthleteV1_IdentityClearAndBirthCertificate(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, cleared.IdentityDocumentKind.Valid)
 }
+
+func TestCreateAthleteV1_KyokushinQualificationGetUpdateClear(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2013, 5, 5, 0, 0, 0, 0, time.UTC)
+
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:                   "Rankov",
+		PFirstName:                  "Oleg",
+		PBirthDate:                  birthDate,
+		PPhone:                      uniqueTestPhoneE164("+7931"),
+		PKyokushinQualificationCode: sql.NullString{String: "kyu_6", Valid: true},
+	})
+	require.NoError(t, err)
+	require.True(t, created.KyokushinQualificationCode.Valid)
+	require.Equal(t, "kyu_6", created.KyokushinQualificationCode.String)
+
+	got, err := testQueries.GetAthleteV1(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, "kyu_6", got.KyokushinQualificationCode.String)
+
+	_, err = testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:                   "Bad",
+		PFirstName:                  "Code",
+		PBirthDate:                  birthDate,
+		PPhone:                      uniqueTestPhoneE164("+7932"),
+		PKyokushinQualificationCode: sql.NullString{String: "invalid_code", Valid: true},
+	})
+	require.Error(t, err)
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	require.Equal(t, PgErrCheckViolation, pqErr.Code)
+
+	updated, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:                         created.ID,
+		PLastName:                   created.LastName,
+		PFirstName:                  created.FirstName,
+		PBirthDate:                  birthDate,
+		PPhone:                      created.Phone,
+		PActivityStatus:             string(RootAthleteActivityStatusActive),
+		PKyokushinQualificationCode: sql.NullString{String: "dan_1", Valid: true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "dan_1", updated.KyokushinQualificationCode.String)
+
+	cleared, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:             created.ID,
+		PLastName:       created.LastName,
+		PFirstName:      created.FirstName,
+		PBirthDate:      birthDate,
+		PPhone:          created.Phone,
+		PActivityStatus: string(RootAthleteActivityStatusActive),
+	})
+	require.NoError(t, err)
+	require.False(t, cleared.KyokushinQualificationCode.Valid)
+}
+
+func TestCreateAthleteV1_KyokushinQualificationOmittedNull(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2011, 1, 1, 0, 0, 0, 0, time.UTC)
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:  "Empty",
+		PFirstName: "Rank",
+		PBirthDate: birthDate,
+		PPhone:     uniqueTestPhoneE164("+7933"),
+	})
+	require.NoError(t, err)
+	require.False(t, created.KyokushinQualificationCode.Valid)
+}

@@ -122,15 +122,16 @@ func prepareUpdateCoachV1Params(id int64, request model.PutCoachV1Request) (data
 	}
 
 	return database.UpdateCoachV1Params{
-		PID:                id,
-		PLastName:          createParams.PLastName,
-		PFirstName:         createParams.PFirstName,
-		PPatronymic:        createParams.PPatronymic,
-		PPhone:             createParams.PPhone,
-		PSpecializationIds: createParams.PSpecializationIds,
-		PNote:              createParams.PNote,
-		PActivityStatus:    request.ActivityStatus,
-		PBirthDate:         createParams.PBirthDate,
+		PID:                         id,
+		PLastName:                   createParams.PLastName,
+		PFirstName:                  createParams.PFirstName,
+		PPatronymic:                 createParams.PPatronymic,
+		PPhone:                      createParams.PPhone,
+		PSpecializationIds:          createParams.PSpecializationIds,
+		PNote:                       createParams.PNote,
+		PActivityStatus:             request.ActivityStatus,
+		PBirthDate:                  createParams.PBirthDate,
+		PKyokushinQualificationCode: createParams.PKyokushinQualificationCode,
 	}, nil
 }
 
@@ -158,18 +159,19 @@ func prepareCreateCoachV1Params(request model.PostCoachV1Request) (database.Crea
 	}
 
 	return database.CreateCoachV1Params{
-		PLastName:          lastName,
-		PFirstName:         firstName,
-		PPatronymic:        optionalTrimmedNullString(request.Patronymic),
-		PBirthDate:         dateOnlyToTime(request.BirthDate),
-		PPhone:             phone,
-		PSpecializationIds: append([]int64(nil), request.SpecializationIDs...),
-		PNote:              optionalTrimmedNullString(request.Note),
+		PLastName:                   lastName,
+		PFirstName:                  firstName,
+		PPatronymic:                 optionalTrimmedNullString(request.Patronymic),
+		PBirthDate:                  dateOnlyToTime(request.BirthDate),
+		PPhone:                      phone,
+		PSpecializationIds:          append([]int64(nil), request.SpecializationIDs...),
+		PNote:                       optionalTrimmedNullString(request.Note),
+		PKyokushinQualificationCode: kyokushinQualificationNullString(request.KyokushinQualificationCode),
 	}, nil
 }
 
 func mapCoachEnrichedRow(record database.GetCoachV1Row) model.CoachV1Response {
-	return mapCoachEnrichedFields(
+	response := mapCoachEnrichedFields(
 		record.ID,
 		record.LastName,
 		record.FirstName,
@@ -184,6 +186,11 @@ func mapCoachEnrichedRow(record database.GetCoachV1Row) model.CoachV1Response {
 		record.SpecializationIds,
 		stringSliceFromDB(record.SpecializationNames),
 	)
+	if record.KyokushinQualificationCode.Valid {
+		value := record.KyokushinQualificationCode.String
+		response.KyokushinQualificationCode = &value
+	}
+	return response
 }
 
 func mapCoachEnrichedListRow(record database.GetCoachesV1Row) model.CoachV1Response {
@@ -203,6 +210,10 @@ func mapCoachEnrichedListRow(record database.GetCoachesV1Row) model.CoachV1Respo
 		stringSliceFromDB(record.SpecializationNames),
 	)
 	response.GroupsCount = &record.GroupsCount
+	if record.KyokushinQualificationCode.Valid {
+		value := record.KyokushinQualificationCode.String
+		response.KyokushinQualificationCode = &value
+	}
 	return response
 }
 

@@ -22,7 +22,8 @@ FROM root.create_athlete_v1(
     sqlc.narg('p_identity_number'),
     sqlc.narg('p_identity_issued_on'),
     sqlc.narg('p_identity_issued_by'),
-    sqlc.narg('p_identity_unit_code')
+    sqlc.narg('p_identity_unit_code'),
+    sqlc.narg('p_kyokushin_qualification_code')
 );
 
 -- name: GetAthletesV1 :many
@@ -66,7 +67,8 @@ FROM root.update_athlete_v1(
     sqlc.narg('p_identity_number'),
     sqlc.narg('p_identity_issued_on'),
     sqlc.narg('p_identity_issued_by'),
-    sqlc.narg('p_identity_unit_code')
+    sqlc.narg('p_identity_unit_code'),
+    sqlc.narg('p_kyokushin_qualification_code')
 );
 
 -- name: ListAthleteMemberGroupsV1 :many

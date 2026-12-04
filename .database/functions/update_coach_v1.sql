@@ -1,5 +1,6 @@
 DROP FUNCTION IF EXISTS root.update_coach_v1(BIGINT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, DATE);
 DROP FUNCTION IF EXISTS root.update_coach_v1(BIGINT, TEXT, TEXT, TEXT, TEXT, BIGINT[], TEXT, TEXT, DATE);
+DROP FUNCTION IF EXISTS root.update_coach_v1(BIGINT, TEXT, TEXT, TEXT, TEXT, BIGINT[], TEXT, TEXT, DATE, TEXT);
 
 CREATE OR REPLACE FUNCTION root.update_coach_v1(
 	p_id BIGINT,
@@ -10,7 +11,8 @@ CREATE OR REPLACE FUNCTION root.update_coach_v1(
 	p_specialization_ids BIGINT[],
 	p_note TEXT,
 	p_activity_status TEXT,
-	p_birth_date DATE
+	p_birth_date DATE,
+	p_kyokushin_qualification_code TEXT
 )
 RETURNS root.coaches AS $$
 DECLARE
@@ -20,6 +22,7 @@ DECLARE
 	v_phone TEXT;
 	v_note TEXT;
 	v_activity_status TEXT;
+	v_kyokushin_qualification_code TEXT;
 	current_coach root.coaches;
 	updated_coach root.coaches;
 BEGIN
@@ -65,6 +68,8 @@ BEGIN
 		RAISE EXCEPTION 'birth_date cannot be in the future' USING ERRCODE = '22023';
 	END IF;
 
+	v_kyokushin_qualification_code := NULLIF(btrim(coalesce(p_kyokushin_qualification_code, '')), '');
+
 	BEGIN
 		UPDATE root.coaches
 		SET
@@ -75,6 +80,7 @@ BEGIN
 			note = v_note,
 			activity_status = v_activity_status::root.coach_activity_status,
 			birth_date = p_birth_date,
+			kyokushin_qualification_code = v_kyokushin_qualification_code,
 			updated_at = now()
 		WHERE id = p_id
 		RETURNING * INTO updated_coach;

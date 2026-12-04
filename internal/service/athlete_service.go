@@ -124,30 +124,31 @@ func prepareUpdateAthleteV1Params(id int64, request model.PutAthleteV1Request) (
 	}
 
 	return database.UpdateAthleteV1Params{
-		PID:                   id,
-		PLastName:             createParams.PLastName,
-		PFirstName:            createParams.PFirstName,
-		PBirthDate:            createParams.PBirthDate,
-		PPhone:                createParams.PPhone,
-		PPatronymic:           createParams.PPatronymic,
-		PNote:                 createParams.PNote,
-		PParentLastName:       createParams.PParentLastName,
-		PParentFirstName:      createParams.PParentFirstName,
-		PParentPatronymic:     createParams.PParentPatronymic,
-		PParentBirthDate:      createParams.PParentBirthDate,
-		PParentPhone:          createParams.PParentPhone,
-		PParent2LastName:      createParams.PParent2LastName,
-		PParent2FirstName:     createParams.PParent2FirstName,
-		PParent2Patronymic:    createParams.PParent2Patronymic,
-		PParent2BirthDate:     createParams.PParent2BirthDate,
-		PParent2Phone:         createParams.PParent2Phone,
-		PActivityStatus:       request.ActivityStatus,
-		PIdentityDocumentKind: createParams.PIdentityDocumentKind,
-		PIdentitySeries:       createParams.PIdentitySeries,
-		PIdentityNumber:       createParams.PIdentityNumber,
-		PIdentityIssuedOn:     createParams.PIdentityIssuedOn,
-		PIdentityIssuedBy:     createParams.PIdentityIssuedBy,
-		PIdentityUnitCode:     createParams.PIdentityUnitCode,
+		PID:                         id,
+		PLastName:                   createParams.PLastName,
+		PFirstName:                  createParams.PFirstName,
+		PBirthDate:                  createParams.PBirthDate,
+		PPhone:                      createParams.PPhone,
+		PPatronymic:                 createParams.PPatronymic,
+		PNote:                       createParams.PNote,
+		PParentLastName:             createParams.PParentLastName,
+		PParentFirstName:            createParams.PParentFirstName,
+		PParentPatronymic:           createParams.PParentPatronymic,
+		PParentBirthDate:            createParams.PParentBirthDate,
+		PParentPhone:                createParams.PParentPhone,
+		PParent2LastName:            createParams.PParent2LastName,
+		PParent2FirstName:           createParams.PParent2FirstName,
+		PParent2Patronymic:          createParams.PParent2Patronymic,
+		PParent2BirthDate:           createParams.PParent2BirthDate,
+		PParent2Phone:               createParams.PParent2Phone,
+		PActivityStatus:             request.ActivityStatus,
+		PIdentityDocumentKind:       createParams.PIdentityDocumentKind,
+		PIdentitySeries:             createParams.PIdentitySeries,
+		PIdentityNumber:             createParams.PIdentityNumber,
+		PIdentityIssuedOn:           createParams.PIdentityIssuedOn,
+		PIdentityIssuedBy:           createParams.PIdentityIssuedBy,
+		PIdentityUnitCode:           createParams.PIdentityUnitCode,
+		PKyokushinQualificationCode: createParams.PKyokushinQualificationCode,
 	}, nil
 }
 
@@ -227,6 +228,7 @@ func prepareCreateAthleteV1Params(request model.PostAthleteV1Request) (database.
 	}
 
 	appendAthleteIdentityParams(&params, request)
+	params.PKyokushinQualificationCode = kyokushinQualificationNullString(request.KyokushinQualificationCode)
 
 	return params, nil
 }
@@ -295,6 +297,10 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 	}
 
 	mapAthleteIdentityRecordToResponse(record, &response)
+	if record.KyokushinQualificationCode.Valid {
+		value := record.KyokushinQualificationCode.String
+		response.KyokushinQualificationCode = &value
+	}
 
 	return response
 }
@@ -380,6 +386,8 @@ func classifyAthleteError(err error) error {
 			return ErrAthletePhoneConflict
 		case database.PgErrInvalidParameterValue:
 			return mapAthleteValidationMessage(pqErr.Message)
+		case database.PgErrCheckViolation:
+			return ErrAthleteValidation
 		}
 	}
 	return err
@@ -425,6 +433,17 @@ func normalizeAthletesPagination(limit, offset int) (int, int) {
 		offset = 0
 	}
 	return limit, offset
+}
+
+func kyokushinQualificationNullString(code *string) sql.NullString {
+	if code == nil {
+		return sql.NullString{}
+	}
+	trimmed := strings.TrimSpace(*code)
+	if trimmed == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: trimmed, Valid: true}
 }
 
 func optionalTrimmedNullString(value *string) sql.NullString {

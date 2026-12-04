@@ -81,7 +81,8 @@ BEGIN
 			SELECT count(*)::BIGINT
 			FROM root.groups g
 			WHERE g.archived_at IS NULL AND g.coach_id = c.id
-		)
+		),
+		c.kyokushin_qualification_code
 	FROM root.coaches c
 	LEFT JOIN LATERAL root.coach_specializations_aggregate_v1(c.id) agg ON TRUE
 	LEFT JOIN LATERAL (

@@ -197,6 +197,75 @@ func TestCoachController_UpdateCoachV1_409_phoneConflict(t *testing.T) {
 	require.Equal(t, http.StatusConflict, recorder.Code)
 }
 
+func TestCoachController_CreateCoachV1_400_invalidKyokushinCode(t *testing.T) {
+	coachMock := &mockCoachService{}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+	badCode := "invalid_code"
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	testContext.Request = tPreparePostRequest(route.ApiCoachV1, model.PostCoachV1Request{
+		LastName:                   "Sidorov",
+		FirstName:                  "Sergey",
+		BirthDate:                  coachCtrlBirthDate,
+		Phone:                      "+79001234567",
+		SpecializationIDs:          []int64{1},
+		KyokushinQualificationCode: &badCode,
+	})
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	controller := NewCoachController(coachMock, userMock)
+	controller.CreateCoachV1(testContext)
+
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+}
+
+func TestCoachController_CreateCoachV1_201_withKyokushinCode(t *testing.T) {
+	code := "kyu_1"
+	expected := model.CoachV1Response{
+		ID:                         2,
+		LastName:                   "Sidorov",
+		FirstName:                  "Sergey",
+		BirthDate:                  coachCtrlBirthDate,
+		Phone:                      "+79001234567",
+		SpecializationIDs:          []int64{1},
+		Specializations:            []model.CoachSpecializationEmbedV1{{ID: 1, Name: "Дзюдо"}},
+		ActivityStatus:             "active",
+		KyokushinQualificationCode: &code,
+	}
+	coachMock := &mockCoachService{
+		createCoachV1Func: func(ctx context.Context, request model.PostCoachV1Request) (model.CoachV1Response, error) {
+			require.NotNil(t, request.KyokushinQualificationCode)
+			require.Equal(t, "kyu_1", *request.KyokushinQualificationCode)
+			return expected, nil
+		},
+	}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	testContext.Request = tPreparePostRequest(route.ApiCoachV1, model.PostCoachV1Request{
+		LastName:                   "Sidorov",
+		FirstName:                  "Sergey",
+		BirthDate:                  coachCtrlBirthDate,
+		Phone:                      "+79001234567",
+		SpecializationIDs:          []int64{1},
+		KyokushinQualificationCode: &code,
+	})
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	controller := NewCoachController(coachMock, userMock)
+	controller.CreateCoachV1(testContext)
+
+	require.Equal(t, http.StatusCreated, recorder.Code)
+}
+
 func TestCoachController_GetCoachV1_400_invalidID(t *testing.T) {
 	coachMock := &mockCoachService{}
 	userMock := &mockUserService{

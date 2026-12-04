@@ -443,3 +443,68 @@ func TestAthleteController_CreateAthleteV1_400_identityPartial(t *testing.T) {
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
+
+func TestAthleteController_CreateAthleteV1_400_invalidKyokushinCode(t *testing.T) {
+	athleteMock := &mockAthleteService{}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+	badCode := "invalid_code"
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	testContext.Request = tPreparePostRequest(route.ApiAthleteV1, model.PostAthleteV1Request{
+		LastName:                   "Ivanov",
+		FirstName:                  "Ivan",
+		BirthDate:                  model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
+		Phone:                      "+79001234567",
+		KyokushinQualificationCode: &badCode,
+	})
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
+	controller.CreateAthleteV1(testContext)
+
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+}
+
+func TestAthleteController_CreateAthleteV1_201_withKyokushinCode(t *testing.T) {
+	code := "kyu_1"
+	expected := model.AthleteV1Response{
+		ID:                         2,
+		LastName:                   "Petrov",
+		FirstName:                  "Petr",
+		BirthDate:                  model.DateOnly{Time: time.Date(2016, 4, 1, 0, 0, 0, 0, time.UTC)},
+		Phone:                      "+79007654321",
+		ActivityStatus:             "active",
+		KyokushinQualificationCode: &code,
+	}
+	athleteMock := &mockAthleteService{
+		createAthleteV1Func: func(ctx context.Context, request model.PostAthleteV1Request) (model.AthleteV1Response, error) {
+			require.NotNil(t, request.KyokushinQualificationCode)
+			require.Equal(t, "kyu_1", *request.KyokushinQualificationCode)
+			return expected, nil
+		},
+	}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	testContext.Request = tPreparePostRequest(route.ApiAthleteV1, model.PostAthleteV1Request{
+		LastName:                   "Petrov",
+		FirstName:                  "Petr",
+		BirthDate:                  model.DateOnly{Time: time.Date(2016, 4, 1, 0, 0, 0, 0, time.UTC)},
+		Phone:                      "+79007654321",
+		KyokushinQualificationCode: &code,
+	})
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
+	controller.CreateAthleteV1(testContext)
+
+	require.Equal(t, http.StatusCreated, recorder.Code)
+}

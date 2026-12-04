@@ -189,3 +189,57 @@ func TestCoachService_GetCoachesV1_InvalidQuery(t *testing.T) {
 	_, err := svc.GetCoachesV1(context.Background(), model.GetCoachesV1Query{Limit: model.CoachesListMaxLimit + 1})
 	require.ErrorIs(t, err, ErrCoachListQuery)
 }
+
+func TestCoachService_CreateCoachV1_PassesKyokushinQualificationCode(t *testing.T) {
+	code := "dan_2"
+	coachID := int64(5)
+	specID := int64(1)
+
+	mock := &mockCoachRepository{
+		createCoachV1Func: func(ctx context.Context, params database.CreateCoachV1Params) (database.RootCoach, error) {
+			require.True(t, params.PKyokushinQualificationCode.Valid)
+			require.Equal(t, "dan_2", params.PKyokushinQualificationCode.String)
+			return database.RootCoach{ID: coachID}, nil
+		},
+		getCoachV1Func: func(ctx context.Context, id int64) (database.GetCoachV1Row, error) {
+			row := testCoachEnrichedRow(coachID, "Karate")
+			row.KyokushinQualificationCode = sql.NullString{String: "dan_2", Valid: true}
+			return row, nil
+		},
+	}
+
+	svc := NewCoachService(mock)
+	response, err := svc.CreateCoachV1(context.Background(), model.PostCoachV1Request{
+		LastName:                   "Ivanov",
+		FirstName:                  "Ivan",
+		BirthDate:                  coachTestBirthDate,
+		Phone:                      "+79001234567",
+		SpecializationIDs:          []int64{specID},
+		KyokushinQualificationCode: &code,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, response.KyokushinQualificationCode)
+	require.Equal(t, "dan_2", *response.KyokushinQualificationCode)
+}
+
+func TestCoachService_GetCoachesV1_IncludesKyokushinQualificationCode(t *testing.T) {
+	mock := &mockCoachRepository{
+		getCoachesV1Func: func(ctx context.Context, params database.GetCoachesV1Params) ([]database.GetCoachesV1Row, error) {
+			return []database.GetCoachesV1Row{{
+				ID: 1, LastName: "A", FirstName: "B", BirthDate: coachTestBirthDate.Time,
+				Phone: "+79001112233", ActivityStatus: database.RootCoachActivityStatusActive, GroupsCount: 0,
+				KyokushinQualificationCode: sql.NullString{String: "kyu_6", Valid: true},
+			}}, nil
+		},
+		countCoachesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) {
+			return 1, nil
+		},
+	}
+
+	svc := NewCoachService(mock)
+	response, err := svc.GetCoachesV1(context.Background(), model.GetCoachesV1Query{})
+	require.NoError(t, err)
+	require.Len(t, response.Coaches, 1)
+	require.NotNil(t, response.Coaches[0].KyokushinQualificationCode)
+	require.Equal(t, "kyu_6", *response.Coaches[0].KyokushinQualificationCode)
+}

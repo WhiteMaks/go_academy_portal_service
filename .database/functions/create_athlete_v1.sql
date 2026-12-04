@@ -19,6 +19,11 @@ DROP FUNCTION IF EXISTS root.create_athlete_v1(
 	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT,
 	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, TEXT, DATE, TEXT, TEXT
 );
+DROP FUNCTION IF EXISTS root.create_athlete_v1(
+	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT, TEXT, DATE, TEXT,
+	TEXT, TEXT, TEXT, DATE, TEXT, TEXT,
+	TEXT, TEXT, TEXT, DATE, TEXT, TEXT, TEXT
+);
 
 CREATE OR REPLACE FUNCTION root.create_athlete_v1(
 	p_last_name TEXT,
@@ -42,7 +47,8 @@ CREATE OR REPLACE FUNCTION root.create_athlete_v1(
 	p_identity_number TEXT,
 	p_identity_issued_on DATE,
 	p_identity_issued_by TEXT,
-	p_identity_unit_code TEXT
+	p_identity_unit_code TEXT,
+	p_kyokushin_qualification_code TEXT
 )
 RETURNS root.athletes AS $$
 DECLARE
@@ -63,6 +69,7 @@ DECLARE
 	v_parent_partial BOOLEAN;
 	v_parent2_core_set BOOLEAN;
 	v_parent2_partial BOOLEAN;
+	v_kyokushin_qualification_code TEXT;
 	v_identity_kind TEXT;
 	v_identity_series VARCHAR(20);
 	v_identity_number VARCHAR(20);
@@ -172,6 +179,8 @@ BEGIN
 		RAISE EXCEPTION 'parent2_birth_date cannot be in the future' USING ERRCODE = '22023';
 	END IF;
 
+	v_kyokushin_qualification_code := NULLIF(btrim(coalesce(p_kyokushin_qualification_code, '')), '');
+
 	SELECT *
 	INTO
 		v_identity_kind,
@@ -214,6 +223,7 @@ BEGIN
 			identity_issued_on,
 			identity_issued_by,
 			identity_unit_code,
+			kyokushin_qualification_code,
 			activity_status
 		)
 		VALUES (
@@ -239,6 +249,7 @@ BEGIN
 			v_identity_issued_on,
 			v_identity_issued_by,
 			v_identity_unit_code,
+			v_kyokushin_qualification_code,
 			'active'
 		)
 		RETURNING * INTO new_athlete;
