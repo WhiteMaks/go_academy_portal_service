@@ -27,7 +27,7 @@ SELECT
     (row).specialization_ids::bigint[] AS specialization_ids,
     (row).specialization_names::text[] AS specialization_names,
     (row).groups_count::bigint AS groups_count,
-    (row).kyokushin_qualification_code AS kyokushin_qualification_code
+    (row).kyokushin_qualification_code::text AS kyokushin_qualification_code
 FROM (
     SELECT
         unnest
@@ -56,7 +56,7 @@ SELECT
     (source.row).updated_at::timestamptz AS updated_at,
     (source.row).specialization_ids::bigint[] AS specialization_ids,
     (source.row).specialization_names::text[] AS specialization_names,
-    coach.kyokushin_qualification_code AS kyokushin_qualification_code
+    coach.kyokushin_qualification_code::text AS kyokushin_qualification_code
 FROM (
     SELECT root.get_coach_v1(sqlc.arg('p_id')) AS row
 ) AS source

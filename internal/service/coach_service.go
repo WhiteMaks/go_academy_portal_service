@@ -186,10 +186,7 @@ func mapCoachEnrichedRow(record database.GetCoachV1Row) model.CoachV1Response {
 		record.SpecializationIds,
 		stringSliceFromDB(record.SpecializationNames),
 	)
-	if record.KyokushinQualificationCode.Valid {
-		value := record.KyokushinQualificationCode.String
-		response.KyokushinQualificationCode = &value
-	}
+	response.KyokushinQualificationCode = kyokushinQualificationPtr(record.KyokushinQualificationCode)
 	return response
 }
 
@@ -210,10 +207,7 @@ func mapCoachEnrichedListRow(record database.GetCoachesV1Row) model.CoachV1Respo
 		stringSliceFromDB(record.SpecializationNames),
 	)
 	response.GroupsCount = &record.GroupsCount
-	if record.KyokushinQualificationCode.Valid {
-		value := record.KyokushinQualificationCode.String
-		response.KyokushinQualificationCode = &value
-	}
+	response.KyokushinQualificationCode = kyokushinQualificationPtrFromDB(record.KyokushinQualificationCode)
 	return response
 }
 

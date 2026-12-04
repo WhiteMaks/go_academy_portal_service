@@ -45,7 +45,7 @@ sql:
                       go_type:
                           import: database/sql
                           type: NullTime
-                    - column: "root.coaches.kyokushin_qualification_code"
+                    - column: "*.kyokushin_qualification_code"
                       go_type:
                           import: database/sql
                           type: NullString

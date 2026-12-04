@@ -297,10 +297,7 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 	}
 
 	mapAthleteIdentityRecordToResponse(record, &response)
-	if record.KyokushinQualificationCode.Valid {
-		value := record.KyokushinQualificationCode.String
-		response.KyokushinQualificationCode = &value
-	}
+	response.KyokushinQualificationCode = kyokushinQualificationPtr(record.KyokushinQualificationCode)
 
 	return response
 }
@@ -433,6 +430,38 @@ func normalizeAthletesPagination(limit, offset int) (int, int) {
 		offset = 0
 	}
 	return limit, offset
+}
+
+func kyokushinQualificationPtr(ns sql.NullString) *string {
+	if !ns.Valid {
+		return nil
+	}
+	value := ns.String
+	return &value
+}
+
+// kyokushinQualificationPtrFromDB maps sqlc scan types (NullString or untyped composite text).
+func kyokushinQualificationPtrFromDB(v interface{}) *string {
+	switch typed := v.(type) {
+	case sql.NullString:
+		return kyokushinQualificationPtr(typed)
+	case string:
+		trimmed := strings.TrimSpace(typed)
+		if trimmed == "" {
+			return nil
+		}
+		return &trimmed
+	case []byte:
+		trimmed := strings.TrimSpace(string(typed))
+		if trimmed == "" {
+			return nil
+		}
+		return &trimmed
+	case nil:
+		return nil
+	default:
+		return nil
+	}
 }
 
 func kyokushinQualificationNullString(code *string) sql.NullString {
