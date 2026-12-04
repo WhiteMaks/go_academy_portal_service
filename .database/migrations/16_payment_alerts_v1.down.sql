@@ -1,1 +1,0 @@
-DROP TYPE IF EXISTS root.athlete_payment_alert_row_v1;

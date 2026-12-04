@@ -1,1 +1,0 @@
-DROP TYPE IF EXISTS root.schedule_event_row_v1;

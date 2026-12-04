@@ -1,1 +1,0 @@
-DROP TYPE IF EXISTS root.group_attendance_summary_row_v1;

@@ -1,1 +1,0 @@
--- Composite types: attribute drop not supported cleanly; greenfield rollback uses full DB reset.
