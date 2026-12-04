@@ -14,11 +14,12 @@ import (
 
 func TestSpecializationService_GetSpecializationsV1_Success(t *testing.T) {
 	now := time.Now().UTC()
+	archived := now.Add(-time.Hour)
 	mock := &mockSpecializationRepository{
 		getSpecializationsV1Func: func(ctx context.Context, params database.GetSpecializationsV1Params) ([]database.GetSpecializationsV1Row, error) {
 			return []database.GetSpecializationsV1Row{{
 				ID: 1, Name: "Дзюдо", ActivityStatus: database.RootSpecializationActivityStatusActive,
-				GroupsCount: 2, CreatedAt: now, UpdatedAt: now,
+				GroupsCount: 2, CoachesCount: 1, ArchivedAt: archived, CreatedAt: now, UpdatedAt: now,
 			}}, nil
 		},
 		countSpecializationsV1Func: func(ctx context.Context, params database.CountSpecializationsV1Params) (int64, error) {
@@ -31,6 +32,8 @@ func TestSpecializationService_GetSpecializationsV1_Success(t *testing.T) {
 	require.Len(t, resp.Specializations, 1)
 	require.NotNil(t, resp.Specializations[0].GroupsCount)
 	require.Equal(t, int64(2), *resp.Specializations[0].GroupsCount)
+	require.NotNil(t, resp.Specializations[0].CoachesCount)
+	require.NotNil(t, resp.Specializations[0].ArchivedAt)
 }
 
 func TestSpecializationService_GetSpecializationV1_NotFound(t *testing.T) {
