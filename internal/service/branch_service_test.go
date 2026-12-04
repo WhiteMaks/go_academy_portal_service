@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -54,6 +55,21 @@ func TestBranchService_CreateBranchV1_NameConflict(t *testing.T) {
 	})
 
 	require.ErrorIs(t, err, ErrBranchNameConflict)
+}
+
+func TestBranchService_GetBranchesV1_Success(t *testing.T) {
+	mock := &mockBranchRepository{
+		getBranchesV1Func: func(ctx context.Context, params database.GetBranchesV1Params) ([]database.GetBranchesV1Row, error) {
+			return []database.GetBranchesV1Row{{ID: 1, Name: "Центр"}}, nil
+		},
+		countBranchesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) {
+			return 1, nil
+		},
+	}
+	svc := NewBranchService(mock)
+	resp, err := svc.GetBranchesV1(context.Background(), model.GetBranchesV1Query{})
+	require.NoError(t, err)
+	require.Len(t, resp.Branches, 1)
 }
 
 func TestBranchService_GetBranchV1_NotFound(t *testing.T) {

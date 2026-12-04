@@ -347,3 +347,49 @@ func TestAthleteService_GetAthletesV1_UsesMaxLimitWhenRequested(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, model.AthletesListMaxLimit, response.Limit)
 }
+
+func TestAthleteService_CreateAthleteV1_KyokushinQualification(t *testing.T) {
+	code := "kyu_5"
+	mock := &mockAthleteRepository{
+		createAthleteV1Func: func(ctx context.Context, params database.CreateAthleteV1Params) (database.RootAthlete, error) {
+			require.True(t, params.PKyokushinQualificationCode.Valid)
+			require.Equal(t, "kyu_5", params.PKyokushinQualificationCode.String)
+			return database.RootAthlete{
+				ID: 1, LastName: "A", FirstName: "B",
+				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
+				Phone:     "+79001234567", ActivityStatus: database.RootAthleteActivityStatusActive,
+				KyokushinQualificationCode: params.PKyokushinQualificationCode,
+				CreatedAt:                  time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+			}, nil
+		},
+	}
+	svc := NewAthleteService(mock)
+	resp, err := svc.CreateAthleteV1(context.Background(), model.PostAthleteV1Request{
+		LastName: "A", FirstName: "B",
+		BirthDate: model.DateOnly{Time: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC)},
+		Phone:     "+79001234567", KyokushinQualificationCode: &code,
+	})
+	require.NoError(t, err)
+	require.NotNil(t, resp.KyokushinQualificationCode)
+	require.Equal(t, "kyu_5", *resp.KyokushinQualificationCode)
+}
+
+func TestAthleteService_GetAthletesV1_IncludesKyokushinInList(t *testing.T) {
+	mock := &mockAthleteRepository{
+		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.RootAthlete, error) {
+			return []database.RootAthlete{{
+				ID: 1, LastName: "A", FirstName: "B",
+				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
+				Phone:     "+79001112233", ActivityStatus: database.RootAthleteActivityStatusActive,
+				KyokushinQualificationCode: sql.NullString{String: "dan_3", Valid: true},
+				CreatedAt:                  time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+			}}, nil
+		},
+		countAthletesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) { return 1, nil },
+	}
+	svc := NewAthleteService(mock)
+	resp, err := svc.GetAthletesV1(context.Background(), model.GetAthletesV1Query{})
+	require.NoError(t, err)
+	require.NotNil(t, resp.Athletes[0].KyokushinQualificationCode)
+	require.Equal(t, "dan_3", *resp.Athletes[0].KyokushinQualificationCode)
+}

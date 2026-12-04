@@ -436,8 +436,11 @@ func kyokushinQualificationPtr(ns sql.NullString) *string {
 	if !ns.Valid {
 		return nil
 	}
-	value := ns.String
-	return &value
+	trimmed := strings.TrimSpace(ns.String)
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
 }
 
 // kyokushinQualificationPtrFromDB maps sqlc scan types (NullString, string, composite text, etc.).
