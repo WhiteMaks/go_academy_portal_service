@@ -297,7 +297,7 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 	}
 
 	mapAthleteIdentityRecordToResponse(record, &response)
-	response.KyokushinQualificationCode = kyokushinQualificationPtr(record.KyokushinQualificationCode)
+	response.KyokushinQualificationCode = kyokushinQualificationPtrFromDB(record.KyokushinQualificationCode)
 
 	return response
 }
@@ -440,13 +440,22 @@ func kyokushinQualificationPtr(ns sql.NullString) *string {
 	return &value
 }
 
-// kyokushinQualificationPtrFromDB maps sqlc scan types (NullString or untyped composite text).
-func kyokushinQualificationPtrFromDB(v interface{}) *string {
+// kyokushinQualificationPtrFromDB maps sqlc scan types (NullString, string, composite text, etc.).
+func kyokushinQualificationPtrFromDB(v any) *string {
 	switch typed := v.(type) {
 	case sql.NullString:
 		return kyokushinQualificationPtr(typed)
 	case string:
 		trimmed := strings.TrimSpace(typed)
+		if trimmed == "" {
+			return nil
+		}
+		return &trimmed
+	case *string:
+		if typed == nil {
+			return nil
+		}
+		trimmed := strings.TrimSpace(*typed)
 		if trimmed == "" {
 			return nil
 		}

@@ -186,7 +186,7 @@ func mapCoachEnrichedRow(record database.GetCoachV1Row) model.CoachV1Response {
 		record.SpecializationIds,
 		stringSliceFromDB(record.SpecializationNames),
 	)
-	response.KyokushinQualificationCode = kyokushinQualificationPtr(record.KyokushinQualificationCode)
+	response.KyokushinQualificationCode = kyokushinQualificationPtrFromDB(record.KyokushinQualificationCode)
 	return response
 }
 
