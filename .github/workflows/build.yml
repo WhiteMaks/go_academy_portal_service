@@ -108,11 +108,66 @@ jobs:
     environment: deploy-migration
 
     steps:
-      - name: Deploy placeholder
-        shell: bash
-        run: |
-          echo "Image: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_MIGRATION }}:${{ needs.docker-push.outputs.image_tag }}"
-          echo "TODO: запуск мигратора на сервере (ssh/k8s job/ansible)."
+      - name: Run migration on VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_TAG: ${{ needs.docker-push.outputs.image_tag }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          POSTGRES_PASSWORD: ${{ secrets.DEPLOY_POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ vars.DEPLOY_POSTGRES_DB }}
+          POSTGRES_USER: ${{ vars.DEPLOY_POSTGRES_USER }}
+          DATABASE_CONNECTION_STRING: ${{ secrets.DEPLOY_DATABASE_CONNECTION_STRING }}
+        with:
+          host: ${{ secrets.DEPLOY_SSH_HOST }}
+          username: ${{ secrets.DEPLOY_SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          port: ${{ vars.DEPLOY_SSH_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
+          envs: IMAGE_TAG,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,POSTGRES_DB,POSTGRES_USER,DATABASE_CONNECTION_STRING
+          script: |
+            set -euo pipefail
+            require_env() {
+              for name in "$@"; do
+                if [ -z "${!name}" ]; then
+                  echo "Missing required env: ${name}"
+                  exit 1
+                fi
+              done
+            }
+            require_env IMAGE_TAG DOCKERHUB_USERNAME DEPLOY_PATH COMPOSE_FILE
+            deploy_path="${DEPLOY_PATH}"
+            compose_file="${COMPOSE_FILE}"
+            if [ -n "${DATABASE_CONNECTION_STRING}" ]; then
+              :
+            else
+              require_env POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER
+            fi
+            if [ -n "${DOCKERHUB_TOKEN}" ]; then
+              echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            fi
+            ensure_postgres() {
+              echo "Ensuring PostgreSQL (up -d is idempotent if already running)..."
+              docker compose -f "${compose_file}" up -d postgresql
+              for attempt in $(seq 1 30); do
+                if docker compose -f "${compose_file}" exec -T postgresql \
+                  pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null 2>&1; then
+                  echo "PostgreSQL is ready"
+                  return 0
+                fi
+                sleep 2
+              done
+              echo "PostgreSQL did not become ready in time"
+              exit 1
+            }
+            cd "${deploy_path}"
+            if [ -z "${DATABASE_CONNECTION_STRING}" ]; then
+              ensure_postgres
+            fi
+            docker compose -f "${compose_file}" --profile migrate pull migration
+            docker compose -f "${compose_file}" --profile migrate run --rm migration
 
   deploy-service:
     name: Deploy service
@@ -122,8 +177,64 @@ jobs:
     environment: deploy-service
 
     steps:
-      - name: Deploy placeholder
-        shell: bash
-        run: |
-          echo "Image: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_SERVICE }}:${{ needs.docker-push.outputs.image_tag }}"
-          echo "TODO: выкладка API на сервере (ssh/docker compose/k8s)."
+      - name: Deploy API on VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE_TAG: ${{ needs.docker-push.outputs.image_tag }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          POSTGRES_PASSWORD: ${{ secrets.DEPLOY_POSTGRES_PASSWORD }}
+          MICROSERVICE_TOKEN_KEY: ${{ secrets.DEPLOY_MICROSERVICE_TOKEN_KEY }}
+          POSTGRES_DB: ${{ vars.DEPLOY_POSTGRES_DB }}
+          POSTGRES_USER: ${{ vars.DEPLOY_POSTGRES_USER }}
+          DATABASE_CONNECTION_STRING: ${{ secrets.DEPLOY_DATABASE_CONNECTION_STRING }}
+        with:
+          host: ${{ secrets.DEPLOY_SSH_HOST }}
+          username: ${{ secrets.DEPLOY_SSH_USER }}
+          key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          port: ${{ vars.DEPLOY_SSH_PORT }}
+          fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
+          envs: IMAGE_TAG,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,MICROSERVICE_TOKEN_KEY,POSTGRES_DB,POSTGRES_USER,DATABASE_CONNECTION_STRING
+          script: |
+            set -euo pipefail
+            require_env() {
+              for name in "$@"; do
+                if [ -z "${!name}" ]; then
+                  echo "Missing required env: ${name}"
+                  exit 1
+                fi
+              done
+            }
+            require_env IMAGE_TAG DOCKERHUB_USERNAME MICROSERVICE_TOKEN_KEY DEPLOY_PATH COMPOSE_FILE
+            deploy_path="${DEPLOY_PATH}"
+            compose_file="${COMPOSE_FILE}"
+            if [ -n "${DATABASE_CONNECTION_STRING}" ]; then
+              :
+            else
+              require_env POSTGRES_PASSWORD POSTGRES_DB POSTGRES_USER
+            fi
+            if [ -n "${DOCKERHUB_TOKEN}" ]; then
+              echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            fi
+            ensure_postgres() {
+              echo "Ensuring PostgreSQL (up -d is idempotent if already running)..."
+              docker compose -f "${compose_file}" up -d postgresql
+              for attempt in $(seq 1 30); do
+                if docker compose -f "${compose_file}" exec -T postgresql \
+                  pg_isready -U "${POSTGRES_USER}" -d "${POSTGRES_DB}" >/dev/null 2>&1; then
+                  echo "PostgreSQL is ready"
+                  return 0
+                fi
+                sleep 2
+              done
+              echo "PostgreSQL did not become ready in time"
+              exit 1
+            }
+            cd "${deploy_path}"
+            if [ -z "${DATABASE_CONNECTION_STRING}" ]; then
+              ensure_postgres
+            fi
+            docker compose -f "${compose_file}" pull service
+            docker compose -f "${compose_file}" up -d service
