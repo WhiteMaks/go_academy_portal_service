@@ -1,0 +1,9 @@
+.bin
+.database/.postgresql
+.git
+.github
+**/*_test.go
+**/*.md
+docker-compose.yml
+.env
+.env.*
