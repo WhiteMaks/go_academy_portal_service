@@ -338,6 +338,40 @@ func TestGroupService_PutGroupAttendanceV1_Success(t *testing.T) {
 	require.Len(t, resp.Marks, 1)
 }
 
+func TestGroupService_PutGroupAttendanceV1_LoadsPaymentAlerts(t *testing.T) {
+	now := time.Now().UTC()
+	sessionID := int64(100)
+	groupID := int64(1)
+	mock := &mockGroupRepository{
+		getTrainingSessionV1Func: func(ctx context.Context, id int64) (database.GetTrainingSessionV1Row, error) {
+			return database.GetTrainingSessionV1Row{
+				ID: sessionID, GroupID: groupID, OccurrenceDate: now,
+				StartTime: groupRuleStart.Time, EndTime: groupRuleEnd.Time,
+			}, nil
+		},
+		upsertGroupAttendanceV1Func: func(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error) {
+			return []database.UpsertGroupAttendanceV1Row{
+				{ItemType: "mark", AthleteID: 7, Status: "present", UpdatedAt: now},
+			}, nil
+		},
+		getGroupMembersV1Func: func(ctx context.Context, gid int64) ([]database.GetGroupMembersV1Row, error) {
+			return []database.GetGroupMembersV1Row{{AthleteID: 7}}, nil
+		},
+	}
+	paymentMock := &mockPaymentRepository{
+		getAthletePaymentAlertsV1Func: func(ctx context.Context, athleteIDs []int64) ([]database.GetAthletePaymentAlertsV1Row, error) {
+			return []database.GetAthletePaymentAlertsV1Row{{AthleteID: 7, Code: "debt", Label: "Долг"}}, nil
+		},
+	}
+	svc := NewGroupService(mock, paymentMock)
+	resp, err := svc.PutGroupAttendanceV1(context.Background(), groupID, model.PutGroupAttendanceV1Request{
+		SessionID: sessionID,
+		Marks:     []model.AttendanceMarkV1{{AthleteID: 7, Status: "present"}},
+	})
+	require.NoError(t, err)
+	require.Len(t, resp.PaymentAlerts, 1)
+}
+
 func TestGroupService_PutGroupAttendanceV1_InvalidStatus(t *testing.T) {
 	svc := NewGroupService(&mockGroupRepository{}, nil)
 	_, err := svc.PutGroupAttendanceV1(context.Background(), 1, model.PutGroupAttendanceV1Request{

@@ -38,6 +38,36 @@ func TestSpecializationController_ListAndGet_Edges(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
+	t.Run("update invalid id", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiSpecializationsV1+"/x", tJSONBody(model.PutSpecializationV1Request{Name: "X", ActivityStatus: "active"}), gin.Params{{Key: "id", Value: "x"}})
+		NewSpecializationController(&mockSpecializationService{}, admin).UpdateSpecializationV1(ctx)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("update bind error", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiSpecializationsV1+"/1", tJSONBody(map[string]any{"name": 1}), gin.Params{{Key: "id", Value: "1"}})
+		NewSpecializationController(&mockSpecializationService{}, admin).UpdateSpecializationV1(ctx)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("update 500", func(t *testing.T) {
+		mock := &mockSpecializationService{
+			updateSpecializationV1Func: func(ctx context.Context, id int64, request model.PutSpecializationV1Request) (model.SpecializationV1Response, error) {
+				return model.SpecializationV1Response{}, context.Canceled
+			},
+		}
+		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiSpecializationsV1+"/1", tJSONBody(model.PutSpecializationV1Request{Name: "X", ActivityStatus: "active"}), gin.Params{{Key: "id", Value: "1"}})
+		NewSpecializationController(mock, admin).UpdateSpecializationV1(ctx)
+		require.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+
+	t.Run("list bind error", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiSpecializationsV1, nil, nil)
+		ctx.Request.URL.RawQuery = "offset=-1"
+		NewSpecializationController(&mockSpecializationService{}, admin).GetSpecializationsV1(ctx)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
 	t.Run("get 404", func(t *testing.T) {
 		mock := &mockSpecializationService{
 			getSpecializationV1Func: func(ctx context.Context, id int64) (model.SpecializationV1Response, error) {

@@ -34,4 +34,17 @@ func TestHallValidators_SearchAndName(t *testing.T) {
 	require.Error(t, v.Var(strings.Repeat("а", HallNameMaxLen+1), "hall_name_max"))
 	note := strings.Repeat("а", HallNoteMaxLen+1)
 	require.Error(t, v.Var(note, "hall_note_max"))
+
+	require.NoError(t, v.Var(0, "halls_page_limit"))
+	require.Error(t, v.Var(-1, "halls_page_limit"))
+	require.Error(t, v.Var(HallsListMaxLimit+1, "halls_page_limit"))
+	require.Error(t, v.Var("x", "halls_page_limit"))
+
+	subtitle := strings.Repeat("а", HallSubtitleMaxLen+1)
+	require.Error(t, v.Var(subtitle, "hall_subtitle_max"))
+}
+
+func TestValidateGetBranchHallsV1Query_Offset(t *testing.T) {
+	require.Error(t, ValidateGetBranchHallsV1Query(GetBranchHallsV1Query{Offset: -1}))
+	require.Error(t, ValidateGetBranchHallsV1Query(GetBranchHallsV1Query{Q: strings.Repeat("а", HallsSearchQMaxLen+1)}))
 }

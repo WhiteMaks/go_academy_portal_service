@@ -43,6 +43,43 @@ func TestScheduleController_GetScheduleFilterOptionsV1_200(t *testing.T) {
 	require.Equal(t, http.StatusOK, recorder.Code)
 }
 
+func TestScheduleController_GetScheduleFilterOptionsV1_400_bind(t *testing.T) {
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	req := httptest.NewRequest(http.MethodGet, route.ApiScheduleFilterOptionsV1+"?include_inactive_groups=maybe", nil)
+	testContext.Request = req
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	NewScheduleController(&mockScheduleService{}, userMock).GetScheduleFilterOptionsV1(testContext)
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+}
+
+func TestScheduleController_GetScheduleFilterOptionsV1_500(t *testing.T) {
+	scheduleMock := &mockScheduleService{
+		getScheduleFilterOptionsV1Func: func(ctx context.Context, query model.GetScheduleFilterOptionsV1Query) (model.GetScheduleFilterOptionsV1Response, error) {
+			return model.GetScheduleFilterOptionsV1Response{}, context.Canceled
+		},
+	}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	req := httptest.NewRequest(http.MethodGet, route.ApiScheduleFilterOptionsV1, nil)
+	testContext.Request = req
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	NewScheduleController(scheduleMock, userMock).GetScheduleFilterOptionsV1(testContext)
+	require.Equal(t, http.StatusInternalServerError, recorder.Code)
+}
+
 func TestScheduleController_GetScheduleFilterOptionsV1_403(t *testing.T) {
 	scheduleMock := &mockScheduleService{}
 	userMock := &mockUserService{

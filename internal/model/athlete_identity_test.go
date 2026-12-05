@@ -28,6 +28,11 @@ func validPassportAthleteRequest() PostAthleteV1Request {
 	}
 }
 
+func TestAthleteIdentityBlockConfigured_PartialFields(t *testing.T) {
+	series := "1234"
+	require.True(t, AthleteIdentityBlockConfigured(PostAthleteV1Request{IdentitySeries: &series}))
+}
+
 func TestAthleteIdentityBlockConfigured(t *testing.T) {
 	require.False(t, AthleteIdentityBlockConfigured(PostAthleteV1Request{}))
 	req := validPassportAthleteRequest()

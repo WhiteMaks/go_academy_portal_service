@@ -21,6 +21,12 @@ func TestRegisterCoachBindingValidatorsFromGin(t *testing.T) {
 func TestValidateCoachSpecializationIDsUnique(t *testing.T) {
 	require.NoError(t, validateCoachSpecializationIDsUnique([]int64{1, 2}))
 	require.Error(t, validateCoachSpecializationIDsUnique([]int64{1, 1}))
+	require.Error(t, validateCoachSpecializationIDsUnique([]int64{0}))
+}
+
+func TestValidateGetCoachesV1Query_Offset(t *testing.T) {
+	require.Error(t, ValidateGetCoachesV1Query(GetCoachesV1Query{Offset: -1}))
+	require.Error(t, ValidateGetCoachesV1Query(GetCoachesV1Query{Q: strings.Repeat("а", CoachesSearchQMaxLen+1)}))
 }
 
 func TestCoachValidators_SearchAndLimit(t *testing.T) {

@@ -18,4 +18,9 @@ func TestNormalizePhoneE164(t *testing.T) {
 
 	require.True(t, IsPhoneE164("+79001234567"))
 	require.False(t, IsPhoneE164("invalid"))
+	require.False(t, IsPhoneE164(""))
+	require.False(t, IsPhoneE164("+"))
+
+	_, err = NormalizePhoneE164("")
+	require.Error(t, err)
 }

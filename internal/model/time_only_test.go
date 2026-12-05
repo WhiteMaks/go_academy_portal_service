@@ -8,6 +8,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTimeOnly_MarshalJSON_ZeroIsNull(t *testing.T) {
+	data, err := json.Marshal(TimeOnly{})
+	require.NoError(t, err)
+	require.Equal(t, "null", string(data))
+	require.True(t, TimeOnlyToPgTime(TimeOnly{}).IsZero())
+}
+
 func TestTimeOnly_JSONAndPgConversion(t *testing.T) {
 	orig := TimeOnly{Time: time.Date(0, 1, 1, 10, 30, 45, 0, time.UTC)}
 	data, err := json.Marshal(orig)

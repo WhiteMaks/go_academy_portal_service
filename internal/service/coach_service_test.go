@@ -126,6 +126,19 @@ func TestCoachService_GetCoachV1_NotFound(t *testing.T) {
 	require.ErrorIs(t, err, ErrCoachNotFound)
 }
 
+func TestCoachService_UpdateCoachV1_ValidationError(t *testing.T) {
+	svc := NewCoachService(&mockCoachRepository{})
+	_, err := svc.UpdateCoachV1(context.Background(), 1, model.PutCoachV1Request{
+		LastName:          " ",
+		FirstName:         "Petr",
+		BirthDate:         coachTestBirthDate,
+		Phone:             "+79001234567",
+		SpecializationIDs: []int64{1},
+		ActivityStatus:    "active",
+	})
+	require.ErrorIs(t, err, ErrCoachValidation)
+}
+
 func TestCoachService_UpdateCoachV1_Success(t *testing.T) {
 	coachID := int64(7)
 	specID := int64(2)

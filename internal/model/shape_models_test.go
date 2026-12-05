@@ -26,6 +26,11 @@ func TestPutHallV1Request_AsCreateShape(t *testing.T) {
 	require.Equal(t, int64(0), create.BranchID)
 }
 
+func TestPutSpecializationV1Request_AsCreateShape(t *testing.T) {
+	put := PutSpecializationV1Request{Name: "Дзюдо", ActivityStatus: "active"}
+	require.Equal(t, PostSpecializationV1Request{Name: "Дзюдо"}, put.AsCreateShape())
+}
+
 func TestPutGroupV1Request_AsCreateShape(t *testing.T) {
 	note := "n"
 	put := PutGroupV1Request{

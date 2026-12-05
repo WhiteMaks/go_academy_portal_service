@@ -1,8 +1,10 @@
 package util
 
 import (
-	"github.com/spf13/viper"
+	"strings"
 	"time"
+
+	"github.com/spf13/viper"
 )
 
 type Config struct {
@@ -26,6 +28,12 @@ func LoadConfig(path string) (Config, error) {
 	viper.AddConfigPath(path)
 	viper.SetConfigName("config")
 	viper.SetConfigType("json")
+
+	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	viper.AutomaticEnv()
+	_ = viper.BindEnv("database.connection_string", "DATABASE_CONNECTION_STRING")
+	_ = viper.BindEnv("microservice.token_key", "MICROSERVICE_TOKEN_KEY")
+	_ = viper.BindEnv("microservice.port", "MICROSERVICE_PORT")
 
 	err := viper.ReadInConfig()
 	if err != nil {

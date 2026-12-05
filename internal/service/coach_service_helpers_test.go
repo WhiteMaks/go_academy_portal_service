@@ -36,6 +36,12 @@ func TestMapCoachValidationMessage_OtherField(t *testing.T) {
 	require.ErrorIs(t, mapCoachValidationMessage("unknown field"), ErrCoachValidation)
 }
 
+func TestNormalizeBranchesPagination(t *testing.T) {
+	limit, offset := normalizeBranchesPagination(0, -3)
+	require.Equal(t, model.BranchesListDefaultLimit, limit)
+	require.Equal(t, 0, offset)
+}
+
 func TestParsePostgresStringArrayBytes_Empty(t *testing.T) {
 	require.Nil(t, parsePostgresStringArrayBytes(nil))
 	require.Nil(t, parsePostgresStringArrayBytes([]byte{}))

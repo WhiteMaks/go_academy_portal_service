@@ -91,6 +91,18 @@ func TestHallService_UpdateHallV1_SuccessWithoutBranchIDInBody(t *testing.T) {
 	require.Equal(t, "inactive", response.ActivityStatus)
 }
 
+func TestHallService_CreateHallV1_EmptyName(t *testing.T) {
+	svc := NewHallService(&mockHallRepository{}, &mockBranchRepository{})
+	_, err := svc.CreateHallV1(context.Background(), model.PostHallV1Request{BranchID: 1, Name: "   "})
+	require.ErrorIs(t, err, ErrHallValidation)
+}
+
+func TestHallService_UpdateHallV1_EmptyName(t *testing.T) {
+	svc := NewHallService(&mockHallRepository{}, &mockBranchRepository{})
+	_, err := svc.UpdateHallV1(context.Background(), 1, model.PutHallV1Request{Name: " ", ActivityStatus: "active"})
+	require.ErrorIs(t, err, ErrHallValidation)
+}
+
 func TestHallService_CreateHallV1_InvalidBranchID(t *testing.T) {
 	svc := NewHallService(&mockHallRepository{}, &mockBranchRepository{})
 	_, err := svc.CreateHallV1(context.Background(), model.PostHallV1Request{
