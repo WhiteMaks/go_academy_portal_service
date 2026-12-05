@@ -112,6 +112,9 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           IMAGE_TAG: ${{ needs.docker-push.outputs.image_tag }}
+          IMAGE_SERVICE: ${{ env.IMAGE_SERVICE }}
+          IMAGE_MIGRATION: ${{ env.IMAGE_MIGRATION }}
+          IMAGE_WEB: ${{ vars.IMAGE_WEB }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -119,14 +122,16 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          MICROSERVICE_TOKEN_KEY: ${{ secrets.MICROSERVICE_TOKEN_KEY }}
+          API_PUBLISH_PORT: ${{ vars.API_PUBLISH_PORT }}
+          WEB_PUBLISH_PORT: ${{ vars.WEB_PUBLISH_PORT }}
           DATABASE_CONNECTION_STRING: ${{ secrets.DATABASE_CONNECTION_STRING }}
         with:
           host: ${{ secrets.DEPLOY_SSH_HOST }}
           username: ${{ secrets.DEPLOY_SSH_USER }}
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           port: ${{ vars.DEPLOY_SSH_PORT }}
-          #fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
-          envs: IMAGE_TAG,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,POSTGRES_DB,POSTGRES_USER,DATABASE_CONNECTION_STRING
+          envs: IMAGE_TAG,IMAGE_SERVICE,IMAGE_MIGRATION,IMAGE_WEB,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,POSTGRES_DB,POSTGRES_USER,MICROSERVICE_TOKEN_KEY,API_PUBLISH_PORT,WEB_PUBLISH_PORT,DATABASE_CONNECTION_STRING
           script: |
             set -euo pipefail
             require_env() {
@@ -137,7 +142,7 @@ jobs:
                 fi
               done
             }
-            require_env IMAGE_TAG DOCKERHUB_USERNAME DEPLOY_PATH COMPOSE_FILE
+            require_env IMAGE_TAG IMAGE_SERVICE IMAGE_MIGRATION IMAGE_WEB DOCKERHUB_USERNAME MICROSERVICE_TOKEN_KEY DEPLOY_PATH COMPOSE_FILE API_PUBLISH_PORT WEB_PUBLISH_PORT
             deploy_path="${DEPLOY_PATH}"
             compose_file="${COMPOSE_FILE}"
             if [ -n "${DATABASE_CONNECTION_STRING}" ]; then
@@ -163,7 +168,7 @@ jobs:
               exit 1
             }
             cd "${deploy_path}"
-            if [ -z "${DATABASE_CONNECTION_STRING}" ]; then
+            if [ -z "${DATABASE_CONNECTION_STRING}" ] || echo "${DATABASE_CONNECTION_STRING}" | grep -q '@postgresql:'; then
               ensure_postgres
             fi
             docker compose -f "${compose_file}" --profile migrate pull migration
@@ -181,6 +186,9 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           IMAGE_TAG: ${{ needs.docker-push.outputs.image_tag }}
+          IMAGE_SERVICE: ${{ env.IMAGE_SERVICE }}
+          IMAGE_MIGRATION: ${{ env.IMAGE_MIGRATION }}
+          IMAGE_WEB: ${{ vars.IMAGE_WEB }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           COMPOSE_FILE: ${{ vars.DEPLOY_COMPOSE_FILE }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -189,14 +197,15 @@ jobs:
           MICROSERVICE_TOKEN_KEY: ${{ secrets.MICROSERVICE_TOKEN_KEY }}
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          API_PUBLISH_PORT: ${{ vars.API_PUBLISH_PORT }}
+          WEB_PUBLISH_PORT: ${{ vars.WEB_PUBLISH_PORT }}
           DATABASE_CONNECTION_STRING: ${{ secrets.DATABASE_CONNECTION_STRING }}
         with:
           host: ${{ secrets.DEPLOY_SSH_HOST }}
           username: ${{ secrets.DEPLOY_SSH_USER }}
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           port: ${{ vars.DEPLOY_SSH_PORT }}
-          #fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
-          envs: IMAGE_TAG,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,MICROSERVICE_TOKEN_KEY,POSTGRES_DB,POSTGRES_USER,DATABASE_CONNECTION_STRING
+          envs: IMAGE_TAG,IMAGE_SERVICE,IMAGE_MIGRATION,IMAGE_WEB,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,MICROSERVICE_TOKEN_KEY,POSTGRES_DB,POSTGRES_USER,API_PUBLISH_PORT,WEB_PUBLISH_PORT,DATABASE_CONNECTION_STRING
           script: |
             set -euo pipefail
             require_env() {
@@ -207,7 +216,7 @@ jobs:
                 fi
               done
             }
-            require_env IMAGE_TAG DOCKERHUB_USERNAME MICROSERVICE_TOKEN_KEY DEPLOY_PATH COMPOSE_FILE
+            require_env IMAGE_TAG IMAGE_SERVICE IMAGE_MIGRATION IMAGE_WEB DOCKERHUB_USERNAME MICROSERVICE_TOKEN_KEY DEPLOY_PATH COMPOSE_FILE API_PUBLISH_PORT WEB_PUBLISH_PORT
             deploy_path="${DEPLOY_PATH}"
             compose_file="${COMPOSE_FILE}"
             if [ -n "${DATABASE_CONNECTION_STRING}" ]; then
@@ -233,7 +242,7 @@ jobs:
               exit 1
             }
             cd "${deploy_path}"
-            if [ -z "${DATABASE_CONNECTION_STRING}" ]; then
+            if [ -z "${DATABASE_CONNECTION_STRING}" ] || echo "${DATABASE_CONNECTION_STRING}" | grep -q '@postgresql:'; then
               ensure_postgres
             fi
             docker compose -f "${compose_file}" pull service
