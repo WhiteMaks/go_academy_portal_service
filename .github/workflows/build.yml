@@ -125,7 +125,7 @@ jobs:
           username: ${{ secrets.DEPLOY_SSH_USER }}
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           port: ${{ vars.DEPLOY_SSH_PORT }}
-          fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
+          #fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
           envs: IMAGE_TAG,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,POSTGRES_DB,POSTGRES_USER,DATABASE_CONNECTION_STRING
           script: |
             set -euo pipefail
@@ -195,7 +195,7 @@ jobs:
           username: ${{ secrets.DEPLOY_SSH_USER }}
           key: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           port: ${{ vars.DEPLOY_SSH_PORT }}
-          fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
+          #fingerprint: ${{ secrets.DEPLOY_SSH_FINGERPRINT }}
           envs: IMAGE_TAG,DEPLOY_PATH,COMPOSE_FILE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN,POSTGRES_PASSWORD,MICROSERVICE_TOKEN_KEY,POSTGRES_DB,POSTGRES_USER,DATABASE_CONNECTION_STRING
           script: |
             set -euo pipefail
