@@ -37,6 +37,19 @@ func TestSpecializationV1_CRUDAndDuplicate(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.True(t, updated.ArchivedAt.Valid)
+
+	restored, err := testQueries.UpdateSpecializationV1(ctx, UpdateSpecializationV1Params{
+		PID:             created.ID,
+		PName:           name + " updated",
+		PActivityStatus: "inactive",
+		PArchive:        sql.NullBool{Bool: false, Valid: true},
+	})
+	require.NoError(t, err)
+	require.False(t, restored.ArchivedAt.Valid)
+
+	gotAfterRestore, err := testQueries.GetSpecializationV1(ctx, created.ID)
+	require.NoError(t, err)
+	require.Equal(t, name+" updated", gotAfterRestore.Name)
 }
 
 func TestGroupV1_RequiresSpecializationID(t *testing.T) {

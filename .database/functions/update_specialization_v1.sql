@@ -21,10 +21,6 @@ BEGIN
 		RAISE EXCEPTION 'specialization not found' USING ERRCODE = 'P0002';
 	END IF;
 
-	IF current_row.archived_at IS NOT NULL THEN
-		RAISE EXCEPTION 'specialization not found' USING ERRCODE = 'P0002';
-	END IF;
-
 	v_name := btrim(coalesce(p_name, ''));
 	IF v_name = '' THEN
 		RAISE EXCEPTION 'name is required' USING ERRCODE = '22023';
@@ -47,7 +43,7 @@ BEGIN
 			activity_status = v_activity_status::root.specialization_activity_status,
 			archived_at = CASE
 				WHEN v_archive THEN COALESCE(current_row.archived_at, now())
-				ELSE current_row.archived_at
+				ELSE NULL
 			END,
 			updated_at = now()
 		WHERE id = p_id
