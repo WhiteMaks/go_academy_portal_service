@@ -91,11 +91,16 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 
 	router := gin.Default()
 
-	router.Use(cors.New(cors.Config{
-		AllowOrigins: []string{
+	allowOrigins := util.ParseAllowOrigins(config.CorsAllowOrigins)
+	if len(allowOrigins) == 0 {
+		allowOrigins = []string{
 			"http://localhost:3000",
 			"http://127.0.0.1:3000",
-		},
+		}
+	}
+
+	router.Use(cors.New(cors.Config{
+		AllowOrigins:     allowOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		ExposeHeaders:    []string{"Content-Length"},

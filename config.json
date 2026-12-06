@@ -2,7 +2,8 @@
   "microservice": {
     "port": 8080,
     "token_key": "secret_token_key",
-    "token_life_time": "720h"
+    "token_life_time": "720h",
+    "cors_allow_origins": "http://localhost:3000,http://127.0.0.1:3000"
   },
   "database": {
     "connection_string": "postgres://user:password@localhost:15432/academy_portal_service?sslmode=disable"

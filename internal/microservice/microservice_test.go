@@ -1,6 +1,8 @@
 package microservice
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -73,5 +75,25 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		if !registeredRoutes[route] {
 			t.Errorf("expected route %q to be registered", route)
 		}
+	}
+}
+
+func TestCORSPreflightReflectsConfiguredOrigin(t *testing.T) {
+	ms := NewMicroservice(util.Microservice{
+		Port:             8080,
+		TokenKey:         "test-token-key",
+		TokenLifeTime:    time.Minute,
+		CorsAllowOrigins: "http://136.234.85.154",
+	}, nil)
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodOptions, "/api/microservice/v1", nil)
+	request.Header.Set("Origin", "http://136.234.85.154")
+	request.Header.Set("Access-Control-Request-Method", "GET")
+
+	ms.Router.ServeHTTP(recorder, request)
+
+	if got := recorder.Header().Get("Access-Control-Allow-Origin"); got != "http://136.234.85.154" {
+		t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, "http://136.234.85.154")
 	}
 }

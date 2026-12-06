@@ -13,9 +13,10 @@ type Config struct {
 }
 
 type Microservice struct {
-	Port          int           `mapstructure:"port"`
-	TokenKey      string        `mapstructure:"token_key"`
-	TokenLifeTime time.Duration `mapstructure:"token_life_time"`
+	Port             int           `mapstructure:"port"`
+	TokenKey         string        `mapstructure:"token_key"`
+	TokenLifeTime    time.Duration `mapstructure:"token_life_time"`
+	CorsAllowOrigins string        `mapstructure:"cors_allow_origins"`
 }
 
 type Database struct {
@@ -34,6 +35,7 @@ func LoadConfig(path string) (Config, error) {
 	_ = viper.BindEnv("database.connection_string", "DATABASE_CONNECTION_STRING")
 	_ = viper.BindEnv("microservice.token_key", "MICROSERVICE_TOKEN_KEY")
 	_ = viper.BindEnv("microservice.port", "MICROSERVICE_PORT")
+	_ = viper.BindEnv("microservice.cors_allow_origins", "MICROSERVICE_CORS_ALLOW_ORIGINS")
 
 	err := viper.ReadInConfig()
 	if err != nil {
