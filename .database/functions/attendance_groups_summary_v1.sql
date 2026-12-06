@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS root.get_attendance_groups_summary_v1(DATE);
