@@ -8,6 +8,7 @@ import (
 )
 
 func TestIsValidKyokushinQualificationCode(t *testing.T) {
+	require.True(t, IsValidKyokushinQualificationCode("kyu_white"))
 	require.True(t, IsValidKyokushinQualificationCode("kyu_6"))
 	require.True(t, IsValidKyokushinQualificationCode("dan_10"))
 	require.False(t, IsValidKyokushinQualificationCode("invalid_code"))
