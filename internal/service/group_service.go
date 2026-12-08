@@ -628,7 +628,7 @@ func mapGroupMemberRow(record database.GetGroupMembersV1Row) model.GroupMemberV1
 		LastName:       record.LastName,
 		FirstName:      record.FirstName,
 		Patronymic:     interfaceToOptionalString(record.Patronymic),
-		Phone:          record.Phone,
+		Phone:          interfaceToOptionalString(record.Phone),
 		BirthDate:      model.DateOnly{Time: record.BirthDate},
 		ActivityStatus: string(record.ActivityStatus),
 		CreatedAt:      record.MemberCreatedAt,

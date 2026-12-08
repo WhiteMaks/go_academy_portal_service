@@ -47,7 +47,7 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Wallet", PFirstName: suffix, PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
-		PPhone: uniqueTestPhoneE164("+7903"), PPatronymic: sql.NullString{},
+		PPhone: uniqueTestAthletePhoneE164("+7903"), PPatronymic: sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -151,7 +151,7 @@ func TestWalletV1_MultiSessionBalanceTopUp(t *testing.T) {
 
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Multi", PFirstName: suffix, PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
-		PPhone: uniqueTestPhoneE164("+7913"), PPatronymic: sql.NullString{},
+		PPhone: uniqueTestAthletePhoneE164("+7913"), PPatronymic: sql.NullString{},
 	})
 	require.NoError(t, err)
 

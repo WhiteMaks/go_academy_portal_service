@@ -104,7 +104,7 @@ SELECT
     (row).last_name::varchar AS last_name,
     (row).first_name::varchar AS first_name,
     (row).patronymic AS patronymic,
-    (row).phone::varchar AS phone,
+    COALESCE((row).phone::varchar, '')::varchar AS phone,
     (row).activity_status::root.athlete_activity_status AS activity_status,
     (row).birth_date::date AS birth_date,
     (row).member_created_at::timestamptz AS member_created_at

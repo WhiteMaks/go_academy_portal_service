@@ -59,7 +59,7 @@ type PostAthleteV1Request struct {
 	FirstName                  string    `json:"first_name" binding:"required,min=1,athlete_name_max"`
 	Patronymic                 *string   `json:"patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	BirthDate                  DateOnly  `json:"birth_date" binding:"required"`
-	Phone                      string    `json:"phone" binding:"required,e164"`
+	Phone                      *string   `json:"phone,omitempty" binding:"omitempty,e164"`
 	ParentLastName             *string   `json:"parent_last_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	ParentFirstName            *string   `json:"parent_first_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	ParentPatronymic           *string   `json:"parent_patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
@@ -85,7 +85,7 @@ type PutAthleteV1Request struct {
 	FirstName                  string    `json:"first_name" binding:"required,min=1,athlete_name_max"`
 	Patronymic                 *string   `json:"patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	BirthDate                  DateOnly  `json:"birth_date" binding:"required"`
-	Phone                      string    `json:"phone" binding:"required,e164"`
+	Phone                      *string   `json:"phone,omitempty" binding:"omitempty,e164"`
 	ParentLastName             *string   `json:"parent_last_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	ParentFirstName            *string   `json:"parent_first_name,omitempty" binding:"omitempty,min=1,athlete_name_max"`
 	ParentPatronymic           *string   `json:"parent_patronymic,omitempty" binding:"omitempty,min=1,athlete_name_max"`
@@ -142,7 +142,7 @@ type AthleteV1Response struct {
 	FirstName                  string     `json:"first_name"`
 	Patronymic                 *string    `json:"patronymic,omitempty"`
 	BirthDate                  DateOnly   `json:"birth_date"`
-	Phone                      string     `json:"phone"`
+	Phone                      *string    `json:"phone,omitempty"`
 	ParentLastName             *string    `json:"parent_last_name,omitempty"`
 	ParentFirstName            *string    `json:"parent_first_name,omitempty"`
 	ParentPatronymic           *string    `json:"parent_patronymic,omitempty"`

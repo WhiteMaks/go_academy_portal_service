@@ -22,3 +22,12 @@ const (
 	AthletesListMaxLimit     = ListQueryMaxLimit
 	AthletesSearchQMaxLen    = 200
 )
+
+// AthletePhone builds an optional phone field for athlete create/update JSON.
+func AthletePhone(value string) *string {
+	if value == "" {
+		return nil
+	}
+	v := value
+	return &v
+}

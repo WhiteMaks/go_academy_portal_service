@@ -3,6 +3,7 @@ package service
 import (
 	"testing"
 
+	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,6 +23,6 @@ func TestPtrToString(t *testing.T) {
 }
 
 func TestNormalizeAthletePhone_Invalid(t *testing.T) {
-	_, err := normalizeAthletePhone("not-a-phone")
+	_, err := normalizeAthletePhone(model.AthletePhone("not-a-phone"))
 	require.ErrorIs(t, err, ErrAthleteValidation)
 }

@@ -24,7 +24,7 @@ func TestMapAthleteRecordToResponse_AllOptionalFields(t *testing.T) {
 		LastName:                   "Иванов",
 		FirstName:                  "Пётр",
 		BirthDate:                  birth,
-		Phone:                      "+79001234567",
+		Phone:                      sql.NullString{String: "+79001234567", Valid: true},
 		ActivityStatus:             database.RootAthleteActivityStatusActive,
 		CreatedAt:                  created,
 		UpdatedAt:                  created,
@@ -71,7 +71,7 @@ func TestMapAthleteRecordToResponse_NoIdentityKind(t *testing.T) {
 	record := database.RootAthlete{
 		LastName: "A", FirstName: "B",
 		BirthDate: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC),
-		Phone:     "+79001234567", ActivityStatus: database.RootAthleteActivityStatusActive,
+		Phone:     sql.NullString{String: "+79001234567", Valid: true}, ActivityStatus: database.RootAthleteActivityStatusActive,
 		IdentitySeries: sql.NullString{String: "x", Valid: true},
 	}
 	got := mapAthleteRecordToResponse(record)

@@ -89,19 +89,19 @@ func TestAttendanceSessionsSummaryV1_CountsAndUnmarked(t *testing.T) {
 	athleteA, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "One", PFirstName: suffix,
 		PBirthDate: time.Date(2012, 5, 5, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7902"),
+		PPhone:     uniqueTestAthletePhoneE164("+7902"),
 	})
 	require.NoError(t, err)
 	athleteB, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Two", PFirstName: suffix,
 		PBirthDate: time.Date(2013, 6, 6, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7903"),
+		PPhone:     uniqueTestAthletePhoneE164("+7903"),
 	})
 	require.NoError(t, err)
 	athleteC, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Three", PFirstName: suffix,
 		PBirthDate: time.Date(2014, 7, 7, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7904"),
+		PPhone:     uniqueTestAthletePhoneE164("+7904"),
 	})
 	require.NoError(t, err)
 	for _, athleteID := range []int64{athleteA.ID, athleteB.ID, athleteC.ID} {
@@ -180,7 +180,7 @@ func TestAttendanceSessionsSummaryV1_TwoSessionsSameGroupIndependent(t *testing.
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Slot", PFirstName: suffix,
 		PBirthDate: time.Date(2012, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7915"),
+		PPhone:     uniqueTestAthletePhoneE164("+7915"),
 	})
 	require.NoError(t, err)
 	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})

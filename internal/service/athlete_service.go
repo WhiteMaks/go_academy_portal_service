@@ -239,12 +239,15 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 		LastName:       record.LastName,
 		FirstName:      record.FirstName,
 		BirthDate:      model.DateOnly{Time: record.BirthDate},
-		Phone:          record.Phone,
 		ActivityStatus: string(record.ActivityStatus),
 		CreatedAt:      record.CreatedAt,
 		UpdatedAt:      record.UpdatedAt,
 	}
 
+	if record.Phone.Valid {
+		value := record.Phone.String
+		response.Phone = &value
+	}
 	if record.Patronymic.Valid {
 		value := record.Patronymic.String
 		response.Patronymic = &value
@@ -411,15 +414,60 @@ func mapAthleteValidationMessage(message string) error {
 	}
 }
 
-func normalizeAthletePhone(raw string) (string, error) {
-	normalized, err := util.NormalizePhoneE164(raw)
+func normalizeAthletePhone(raw *string) (sql.NullString, error) {
+	if athletePhoneInputEmpty(raw) {
+		return sql.NullString{}, nil
+	}
+	normalized, err := util.NormalizePhoneE164(strings.TrimSpace(*raw))
 	if err != nil {
-		return "", ErrAthleteValidation
+		return sql.NullString{}, ErrAthleteValidation
 	}
 	if len(normalized) > model.AthletePhoneMaxLen {
+		return sql.NullString{}, ErrAthleteValidation
+	}
+	return sql.NullString{String: normalized, Valid: true}, nil
+}
+
+func normalizeAthletePhoneRequired(raw *string) (string, error) {
+	phone, err := normalizeAthletePhone(raw)
+	if err != nil {
+		return "", err
+	}
+	if !phone.Valid {
 		return "", ErrAthleteValidation
 	}
-	return normalized, nil
+	return phone.String, nil
+}
+
+func athletePhoneInputEmpty(raw *string) bool {
+	if raw == nil {
+		return true
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" {
+		return true
+	}
+	stripped := strings.ReplaceAll(strings.ReplaceAll(trimmed, " ", ""), "-", "")
+	if stripped == "+" {
+		return true
+	}
+	hasDigit := false
+	hasLetter := false
+	for _, r := range stripped {
+		if r >= '0' && r <= '9' {
+			hasDigit = true
+		}
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			hasLetter = true
+		}
+	}
+	if hasLetter {
+		return false
+	}
+	if !hasDigit && strings.ContainsAny(stripped, "+()") {
+		return true
+	}
+	return false
 }
 
 func normalizeAthletesPagination(limit, offset int) (int, int) {
@@ -535,7 +583,7 @@ func applyAthleteParentBlockToCreateParams(params *database.CreateAthleteV1Param
 	params.PParentPatronymic = optionalTrimmedNullString(block.patronymic)
 	parentBirth := dateOnlyToTime(*block.birthDate)
 	params.PParentBirthDate = sql.NullTime{Time: parentBirth, Valid: true}
-	parentPhone, phoneErr := normalizeAthletePhone(ptrToString(block.phone))
+	parentPhone, phoneErr := normalizeAthletePhoneRequired(block.phone)
 	if phoneErr != nil {
 		return phoneErr
 	}
@@ -549,7 +597,7 @@ func applyAthleteParent2BlockToCreateParams(params *database.CreateAthleteV1Para
 	params.PParent2Patronymic = optionalTrimmedNullString(block.patronymic)
 	parentBirth := dateOnlyToTime(*block.birthDate)
 	params.PParent2BirthDate = sql.NullTime{Time: parentBirth, Valid: true}
-	parentPhone, phoneErr := normalizeAthletePhone(ptrToString(block.phone))
+	parentPhone, phoneErr := normalizeAthletePhoneRequired(block.phone)
 	if phoneErr != nil {
 		return phoneErr
 	}

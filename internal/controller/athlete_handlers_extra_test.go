@@ -60,7 +60,7 @@ func TestAthleteController_ListUpdate_Edges(t *testing.T) {
 			},
 		}
 		body := model.PutAthleteV1Request{
-			LastName: "A", FirstName: "B", Phone: "+79001234567", ActivityStatus: "active",
+			LastName: "A", FirstName: "B", Phone: model.AthletePhone("+79001234567"), ActivityStatus: "active",
 			BirthDate: model.DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
 		}
 		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiAthleteByIDV1, tJSONBody(body), gin.Params{{Key: "id", Value: "1"}})

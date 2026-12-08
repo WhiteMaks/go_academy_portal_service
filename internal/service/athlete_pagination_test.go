@@ -18,7 +18,8 @@ func TestNormalizeAthletesPagination(t *testing.T) {
 }
 
 func TestNormalizeAthletePhone_AlreadyE164(t *testing.T) {
-	phone, err := normalizeAthletePhone("+79001234567")
+	phone, err := normalizeAthletePhone(model.AthletePhone("+79001234567"))
 	require.NoError(t, err)
-	require.Equal(t, "+79001234567", phone)
+	require.True(t, phone.Valid)
+	require.Equal(t, "+79001234567", phone.String)
 }

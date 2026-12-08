@@ -88,7 +88,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		PLastName:  "One",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2012, 5, 5, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7902"),
+		PPhone:     uniqueTestAthletePhoneE164("+7902"),
 	})
 	require.NoError(t, err)
 
@@ -96,7 +96,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		PLastName:  "Two",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2013, 6, 6, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7903"),
+		PPhone:     uniqueTestAthletePhoneE164("+7903"),
 	})
 	require.NoError(t, err)
 
@@ -115,7 +115,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		PLastName:  "Three",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2014, 7, 7, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7904"),
+		PPhone:     uniqueTestAthletePhoneE164("+7904"),
 	})
 	require.NoError(t, err)
 

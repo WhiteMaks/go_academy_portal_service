@@ -39,7 +39,7 @@ func TestAddGroupMemberV1_SetsPricingGroupWhenUnset(t *testing.T) {
 
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Tariff", PFirstName: suffix, PBirthDate: time.Date(2012, 3, 1, 0, 0, 0, 0, time.UTC),
-		PPhone: uniqueTestPhoneE164("+7920"), PPatronymic: sql.NullString{},
+		PPhone: uniqueTestAthletePhoneE164("+7920"), PPatronymic: sql.NullString{},
 	})
 	require.NoError(t, err)
 
@@ -59,7 +59,7 @@ func TestAddGroupMemberV1_DoesNotOverridePricingGroup(t *testing.T) {
 
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Keep", PFirstName: suffix, PBirthDate: time.Date(2012, 3, 1, 0, 0, 0, 0, time.UTC),
-		PPhone: uniqueTestPhoneE164("+7921"), PPatronymic: sql.NullString{},
+		PPhone: uniqueTestAthletePhoneE164("+7921"), PPatronymic: sql.NullString{},
 	})
 	require.NoError(t, err)
 

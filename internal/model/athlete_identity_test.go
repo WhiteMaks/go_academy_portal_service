@@ -17,7 +17,7 @@ func validPassportAthleteRequest() PostAthleteV1Request {
 	birth := time.Date(2010, 6, 1, 0, 0, 0, 0, time.UTC)
 	issued := time.Date(2020, 6, 2, 0, 0, 0, 0, time.UTC)
 	return PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: AthletePhone("+79001234567"),
 		BirthDate:            DateOnly{Time: birth},
 		IdentityDocumentKind: &kind,
 		IdentitySeries:       &series,
@@ -66,7 +66,7 @@ func TestValidateAthleteIdentityBlock_BirthCertificateOK(t *testing.T) {
 	number := "123456"
 	issuedBy := "ЗАГС"
 	req := PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: AthletePhone("+79001234567"),
 		BirthDate:            DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
 		IdentityDocumentKind: &kind,
 		IdentitySeries:       &series,
@@ -105,7 +105,7 @@ func TestValidateAthleteIdentityBlock_BirthCertificateRejectsUnitCode(t *testing
 	issuedBy := "ЗАГС"
 	unit := "123-456"
 	req := PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: AthletePhone("+79001234567"),
 		BirthDate:            DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
 		IdentityDocumentKind: &kind,
 		IdentitySeries:       &series,

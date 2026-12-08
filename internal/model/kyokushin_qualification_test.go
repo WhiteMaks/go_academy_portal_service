@@ -27,7 +27,7 @@ func TestKyokushinBindingValidator_onAthleteAndCoachDTO(t *testing.T) {
 	birth := DateOnly{}
 	phone := "+79001234567"
 	require.Error(t, v.Struct(PostAthleteV1Request{
-		LastName: "A", FirstName: "B", BirthDate: birth, Phone: phone,
+		LastName: "A", FirstName: "B", BirthDate: birth, Phone: AthletePhone(phone),
 		KyokushinQualificationCode: &bad,
 	}))
 	require.Error(t, v.Struct(PostCoachV1Request{
@@ -37,7 +37,7 @@ func TestKyokushinBindingValidator_onAthleteAndCoachDTO(t *testing.T) {
 
 	ok := "kyu_1"
 	require.NoError(t, v.Struct(PostAthleteV1Request{
-		LastName: "A", FirstName: "B", BirthDate: birth, Phone: phone,
+		LastName: "A", FirstName: "B", BirthDate: birth, Phone: AthletePhone(phone),
 		KyokushinQualificationCode: &ok,
 	}))
 }

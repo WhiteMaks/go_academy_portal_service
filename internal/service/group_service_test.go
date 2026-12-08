@@ -241,6 +241,7 @@ func TestGroupService_UpdateGroupV1_Success(t *testing.T) {
 func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 	joined := time.Now().UTC()
 	birth := time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC)
+	phone := "+79001234567"
 	mock := &mockGroupRepository{
 		getGroupMembersV1Func: func(ctx context.Context, groupID int64) ([]database.GetGroupMembersV1Row, error) {
 			return []database.GetGroupMembersV1Row{
@@ -248,6 +249,7 @@ func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 					AthleteID:       7,
 					LastName:        "Petrov",
 					FirstName:       "Petr",
+					Phone:           phone,
 					ActivityStatus:  database.RootAthleteActivityStatusActive,
 					BirthDate:       birth,
 					MemberCreatedAt: joined,
@@ -260,6 +262,29 @@ func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, resp.Members, 1)
 	require.Equal(t, int64(7), resp.Members[0].AthleteID)
+	require.NotNil(t, resp.Members[0].Phone)
+	require.Equal(t, phone, *resp.Members[0].Phone)
+}
+
+func TestGroupService_GetGroupMembersV1_MemberWithoutPhone(t *testing.T) {
+	joined := time.Now().UTC()
+	birth := time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC)
+	mock := &mockGroupRepository{
+		getGroupMembersV1Func: func(ctx context.Context, groupID int64) ([]database.GetGroupMembersV1Row, error) {
+			return []database.GetGroupMembersV1Row{{
+				AthleteID:       8,
+				LastName:        "Kozlov",
+				FirstName:       "Egor",
+				ActivityStatus:  database.RootAthleteActivityStatusActive,
+				BirthDate:       birth,
+				MemberCreatedAt: joined,
+			}}, nil
+		},
+	}
+	resp, err := NewGroupService(mock, nil).GetGroupMembersV1(context.Background(), 1)
+	require.NoError(t, err)
+	require.Len(t, resp.Members, 1)
+	require.Nil(t, resp.Members[0].Phone)
 }
 
 func TestGroupService_RemoveGroupMemberV1_Success(t *testing.T) {

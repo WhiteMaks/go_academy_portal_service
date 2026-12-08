@@ -13,20 +13,20 @@ func validAthleteCreateRequest() model.PostAthleteV1Request {
 		LastName:  "Иванов",
 		FirstName: "Иван",
 		BirthDate: model.DateOnly{Time: time.Date(2012, 2, 2, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001234567",
+		Phone:     model.AthletePhone("+79001234567"),
 	}
 }
 
 func TestPrepareCreateAthleteV1Params_ValidationBranches(t *testing.T) {
 	_, err := prepareCreateAthleteV1Params(model.PostAthleteV1Request{
-		LastName: "", FirstName: "A", Phone: "+79001234567",
+		LastName: "", FirstName: "A", Phone: model.AthletePhone("+79001234567"),
 		BirthDate: model.DateOnly{Time: time.Date(2012, 1, 1, 0, 0, 0, 0, time.UTC)},
 	})
 	require.ErrorIs(t, err, ErrAthleteValidation)
 
 	parentName := "Parent"
 	_, err = prepareCreateAthleteV1Params(model.PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: model.AthletePhone("+79001234567"),
 		BirthDate:      model.DateOnly{Time: time.Date(2012, 1, 1, 0, 0, 0, 0, time.UTC)},
 		ParentLastName: &parentName,
 	})
@@ -35,7 +35,8 @@ func TestPrepareCreateAthleteV1Params_ValidationBranches(t *testing.T) {
 	params, err := prepareCreateAthleteV1Params(validAthleteCreateRequest())
 	require.NoError(t, err)
 	require.Equal(t, "Иванов", params.PLastName)
-	require.Equal(t, "+79001234567", params.PPhone)
+	require.True(t, params.PPhone.Valid)
+	require.Equal(t, "+79001234567", params.PPhone.String)
 }
 
 func TestPrepareCreateAthleteV1Params_WithIdentity(t *testing.T) {
@@ -47,7 +48,7 @@ func TestPrepareCreateAthleteV1Params_WithIdentity(t *testing.T) {
 	birth := time.Date(2010, 6, 1, 0, 0, 0, 0, time.UTC)
 	issued := time.Date(2020, 6, 2, 0, 0, 0, 0, time.UTC)
 	req := model.PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: model.AthletePhone("+79001234567"),
 		BirthDate:            model.DateOnly{Time: birth},
 		IdentityDocumentKind: &kind,
 		IdentitySeries:       &series,
@@ -76,4 +77,36 @@ func TestPrepareCreateAthleteV1Params_Parent2Complete(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, params.PParent2LastName.Valid)
 	require.Equal(t, "+79007654321", params.PParent2Phone.String)
+}
+
+func TestPrepareCreateAthleteV1Params_WithoutPhone(t *testing.T) {
+	req := validAthleteCreateRequest()
+	req.Phone = nil
+	params, err := prepareCreateAthleteV1Params(req)
+	require.NoError(t, err)
+	require.False(t, params.PPhone.Valid)
+
+	empty := ""
+	req.Phone = &empty
+	params, err = prepareCreateAthleteV1Params(req)
+	require.NoError(t, err)
+	require.False(t, params.PPhone.Valid)
+
+	plus := "+"
+	req.Phone = &plus
+	params, err = prepareCreateAthleteV1Params(req)
+	require.NoError(t, err)
+	require.False(t, params.PPhone.Valid)
+}
+
+func TestNormalizeAthletePhone_EmptySentinels(t *testing.T) {
+	empty := ""
+	phone, err := normalizeAthletePhone(&empty)
+	require.NoError(t, err)
+	require.False(t, phone.Valid)
+
+	plus := "+   "
+	phone, err = normalizeAthletePhone(&plus)
+	require.NoError(t, err)
+	require.False(t, phone.Valid)
 }

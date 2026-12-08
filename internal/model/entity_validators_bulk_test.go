@@ -35,7 +35,7 @@ func TestValidateAthleteIdentityBlock(t *testing.T) {
 	kind := AthleteIdentityKindPassport
 	series := "1234"
 	require.Error(t, ValidateAthleteIdentityBlock(PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: AthletePhone("+79001234567"),
 		BirthDate:            DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
 		IdentityDocumentKind: &kind,
 		IdentitySeries:       &series,

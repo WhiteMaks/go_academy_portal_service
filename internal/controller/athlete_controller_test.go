@@ -24,7 +24,7 @@ func TestAthleteController_CreateAthleteV1_201(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "active",
 	}
 
@@ -45,7 +45,7 @@ func TestAthleteController_CreateAthleteV1_201(t *testing.T) {
 		LastName:  "Ivanov",
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001234567",
+		Phone:     model.AthletePhone("+79001234567"),
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
@@ -72,7 +72,7 @@ func TestAthleteController_CreateAthleteV1_403(t *testing.T) {
 		LastName:  "Ivanov",
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001234567",
+		Phone:     model.AthletePhone("+79001234567"),
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("coach", string(database.RootUserRoleCoach), time.Minute))
 
@@ -100,7 +100,7 @@ func TestAthleteController_CreateAthleteV1_400Validation(t *testing.T) {
 		LastName:  "Ivanov",
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:     "invalid",
+		Phone:     model.AthletePhone("invalid"),
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
@@ -178,7 +178,7 @@ func TestAthleteController_CreateAthleteV1_400_nameTooLong(t *testing.T) {
 		LastName:  strings.Repeat("а", model.AthleteNameMaxLen+1),
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001234567",
+		Phone:     model.AthletePhone("+79001234567"),
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
 
@@ -240,7 +240,7 @@ func TestAthleteController_UpdateAthleteV1_200(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "inactive",
 	}
 
@@ -263,7 +263,7 @@ func TestAthleteController_UpdateAthleteV1_200(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "inactive",
 	})
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
@@ -296,7 +296,7 @@ func TestAthleteController_UpdateAthleteV1_404(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "active",
 	})
 	testContext.Params = gin.Params{{Key: "id", Value: "99"}}
@@ -322,7 +322,7 @@ func TestAthleteController_UpdateAthleteV1_403(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "active",
 	})
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
@@ -352,7 +352,7 @@ func TestAthleteController_UpdateAthleteV1_409_phoneConflict(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79009998877",
+		Phone:          model.AthletePhone("+79009998877"),
 		ActivityStatus: "active",
 	})
 	testContext.Params = gin.Params{{Key: "id", Value: "7"}}
@@ -403,7 +403,7 @@ func TestAthleteController_CreateAthleteV1_400_parent2Partial(t *testing.T) {
 		LastName:        "Ivanov",
 		FirstName:       "Ivan",
 		BirthDate:       model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:           "+79001234567",
+		Phone:           model.AthletePhone("+79001234567"),
 		Parent2LastName: &parent2Last,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
@@ -433,7 +433,7 @@ func TestAthleteController_CreateAthleteV1_400_identityPartial(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		IdentitySeries: &series,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
@@ -458,7 +458,7 @@ func TestAthleteController_CreateAthleteV1_400_invalidKyokushinCode(t *testing.T
 		LastName:                   "Ivanov",
 		FirstName:                  "Ivan",
 		BirthDate:                  model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:                      "+79001234567",
+		Phone:                      model.AthletePhone("+79001234567"),
 		KyokushinQualificationCode: &badCode,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
@@ -476,7 +476,7 @@ func TestAthleteController_CreateAthleteV1_201_withKyokushinCode(t *testing.T) {
 		LastName:                   "Petrov",
 		FirstName:                  "Petr",
 		BirthDate:                  model.DateOnly{Time: time.Date(2016, 4, 1, 0, 0, 0, 0, time.UTC)},
-		Phone:                      "+79007654321",
+		Phone:                      model.AthletePhone("+79007654321"),
 		ActivityStatus:             "active",
 		KyokushinQualificationCode: &code,
 	}
@@ -498,7 +498,7 @@ func TestAthleteController_CreateAthleteV1_201_withKyokushinCode(t *testing.T) {
 		LastName:                   "Petrov",
 		FirstName:                  "Petr",
 		BirthDate:                  model.DateOnly{Time: time.Date(2016, 4, 1, 0, 0, 0, 0, time.UTC)},
-		Phone:                      "+79007654321",
+		Phone:                      model.AthletePhone("+79007654321"),
 		KyokushinQualificationCode: &code,
 	})
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))

@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"testing"
 	"time"
@@ -23,6 +24,17 @@ func randomTestSuffix() string {
 
 func uniqueTestPhoneE164(prefix string) string {
 	return fmt.Sprintf("%s%09d", prefix, time.Now().UnixNano()%1_000_000_000)
+}
+
+func testAthletePhone(s string) sql.NullString {
+	if s == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: s, Valid: true}
+}
+
+func uniqueTestAthletePhoneE164(prefix string) sql.NullString {
+	return testAthletePhone(uniqueTestPhoneE164(prefix))
 }
 
 // testTodayUTC — календарный «сегодня» для платежей/подписок (valid_until >= CURRENT_DATE).
