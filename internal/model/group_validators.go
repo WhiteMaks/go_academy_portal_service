@@ -111,6 +111,9 @@ func ValidateGroupCreateFieldLengths(req PostGroupV1Request) error {
 	if runeLen(strings.TrimSpace(req.Name)) > GroupNameMaxLen {
 		return errors.New("group field too long")
 	}
+	if err := ValidateGroupCoachIDsUnique(req.CoachIDs); err != nil {
+		return err
+	}
 	if req.SpecializationID <= 0 {
 		return errors.New("specialization_id required")
 	}
@@ -119,6 +122,23 @@ func ValidateGroupCreateFieldLengths(req PostGroupV1Request) error {
 	}
 	if req.Note != nil && runeLen(strings.TrimSpace(*req.Note)) > GroupNoteMaxLen {
 		return errors.New("group field too long")
+	}
+	return nil
+}
+
+func ValidateGroupCoachIDsUnique(ids []int64) error {
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return errors.New("invalid coach_ids")
+		}
+		if _, ok := seen[id]; ok {
+			return errors.New("coach_ids must be unique")
+		}
+		seen[id] = struct{}{}
+	}
+	if len(ids) < 1 {
+		return errors.New("coach_ids is required")
 	}
 	return nil
 }

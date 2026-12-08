@@ -4,7 +4,7 @@ import "time"
 
 type PostGroupV1Request struct {
 	Name             string  `json:"name" binding:"required,min=1,group_name_max"`
-	CoachID          int64   `json:"coach_id" binding:"required,gt=0"`
+	CoachIDs         []int64 `json:"coach_ids" binding:"required,min=1,dive,gt=0"`
 	HallID           int64   `json:"hall_id" binding:"required,gt=0"`
 	SpecializationID int64   `json:"specialization_id" binding:"required,gt=0"`
 	AgeLabel         *string `json:"age_label,omitempty" binding:"omitempty,min=1,group_age_label_max"`
@@ -13,7 +13,7 @@ type PostGroupV1Request struct {
 
 type PutGroupV1Request struct {
 	Name             string  `json:"name" binding:"required,min=1,group_name_max"`
-	CoachID          int64   `json:"coach_id" binding:"required,gt=0"`
+	CoachIDs         []int64 `json:"coach_ids" binding:"required,min=1,dive,gt=0"`
 	SpecializationID int64   `json:"specialization_id" binding:"required,gt=0"`
 	AgeLabel         *string `json:"age_label,omitempty" binding:"omitempty,min=1,group_age_label_max"`
 	Note             *string `json:"note,omitempty" binding:"omitempty,group_note_max"`
@@ -23,7 +23,7 @@ type PutGroupV1Request struct {
 func (r PutGroupV1Request) AsCreateShape() PostGroupV1Request {
 	return PostGroupV1Request{
 		Name:             r.Name,
-		CoachID:          r.CoachID,
+		CoachIDs:         append([]int64(nil), r.CoachIDs...),
 		SpecializationID: r.SpecializationID,
 		AgeLabel:         r.AgeLabel,
 		Note:             r.Note,
@@ -47,23 +47,22 @@ type GroupHallEmbedV1 struct {
 }
 
 type GroupV1Response struct {
-	ID                     int64             `json:"id"`
-	Name                   string            `json:"name"`
-	CoachID                int64             `json:"coach_id"`
-	HallID                 int64             `json:"hall_id"`
-	SpecializationID       int64             `json:"specialization_id"`
-	SpecializationName     string            `json:"specialization_name"`
-	SpecializationArchived bool              `json:"specialization_archived"`
-	AgeLabel               *string           `json:"age_label,omitempty"`
-	Note                   *string           `json:"note,omitempty"`
-	ActivityStatus         string            `json:"activity_status"`
-	MembersCount           int64             `json:"members_count"`
-	ScheduleSummary        *string           `json:"schedule_summary,omitempty"`
-	Coach                  GroupCoachEmbedV1 `json:"coach"`
-	Hall                   GroupHallEmbedV1  `json:"hall"`
-	ArchivedAt             *time.Time        `json:"archived_at,omitempty"`
-	CreatedAt              time.Time         `json:"created_at"`
-	UpdatedAt              time.Time         `json:"updated_at"`
+	ID                     int64               `json:"id"`
+	Name                   string              `json:"name"`
+	HallID                 int64               `json:"hall_id"`
+	SpecializationID       int64               `json:"specialization_id"`
+	SpecializationName     string              `json:"specialization_name"`
+	SpecializationArchived bool                `json:"specialization_archived"`
+	AgeLabel               *string             `json:"age_label,omitempty"`
+	Note                   *string             `json:"note,omitempty"`
+	ActivityStatus         string              `json:"activity_status"`
+	MembersCount           int64               `json:"members_count"`
+	ScheduleSummary        *string             `json:"schedule_summary,omitempty"`
+	Coaches                []GroupCoachEmbedV1 `json:"coaches"`
+	Hall                   GroupHallEmbedV1    `json:"hall"`
+	ArchivedAt             *time.Time          `json:"archived_at,omitempty"`
+	CreatedAt              time.Time           `json:"created_at"`
+	UpdatedAt              time.Time           `json:"updated_at"`
 }
 
 type GetGroupsV1Query struct {

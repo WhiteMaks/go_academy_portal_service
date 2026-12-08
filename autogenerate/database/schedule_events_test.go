@@ -42,7 +42,7 @@ func TestScheduleEventsV1_WeeklyExpansion(t *testing.T) {
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
 		PName:             "GroupEv " + suffix,
-		PCoachID:          coach.ID,
+		PCoachIds:         []int64{coach.ID},
 		PHallID:           hall.ID,
 		PSpecializationID: specID,
 		PAgeLabel:         sql.NullString{},
@@ -116,7 +116,7 @@ func TestScheduleEventsV1_UntilDateExcludesFuture(t *testing.T) {
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
 		PName:             "GroupUntil " + suffix,
-		PCoachID:          coach.ID,
+		PCoachIds:         []int64{coach.ID},
 		PHallID:           hall.ID,
 		PSpecializationID: specID2,
 		PAgeLabel:         sql.NullString{},

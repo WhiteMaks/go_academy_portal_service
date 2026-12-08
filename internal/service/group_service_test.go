@@ -17,7 +17,6 @@ func enrichedGroupRow(id int64) database.GetGroupV1Row {
 	return database.GetGroupV1Row{
 		ID:                     id,
 		Name:                   "Дзюдо 10–12",
-		CoachID:                1,
 		HallID:                 2,
 		SpecializationID:       1,
 		SpecializationName:     "Дзюдо",
@@ -25,9 +24,10 @@ func enrichedGroupRow(id int64) database.GetGroupV1Row {
 		ActivityStatus:         database.RootGroupActivityStatusActive,
 		CreatedAt:              now,
 		UpdatedAt:              now,
-		CoachLastName:          "Ivanov",
-		CoachFirstName:         "Ivan",
-		CoachActivityStatus:    database.RootCoachActivityStatusActive,
+		CoachIds:               []int64{1},
+		CoachLastNames:         []string{"Ivanov"},
+		CoachFirstNames:        []string{"Ivan"},
+		CoachActivityStatuses:  []database.RootCoachActivityStatus{database.RootCoachActivityStatusActive},
 		HallName:               "Зал 1",
 		HallActivityStatus:     database.RootHallActivityStatusActive,
 	}
@@ -38,12 +38,25 @@ var (
 	groupRuleEnd   = model.TimeOnly{Time: time.Date(0, 1, 1, 11, 0, 0, 0, time.UTC)}
 )
 
+func TestZipGroupCoaches_TwoEmbeds(t *testing.T) {
+	coaches := zipGroupCoaches(
+		[]int64{1, 2},
+		[]string{"A", "B"},
+		[]string{"C", "D"},
+		[]string{"", "Patr"},
+		[]database.RootCoachActivityStatus{database.RootCoachActivityStatusActive, database.RootCoachActivityStatusInactive},
+	)
+	require.Len(t, coaches, 2)
+	require.Equal(t, "inactive", coaches[1].ActivityStatus)
+	require.NotNil(t, coaches[1].Patronymic)
+}
+
 func TestGroupService_CreateGroupV1_Success(t *testing.T) {
 	groupID := int64(5)
 	mock := &mockGroupRepository{
 		createGroupV1Func: func(ctx context.Context, params database.CreateGroupV1Params) (database.RootGroup, error) {
 			require.Equal(t, "Дзюдо 10–12", params.PName)
-			require.Equal(t, int64(1), params.PCoachID)
+			require.Equal(t, []int64{1}, params.PCoachIds)
 			require.Equal(t, int64(2), params.PHallID)
 			return database.RootGroup{ID: groupID}, nil
 		},
@@ -56,7 +69,7 @@ func TestGroupService_CreateGroupV1_Success(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	response, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
 		Name:             "Дзюдо 10–12",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -76,7 +89,7 @@ func TestGroupService_CreateGroupV1_NameConflict(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	_, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
 		Name:             "Дубль",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -88,7 +101,7 @@ func TestGroupService_CreateGroupV1_ValidationEmptyName(t *testing.T) {
 	svc := NewGroupService(&mockGroupRepository{}, nil)
 	_, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
 		Name:             "   ",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -108,7 +121,7 @@ func TestGroupService_UpdateGroupV1_CannotActivateInactiveHall(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	_, err := svc.UpdateGroupV1(context.Background(), 1, model.PutGroupV1Request{
 		Name:             "Группа",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	})
@@ -217,7 +230,7 @@ func TestGroupService_UpdateGroupV1_Success(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	resp, err := svc.UpdateGroupV1(context.Background(), 1, model.PutGroupV1Request{
 		Name:             "Группа",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	})
@@ -422,8 +435,11 @@ func groupListRow(id int64) database.GetGroupsV1Row {
 	return database.GetGroupsV1Row{
 		ID:                     id,
 		Name:                   "Группа",
-		CoachID:                1,
 		HallID:                 2,
+		CoachIds:               []int64{1},
+		CoachLastNames:         []string{"Ivanov"},
+		CoachFirstNames:        []string{"Ivan"},
+		CoachActivityStatuses:  []database.RootCoachActivityStatus{database.RootCoachActivityStatusActive},
 		SpecializationID:       1,
 		SpecializationName:     "Дзюдо",
 		SpecializationArchived: false,
@@ -433,9 +449,6 @@ func groupListRow(id int64) database.GetGroupsV1Row {
 		UpdatedAt:              now,
 		MembersCount:           5,
 		ScheduleSummary:        "Пн 10:00",
-		CoachLastName:          "Ivanov",
-		CoachFirstName:         "Ivan",
-		CoachActivityStatus:    database.RootCoachActivityStatusActive,
 		HallName:               "Зал 1",
 		HallActivityStatus:     database.RootHallActivityStatusActive,
 		BranchID:               int64(3),
@@ -543,7 +556,7 @@ func TestGroupService_GetGroupsV1_MapsInterfaceFields(t *testing.T) {
 			row.AgeLabel = []byte("10-12")
 			row.Note = "заметка"
 			row.ScheduleSummary = []byte("Вт 18:00")
-			row.CoachPatronymic = []byte("Иванович")
+			row.CoachPatronymics = pq.StringArray{"Иванович"}
 			row.BranchID = "3"
 			row.BranchName = []byte("Центр")
 			row.ArchivedAt = archived
@@ -562,7 +575,7 @@ func TestGroupService_GetGroupsV1_MapsInterfaceFields(t *testing.T) {
 	require.NotNil(t, g.AgeLabel)
 	require.NotNil(t, g.Hall.BranchID)
 	require.Equal(t, int64(3), *g.Hall.BranchID)
-	require.NotNil(t, g.Coach.Patronymic)
+	require.NotNil(t, g.Coaches[0].Patronymic)
 	require.NotNil(t, g.ArchivedAt)
 }
 

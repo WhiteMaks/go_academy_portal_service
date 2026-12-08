@@ -237,12 +237,12 @@ func mapScheduleEventRow(record database.GetScheduleEventsV1Row) model.ScheduleE
 		GroupName:      record.GroupName,
 		RuleID:         record.RuleID,
 		Recurrence:     string(record.Recurrence),
-		Coach: model.ScheduleEventCoachEmbedV1{
-			ID:         record.CoachID,
-			LastName:   record.CoachLastName,
-			FirstName:  record.CoachFirstName,
-			Patronymic: interfaceToOptionalString(record.CoachPatronymic),
-		},
+		Coaches: zipScheduleEventCoaches(
+			record.CoachIds,
+			groupCoachNamesFromDB(record.CoachLastNames),
+			groupCoachNamesFromDB(record.CoachFirstNames),
+			groupCoachNamesFromDB(record.CoachPatronymics),
+		),
 		Hall: model.ScheduleEventHallEmbedV1{
 			ID:         record.HallID,
 			Name:       record.HallName,
@@ -251,6 +251,30 @@ func mapScheduleEventRow(record database.GetScheduleEventsV1Row) model.ScheduleE
 		},
 		Note: interfaceToOptionalString(record.Note),
 	}
+}
+
+func zipScheduleEventCoaches(ids []int64, lastNames, firstNames, patronymics []string) []model.ScheduleEventCoachEmbedV1 {
+	if len(ids) == 0 {
+		return []model.ScheduleEventCoachEmbedV1{}
+	}
+	out := make([]model.ScheduleEventCoachEmbedV1, 0, len(ids))
+	for i, id := range ids {
+		embed := model.ScheduleEventCoachEmbedV1{ID: id}
+		if i < len(lastNames) {
+			embed.LastName = lastNames[i]
+		}
+		if i < len(firstNames) {
+			embed.FirstName = firstNames[i]
+		}
+		if i < len(patronymics) {
+			p := strings.TrimSpace(patronymics[i])
+			if p != "" {
+				embed.Patronymic = &p
+			}
+		}
+		out = append(out, embed)
+	}
+	return out
 }
 
 func classifyScheduleError(err error) error {

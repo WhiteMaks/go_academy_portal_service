@@ -26,7 +26,7 @@ func testCreateGroupForMemberBilling(t *testing.T, ctx context.Context, suffix s
 	})
 	require.NoError(t, err)
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "MbGroup " + suffix, PCoachID: coach.ID, PHallID: hall.ID,
+		PName: "MbGroup " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
 		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)

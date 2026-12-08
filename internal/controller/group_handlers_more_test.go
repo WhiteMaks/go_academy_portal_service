@@ -30,7 +30,7 @@ func TestGroupController_ListCreateUpdate_Edges(t *testing.T) {
 	})
 
 	t.Run("update invalid id", func(t *testing.T) {
-		body := model.PutGroupV1Request{Name: "G", CoachID: 1, SpecializationID: 1, ActivityStatus: "active"}
+		body := model.PutGroupV1Request{Name: "G", CoachIDs: []int64{1}, SpecializationID: 1, ActivityStatus: "active"}
 		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiGroupByIDV1, tJSONBody(body), gin.Params{{Key: "id", Value: "x"}})
 		gc.UpdateGroupV1(ctx)
 		require.Equal(t, http.StatusBadRequest, rec.Code)

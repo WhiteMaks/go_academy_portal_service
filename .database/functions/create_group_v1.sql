@@ -60,9 +60,12 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE;
 
+DROP FUNCTION IF EXISTS root.create_group_v1(TEXT, BIGINT, BIGINT, BIGINT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS root.create_group_v1(TEXT, BIGINT[], BIGINT, BIGINT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION root.create_group_v1(
 	p_name TEXT,
-	p_coach_id BIGINT,
+	p_coach_ids BIGINT[],
 	p_hall_id BIGINT,
 	p_specialization_id BIGINT,
 	p_age_label TEXT,
@@ -83,7 +86,6 @@ BEGIN
 		RAISE EXCEPTION 'name value too long' USING ERRCODE = '22023';
 	END IF;
 
-	PERFORM root.assert_group_coach_v1(p_coach_id, TRUE);
 	PERFORM root.assert_group_hall_v1(p_hall_id, TRUE);
 	PERFORM root.assert_specialization_assignable_v1(p_specialization_id, NULL, TRUE);
 
@@ -100,7 +102,6 @@ BEGIN
 	BEGIN
 		INSERT INTO root.groups (
 			name,
-			coach_id,
 			hall_id,
 			specialization_id,
 			age_label,
@@ -109,7 +110,6 @@ BEGIN
 		)
 		VALUES (
 			v_name,
-			p_coach_id,
 			p_hall_id,
 			p_specialization_id,
 			v_age_label,
@@ -121,6 +121,8 @@ BEGIN
 		WHEN unique_violation THEN
 			RAISE EXCEPTION 'group with the same name already exists' USING ERRCODE = '23505';
 	END;
+
+	PERFORM root.replace_group_coaches_v1(new_group.id, p_coach_ids);
 
 	RETURN new_group;
 END;

@@ -15,16 +15,16 @@ type ScheduleEventHallEmbedV1 struct {
 }
 
 type ScheduleEventV1Response struct {
-	OccurrenceDate DateOnly                  `json:"occurrence_date"`
-	StartTime      TimeOnly                  `json:"start_time"`
-	EndTime        TimeOnly                  `json:"end_time"`
-	GroupID        int64                     `json:"group_id"`
-	GroupName      string                    `json:"group_name"`
-	RuleID         int64                     `json:"rule_id"`
-	Recurrence     string                    `json:"recurrence"`
-	Coach          ScheduleEventCoachEmbedV1 `json:"coach"`
-	Hall           ScheduleEventHallEmbedV1  `json:"hall"`
-	Note           *string                   `json:"note"`
+	OccurrenceDate DateOnly                    `json:"occurrence_date"`
+	StartTime      TimeOnly                    `json:"start_time"`
+	EndTime        TimeOnly                    `json:"end_time"`
+	GroupID        int64                       `json:"group_id"`
+	GroupName      string                      `json:"group_name"`
+	RuleID         int64                       `json:"rule_id"`
+	Recurrence     string                      `json:"recurrence"`
+	Coaches        []ScheduleEventCoachEmbedV1 `json:"coaches"`
+	Hall           ScheduleEventHallEmbedV1    `json:"hall"`
+	Note           *string                     `json:"note"`
 }
 
 type GetScheduleEventsV1Query struct {

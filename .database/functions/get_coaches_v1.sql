@@ -78,9 +78,10 @@ BEGIN
 		COALESCE(agg.specialization_ids, ARRAY[]::BIGINT[]),
 		COALESCE(agg.specialization_names, ARRAY[]::VARCHAR(120)[])::VARCHAR(120)[],
 		(
-			SELECT count(*)::BIGINT
-			FROM root.groups g
-			WHERE g.archived_at IS NULL AND g.coach_id = c.id
+			SELECT count(DISTINCT g.id)::BIGINT
+			FROM root.group_coaches gc
+			INNER JOIN root.groups g ON g.id = gc.group_id AND g.archived_at IS NULL
+			WHERE gc.coach_id = c.id
 		),
 		c.kyokushin_qualification_code
 	FROM root.coaches c

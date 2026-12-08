@@ -11,7 +11,7 @@ import (
 
 func TestPrepareUpdateGroupV1Params_InvalidActivity(t *testing.T) {
 	_, err := prepareUpdateGroupV1Params(1, model.PutGroupV1Request{
-		Name: "G", CoachID: 1, SpecializationID: 1, ActivityStatus: "paused",
+		Name: "G", CoachIDs: []int64{1}, SpecializationID: 1, ActivityStatus: "paused",
 	})
 	require.ErrorIs(t, err, ErrGroupValidation)
 }

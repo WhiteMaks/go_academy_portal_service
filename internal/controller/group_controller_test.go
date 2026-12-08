@@ -27,9 +27,9 @@ func TestGroupController_CreateGroupV1_201(t *testing.T) {
 	expected := model.GroupV1Response{
 		ID:             1,
 		Name:           "Дзюдо 10–12",
-		CoachID:        1,
 		HallID:         2,
 		ActivityStatus: "active",
+		Coaches:        []model.GroupCoachEmbedV1{{ID: 1, LastName: "Ivanov", FirstName: "Ivan", ActivityStatus: "active"}},
 	}
 
 	groupMock := &mockGroupService{
@@ -48,7 +48,7 @@ func TestGroupController_CreateGroupV1_201(t *testing.T) {
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePostRequest(route.ApiGroupV1, model.PostGroupV1Request{
 		Name:             "Дзюдо 10–12",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -69,7 +69,7 @@ func TestGroupController_CreateGroupV1_400_missingSpecializationID(t *testing.T)
 
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
-	body := []byte(`{"name":"Группа","coach_id":1,"hall_id":2}`)
+	body := []byte(`{"name":"Группа","coach_ids":[1],"hall_id":2}`)
 	testContext.Request = httptest.NewRequest(http.MethodPost, route.ApiGroupV1, bytes.NewReader(body))
 	testContext.Request.Header.Set("Content-Type", "application/json")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
@@ -88,7 +88,7 @@ func TestGroupController_CreateGroupV1_400_bind(t *testing.T) {
 
 	recorder := httptest.NewRecorder()
 	testContext, _ := gin.CreateTestContext(recorder)
-	body := []byte(`{"name":"Группа","coach_id":0,"hall_id":2}`)
+	body := []byte(`{"name":"Группа","coach_ids":[],"hall_id":2}`)
 	testContext.Request = httptest.NewRequest(http.MethodPost, route.ApiGroupV1, bytes.NewReader(body))
 	testContext.Request.Header.Set("Content-Type", "application/json")
 	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
@@ -110,7 +110,7 @@ func TestGroupController_CreateGroupV1_403(t *testing.T) {
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePostRequest(route.ApiGroupV1, model.PostGroupV1Request{
 		Name:             "Группа",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -137,7 +137,7 @@ func TestGroupController_UpdateGroupV1_409_nameConflict(t *testing.T) {
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePutRequest(route.ApiGroupByIDV1, model.PutGroupV1Request{
 		Name:             "Дубль",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	})
@@ -165,7 +165,7 @@ func TestGroupController_UpdateGroupV1_400_inactiveHall(t *testing.T) {
 	testContext, _ := gin.CreateTestContext(recorder)
 	testContext.Request = tPreparePutRequest(route.ApiGroupByIDV1, model.PutGroupV1Request{
 		Name:             "Группа",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	})

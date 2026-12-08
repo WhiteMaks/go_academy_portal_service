@@ -341,13 +341,16 @@ func prepareCreateGroupV1Params(request model.PostGroupV1Request) (database.Crea
 	}
 
 	name := strings.TrimSpace(request.Name)
-	if name == "" || request.CoachID <= 0 || request.HallID <= 0 || request.SpecializationID <= 0 {
+	if name == "" || len(request.CoachIDs) < 1 || request.HallID <= 0 || request.SpecializationID <= 0 {
+		return database.CreateGroupV1Params{}, ErrGroupValidation
+	}
+	if err := model.ValidateGroupCoachIDsUnique(request.CoachIDs); err != nil {
 		return database.CreateGroupV1Params{}, ErrGroupValidation
 	}
 
 	return database.CreateGroupV1Params{
 		PName:             name,
-		PCoachID:          request.CoachID,
+		PCoachIds:         append([]int64(nil), request.CoachIDs...),
 		PHallID:           request.HallID,
 		PSpecializationID: request.SpecializationID,
 		PAgeLabel:         optionalTrimmedNullString(request.AgeLabel),
@@ -362,7 +365,10 @@ func prepareUpdateGroupV1Params(id int64, request model.PutGroupV1Request) (data
 	}
 
 	name := strings.TrimSpace(request.Name)
-	if name == "" || request.CoachID <= 0 || request.SpecializationID <= 0 {
+	if name == "" || len(request.CoachIDs) < 1 || request.SpecializationID <= 0 {
+		return database.UpdateGroupV1Params{}, ErrGroupValidation
+	}
+	if err := model.ValidateGroupCoachIDsUnique(request.CoachIDs); err != nil {
 		return database.UpdateGroupV1Params{}, ErrGroupValidation
 	}
 	activityStatus := strings.ToLower(strings.TrimSpace(request.ActivityStatus))
@@ -373,7 +379,7 @@ func prepareUpdateGroupV1Params(id int64, request model.PutGroupV1Request) (data
 	return database.UpdateGroupV1Params{
 		PID:               id,
 		PName:             name,
-		PCoachID:          request.CoachID,
+		PCoachIds:         append([]int64(nil), request.CoachIDs...),
 		PSpecializationID: request.SpecializationID,
 		PAgeLabel:         optionalTrimmedNullString(request.AgeLabel),
 		PNote:             optionalTrimmedNullString(request.Note),
@@ -447,38 +453,31 @@ func intSliceToInt32(values []int) []int32 {
 }
 
 func mapEnrichedGroupRow(record database.GetGroupV1Row) model.GroupV1Response {
-	return mapEnrichedGroupRowGeneric(
-		record.ID,
-		record.Name,
-		record.CoachID,
-		record.HallID,
-		record.SpecializationID,
-		record.SpecializationName,
-		record.SpecializationArchived,
-		record.AgeLabel,
-		record.Note,
-		record.ActivityStatus,
-		record.ArchivedAt,
-		record.CreatedAt,
-		record.UpdatedAt,
-		record.MembersCount,
-		record.ScheduleSummary,
-		record.CoachLastName,
-		record.CoachFirstName,
-		record.CoachPatronymic,
-		record.CoachActivityStatus,
-		record.HallName,
-		record.HallActivityStatus,
-		record.BranchID,
-		record.BranchName,
+	coaches := zipGroupCoaches(
+		record.CoachIds,
+		groupCoachNamesFromDB(record.CoachLastNames),
+		groupCoachNamesFromDB(record.CoachFirstNames),
+		groupCoachNamesFromDB(record.CoachPatronymics),
+		record.CoachActivityStatuses,
 	)
+	return mapEnrichedGroupRowGeneric(record, coaches)
 }
 
 func mapEnrichedGroupRowFromList(record database.GetGroupsV1Row) model.GroupV1Response {
-	return mapEnrichedGroupRowGeneric(
+	coaches := zipGroupCoaches(
+		record.CoachIds,
+		groupCoachNamesFromDB(record.CoachLastNames),
+		groupCoachNamesFromDB(record.CoachFirstNames),
+		groupCoachNamesFromDB(record.CoachPatronymics),
+		record.CoachActivityStatuses,
+	)
+	return mapEnrichedGroupRowFromListGeneric(record, coaches)
+}
+
+func mapEnrichedGroupRowGeneric(record database.GetGroupV1Row, coaches []model.GroupCoachEmbedV1) model.GroupV1Response {
+	return buildGroupV1Response(
 		record.ID,
 		record.Name,
-		record.CoachID,
 		record.HallID,
 		record.SpecializationID,
 		record.SpecializationName,
@@ -491,10 +490,7 @@ func mapEnrichedGroupRowFromList(record database.GetGroupsV1Row) model.GroupV1Re
 		record.UpdatedAt,
 		record.MembersCount,
 		record.ScheduleSummary,
-		record.CoachLastName,
-		record.CoachFirstName,
-		record.CoachPatronymic,
-		record.CoachActivityStatus,
+		coaches,
 		record.HallName,
 		record.HallActivityStatus,
 		record.BranchID,
@@ -502,10 +498,34 @@ func mapEnrichedGroupRowFromList(record database.GetGroupsV1Row) model.GroupV1Re
 	)
 }
 
-func mapEnrichedGroupRowGeneric(
+func mapEnrichedGroupRowFromListGeneric(record database.GetGroupsV1Row, coaches []model.GroupCoachEmbedV1) model.GroupV1Response {
+	return buildGroupV1Response(
+		record.ID,
+		record.Name,
+		record.HallID,
+		record.SpecializationID,
+		record.SpecializationName,
+		record.SpecializationArchived,
+		record.AgeLabel,
+		record.Note,
+		record.ActivityStatus,
+		record.ArchivedAt,
+		record.CreatedAt,
+		record.UpdatedAt,
+		record.MembersCount,
+		record.ScheduleSummary,
+		coaches,
+		record.HallName,
+		record.HallActivityStatus,
+		record.BranchID,
+		record.BranchName,
+	)
+}
+
+func buildGroupV1Response(
 	id int64,
 	name string,
-	coachID, hallID int64,
+	hallID int64,
 	specializationID int64,
 	specializationName interface{},
 	specializationArchived bool,
@@ -516,18 +536,15 @@ func mapEnrichedGroupRowGeneric(
 	createdAt, updatedAt time.Time,
 	membersCount int64,
 	scheduleSummary interface{},
-	coachLastName, coachFirstName string,
-	coachPatronymic interface{},
-	coachActivityStatus database.RootCoachActivityStatus,
+	coaches []model.GroupCoachEmbedV1,
 	hallName string,
 	hallActivityStatus database.RootHallActivityStatus,
 	branchID interface{},
 	branchName interface{},
 ) model.GroupV1Response {
-	response := model.GroupV1Response{
+	return model.GroupV1Response{
 		ID:                     id,
 		Name:                   name,
-		CoachID:                coachID,
 		HallID:                 hallID,
 		SpecializationID:       specializationID,
 		SpecializationName:     interfaceToString(specializationName),
@@ -540,13 +557,7 @@ func mapEnrichedGroupRowGeneric(
 		Note:                   interfaceToOptionalString(note),
 		ScheduleSummary:        interfaceToOptionalString(scheduleSummary),
 		ArchivedAt:             interfaceToOptionalTime(archivedAt),
-		Coach: model.GroupCoachEmbedV1{
-			ID:             coachID,
-			LastName:       coachLastName,
-			FirstName:      coachFirstName,
-			Patronymic:     interfaceToOptionalString(coachPatronymic),
-			ActivityStatus: string(coachActivityStatus),
-		},
+		Coaches:                coaches,
 		Hall: model.GroupHallEmbedV1{
 			ID:             hallID,
 			Name:           hallName,
@@ -555,7 +566,60 @@ func mapEnrichedGroupRowGeneric(
 			ActivityStatus: string(hallActivityStatus),
 		},
 	}
-	return response
+}
+
+func zipGroupCoaches(
+	ids []int64,
+	lastNames, firstNames, patronymics []string,
+	statuses []database.RootCoachActivityStatus,
+) []model.GroupCoachEmbedV1 {
+	if len(ids) == 0 {
+		return []model.GroupCoachEmbedV1{}
+	}
+	out := make([]model.GroupCoachEmbedV1, 0, len(ids))
+	for i, id := range ids {
+		embed := model.GroupCoachEmbedV1{ID: id, ActivityStatus: "active"}
+		if i < len(lastNames) {
+			embed.LastName = lastNames[i]
+		}
+		if i < len(firstNames) {
+			embed.FirstName = firstNames[i]
+		}
+		if i < len(patronymics) {
+			p := strings.TrimSpace(patronymics[i])
+			if p != "" {
+				embed.Patronymic = &p
+			}
+		}
+		if i < len(statuses) {
+			embed.ActivityStatus = string(statuses[i])
+		}
+		out = append(out, embed)
+	}
+	return out
+}
+
+func groupCoachNamesFromDB(value interface{}) []string {
+	switch v := value.(type) {
+	case []string:
+		return v
+	case pq.StringArray:
+		return []string(v)
+	case []byte:
+		var arr pq.StringArray
+		if err := pq.Array(&arr).Scan(v); err != nil {
+			return nil
+		}
+		return []string(arr)
+	case string:
+		var arr pq.StringArray
+		if err := pq.Array(&arr).Scan([]byte(v)); err != nil {
+			return nil
+		}
+		return []string(arr)
+	default:
+		return nil
+	}
 }
 
 func mapGroupMemberRow(record database.GetGroupMembersV1Row) model.GroupMemberV1Response {
@@ -696,7 +760,7 @@ func classifyGroupError(err error) error {
 			if strings.Contains(lower, "cannot activate group while hall is inactive") {
 				return ErrGroupCannotActivateInactiveHall
 			}
-			if strings.Contains(lower, "coach must be active") || strings.Contains(lower, "hall must be active") {
+			if strings.Contains(lower, "coach_ids") || strings.Contains(lower, "coach must be active") || strings.Contains(lower, "hall must be active") {
 				return ErrGroupValidation
 			}
 			if strings.Contains(lower, "athlete must be active") {

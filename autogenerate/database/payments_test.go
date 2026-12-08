@@ -34,7 +34,7 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "PayGroup " + suffix, PCoachID: coach.ID, PHallID: hall.ID,
+		PName: "PayGroup " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
 		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
@@ -138,7 +138,7 @@ func TestWalletV1_MultiSessionBalanceTopUp(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "SessGroup " + suffix, PCoachID: coach.ID, PHallID: hall.ID,
+		PName: "SessGroup " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
 		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)

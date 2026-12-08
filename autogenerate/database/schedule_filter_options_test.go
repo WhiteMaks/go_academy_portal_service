@@ -70,18 +70,18 @@ func TestGetScheduleFilterOptionsV1_ActiveOnlyAndIncludeInactive(t *testing.T) {
 	require.NoError(t, err)
 
 	activeGroup, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "SF Active G " + suffix, PCoachID: coach.ID, PHallID: activeHall.ID,
+		PName: "SF Active G " + suffix, PCoachIds: []int64{coach.ID}, PHallID: activeHall.ID,
 		PSpecializationID: specID,
 	})
 	require.NoError(t, err)
 	inactiveGroup, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "SF Inact G " + suffix, PCoachID: coach.ID, PHallID: activeHall.ID,
+		PName: "SF Inact G " + suffix, PCoachIds: []int64{coach.ID}, PHallID: activeHall.ID,
 		PSpecializationID: specID,
 	})
 	require.NoError(t, err)
 	_, err = testQueries.UpdateGroupV1(ctx, UpdateGroupV1Params{
 		PID: inactiveGroup.ID, PName: inactiveGroup.Name,
-		PCoachID: coach.ID, PSpecializationID: specID,
+		PCoachIds: []int64{coach.ID}, PSpecializationID: specID,
 		PAgeLabel: inactiveGroup.AgeLabel, PNote: inactiveGroup.Note,
 		PActivityStatus: "inactive",
 	})

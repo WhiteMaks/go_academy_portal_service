@@ -99,21 +99,21 @@ func TestScheduleService_GetScheduleEventsV1_MapsEvent(t *testing.T) {
 		getScheduleEventsV1Func: func(ctx context.Context, params database.GetScheduleEventsV1Params) ([]database.GetScheduleEventsV1Row, error) {
 			return []database.GetScheduleEventsV1Row{
 				{
-					OccurrenceDate: occurrence,
-					StartTime:      start,
-					EndTime:        end,
-					GroupID:        12,
-					GroupName:      "Кикбоксинг",
-					RuleID:         3,
-					Recurrence:     database.RootGroupScheduleRecurrenceWeekly,
-					CoachID:        1,
-					CoachLastName:  "Иванов",
-					CoachFirstName: "Пётр",
-					HallID:         2,
-					HallName:       "Зал №1",
-					BranchID:       1,
-					BranchName:     "Центр",
-					Note:           note,
+					OccurrenceDate:  occurrence,
+					StartTime:       start,
+					EndTime:         end,
+					GroupID:         12,
+					GroupName:       "Кикбоксинг",
+					RuleID:          3,
+					Recurrence:      database.RootGroupScheduleRecurrenceWeekly,
+					CoachIds:        []int64{1},
+					CoachLastNames:  []string{"Иванов"},
+					CoachFirstNames: []string{"Пётр"},
+					HallID:          2,
+					HallName:        "Зал №1",
+					BranchID:        1,
+					BranchName:      "Центр",
+					Note:            note,
 				},
 			}, nil
 		},
@@ -216,9 +216,9 @@ func TestScheduleService_GetScheduleEventsV1_MapsCoachPatronymicBytes(t *testing
 				EndTime:        time.Date(2000, 1, 1, 11, 0, 0, 0, time.UTC),
 				GroupID:        1, GroupName: "G", RuleID: 1,
 				Recurrence: database.RootGroupScheduleRecurrenceWeekly,
-				CoachID:    1, CoachLastName: "A", CoachFirstName: "B",
-				CoachPatronymic: []byte("Петрович"),
-				HallID:          1, HallName: "H", BranchID: 1, BranchName: "C",
+				CoachIds:   []int64{1}, CoachLastNames: []string{"A"}, CoachFirstNames: []string{"B"},
+				CoachPatronymics: pq.StringArray{"Петрович"},
+				HallID:           1, HallName: "H", BranchID: 1, BranchName: "C",
 			}}, nil
 		},
 	})
@@ -227,7 +227,7 @@ func TestScheduleService_GetScheduleEventsV1_MapsCoachPatronymicBytes(t *testing
 		To:   model.DateOnly{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)},
 	})
 	require.NoError(t, err)
-	require.NotNil(t, resp.Events[0].Coach.Patronymic)
+	require.NotNil(t, resp.Events[0].Coaches[0].Patronymic)
 }
 
 func TestClassifyScheduleError(t *testing.T) {

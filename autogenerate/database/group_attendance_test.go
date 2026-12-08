@@ -45,7 +45,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
 		PName:             "Group " + suffix,
-		PCoachID:          coach.ID,
+		PCoachIds:         []int64{coach.ID},
 		PHallID:           hall.ID,
 		PSpecializationID: specID,
 		PAgeLabel:         sql.NullString{},

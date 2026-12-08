@@ -40,21 +40,28 @@ BEGIN
 			r.end_time,
 			r.until_date,
 			r.note,
-			c.id AS coach_id,
-			c.last_name AS coach_last_name,
-			c.first_name AS coach_first_name,
-			c.patronymic AS coach_patronymic,
+			COALESCE(agg.coach_ids, ARRAY[]::BIGINT[]) AS coach_ids,
+			COALESCE(agg.coach_last_names, ARRAY[]::VARCHAR(100)[]) AS coach_last_names,
+			COALESCE(agg.coach_first_names, ARRAY[]::VARCHAR(100)[]) AS coach_first_names,
+			COALESCE(agg.coach_patronymics, ARRAY[]::VARCHAR(100)[]) AS coach_patronymics,
 			h.id AS hall_id,
 			h.name AS hall_name,
 			b.id AS branch_id,
 			b.name AS branch_name
 		FROM root.groups g
 		INNER JOIN root.group_schedule_rules r ON r.group_id = g.id
-		INNER JOIN root.coaches c ON c.id = g.coach_id
 		INNER JOIN root.halls h ON h.id = g.hall_id
 		INNER JOIN root.branches b ON b.id = h.branch_id
+		LEFT JOIN LATERAL root.group_coaches_aggregate_v1(g.id) agg ON TRUE
 		WHERE g.archived_at IS NULL
-			AND (p_coach_id IS NULL OR g.coach_id = p_coach_id)
+			AND (
+				p_coach_id IS NULL
+				OR EXISTS (
+					SELECT 1
+					FROM root.group_coaches gc
+					WHERE gc.group_id = g.id AND gc.coach_id = p_coach_id
+				)
+			)
 			AND (p_hall_id IS NULL OR g.hall_id = p_hall_id)
 			AND (p_branch_id IS NULL OR b.id = p_branch_id)
 			AND (v_activity_status IS NULL OR g.activity_status::text = v_activity_status)
@@ -71,10 +78,10 @@ BEGIN
 			f.group_name,
 			f.rule_id,
 			f.recurrence,
-			f.coach_id,
-			f.coach_last_name,
-			f.coach_first_name,
-			f.coach_patronymic,
+			f.coach_ids,
+			f.coach_last_names,
+			f.coach_first_names,
+			f.coach_patronymics,
 			f.hall_id,
 			f.hall_name,
 			f.branch_id,
@@ -97,10 +104,10 @@ BEGIN
 			f.group_name,
 			f.rule_id,
 			f.recurrence,
-			f.coach_id,
-			f.coach_last_name,
-			f.coach_first_name,
-			f.coach_patronymic,
+			f.coach_ids,
+			f.coach_last_names,
+			f.coach_first_names,
+			f.coach_patronymics,
 			f.hall_id,
 			f.hall_name,
 			f.branch_id,
@@ -121,10 +128,10 @@ BEGIN
 			f.group_name,
 			f.rule_id,
 			f.recurrence,
-			f.coach_id,
-			f.coach_last_name,
-			f.coach_first_name,
-			f.coach_patronymic,
+			f.coach_ids,
+			f.coach_last_names,
+			f.coach_first_names,
+			f.coach_patronymics,
 			f.hall_id,
 			f.hall_name,
 			f.branch_id,
@@ -145,10 +152,10 @@ BEGIN
 		e.group_name,
 		e.rule_id,
 		e.recurrence,
-		e.coach_id,
-		e.coach_last_name,
-		e.coach_first_name,
-		e.coach_patronymic,
+		e.coach_ids,
+		e.coach_last_names::character varying(100)[],
+		e.coach_first_names::character varying(100)[],
+		e.coach_patronymics::character varying(100)[],
 		e.hall_id,
 		e.hall_name,
 		e.branch_id,

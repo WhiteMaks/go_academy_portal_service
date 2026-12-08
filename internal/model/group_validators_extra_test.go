@@ -52,6 +52,12 @@ func TestValidateGetGroupsV1Query_AllBranches(t *testing.T) {
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Offset: -1}))
 }
 
+func TestValidateGroupCoachIDsUnique(t *testing.T) {
+	require.Error(t, ValidateGroupCoachIDsUnique([]int64{1, 1}))
+	require.Error(t, ValidateGroupCoachIDsUnique(nil))
+	require.NoError(t, ValidateGroupCoachIDsUnique([]int64{1, 2}))
+}
+
 func TestValidateGroupCreateFieldLengths_Note(t *testing.T) {
 	long := strings.Repeat("а", GroupNoteMaxLen+1)
 	note := long

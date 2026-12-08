@@ -76,7 +76,7 @@ func TestGroupV1_RequiresSpecializationID(t *testing.T) {
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "Group " + suffix, PCoachID: coach.ID, PHallID: hall.ID,
+		PName: "Group " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
 		PSpecializationID: specID,
 	})
 	require.NoError(t, err)

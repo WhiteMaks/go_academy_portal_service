@@ -196,7 +196,7 @@ func TestGroupController_UpdateGroupV1_200(t *testing.T) {
 	}
 	req := model.PutGroupV1Request{
 		Name:             "G2",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	}
