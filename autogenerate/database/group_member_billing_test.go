@@ -85,3 +85,59 @@ func TestAddGroupMemberV1_DoesNotOverridePricingGroup(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, groupA.ID, profile.PricingGroupID)
 }
+
+func countAthleteBillingProfiles(t *testing.T, ctx context.Context, athleteID int64) int {
+	t.Helper()
+	var n int
+	err := testDatabase.QueryRowContext(ctx,
+		`SELECT COUNT(*)::int FROM root.athlete_billing_profiles WHERE athlete_id = $1`,
+		athleteID,
+	).Scan(&n)
+	require.NoError(t, err)
+	return n
+}
+
+func TestRemoveGroupMemberV1_ClearsBillingWhenLastGroup(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+
+	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName: "Out", PFirstName: suffix, PBirthDate: time.Date(2012, 3, 1, 0, 0, 0, 0, time.UTC),
+		PPhone: uniqueTestAthletePhoneE164("+7922"), PPatronymic: sql.NullString{},
+	})
+	require.NoError(t, err)
+
+	group := testCreateGroupForMemberBilling(t, ctx, suffix)
+
+	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, countAthleteBillingProfiles(t, ctx, athlete.ID))
+
+	err = testQueries.RemoveGroupMemberV1(ctx, RemoveGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
+	require.NoError(t, err)
+	require.Equal(t, 0, countAthleteBillingProfiles(t, ctx, athlete.ID))
+}
+
+func TestRemoveGroupMemberV1_KeepsBillingWhenOtherGroupRemains(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+
+	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName: "Stay", PFirstName: suffix, PBirthDate: time.Date(2012, 3, 1, 0, 0, 0, 0, time.UTC),
+		PPhone: uniqueTestAthletePhoneE164("+7923"), PPatronymic: sql.NullString{},
+	})
+	require.NoError(t, err)
+
+	groupA := testCreateGroupForMemberBilling(t, ctx, suffix+"A")
+	groupB := testCreateGroupForMemberBilling(t, ctx, suffix+"B")
+
+	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: groupA.ID, PAthleteID: athlete.ID})
+	require.NoError(t, err)
+	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: groupB.ID, PAthleteID: athlete.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, countAthleteBillingProfiles(t, ctx, athlete.ID))
+
+	err = testQueries.RemoveGroupMemberV1(ctx, RemoveGroupMemberV1Params{PGroupID: groupA.ID, PAthleteID: athlete.ID})
+	require.NoError(t, err)
+	require.Equal(t, 1, countAthleteBillingProfiles(t, ctx, athlete.ID))
+}
