@@ -9,18 +9,18 @@ import (
 type mockPaymentRepository struct {
 	overviewRows []database.GetPaymentsOverviewV1Row
 
-	getPaymentsOverviewV1Func          func(ctx context.Context, params database.GetPaymentsOverviewV1Params) ([]database.GetPaymentsOverviewV1Row, error)
-	recordPaymentV1Func                func(ctx context.Context, params database.RecordPaymentV1Params) (database.RecordPaymentV1Row, error)
-	getAthleteBillingProfileV1Func     func(ctx context.Context, athleteID int64) (database.GetAthleteBillingProfileV1Row, error)
-	upsertAthleteBillingProfileV1Func  func(ctx context.Context, params database.UpsertAthleteBillingProfileV1Params) (database.UpsertAthleteBillingProfileV1Row, error)
-	getGroupPricingV1Func              func(ctx context.Context, groupID int64) (database.GetGroupPricingV1Row, error)
-	setGroupPricingV1Func              func(ctx context.Context, params database.SetGroupPricingV1Params) (database.SetGroupPricingV1Row, error)
-	getAthletePaymentAlertsV1Func      func(ctx context.Context, athleteIDs []int64) ([]database.GetAthletePaymentAlertsV1Row, error)
-	getAthleteWalletV1Func             func(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error)
-	getWalletLedgerTailV1Func          func(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error)
-	countWalletLedgerEntriesV1Func     func(ctx context.Context, athleteID int64) (int64, error)
-	listActiveAthleteSubscriptionsFunc func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error)
-	listAthleteMemberGroupsV1Func      func(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error)
+	getPaymentsOverviewV1Func           func(ctx context.Context, params database.GetPaymentsOverviewV1Params) ([]database.GetPaymentsOverviewV1Row, error)
+	recordPaymentV1Func                 func(ctx context.Context, params database.RecordPaymentV1Params) (database.RecordPaymentV1Row, error)
+	getAthleteBillingProfileV1Func      func(ctx context.Context, athleteID int64) (database.GetAthleteBillingProfileV1Row, error)
+	upsertAthleteBillingProfileV1Func   func(ctx context.Context, params database.UpsertAthleteBillingProfileV1Params) (database.UpsertAthleteBillingProfileV1Row, error)
+	getGroupPricingV1Func               func(ctx context.Context, groupID int64) (database.GetGroupPricingV1Row, error)
+	setGroupPricingV1Func               func(ctx context.Context, params database.SetGroupPricingV1Params) (database.SetGroupPricingV1Row, error)
+	getAthletePaymentAlertsV1Func       func(ctx context.Context, athleteIDs []int64) ([]database.GetAthletePaymentAlertsV1Row, error)
+	getAthleteBillingV1Func             func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error)
+	listAthletePaymentRecordsTailV1Func func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error)
+	listActiveAthleteSubscriptionsFunc  func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error)
+	listAthleteBillingTimelineV1Func    func(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error)
+	listAthleteMemberGroupsV1Func       func(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error)
 }
 
 func (m *mockPaymentRepository) GetPaymentsOverviewV1(ctx context.Context, params database.GetPaymentsOverviewV1Params) ([]database.GetPaymentsOverviewV1Row, error) {
@@ -72,30 +72,30 @@ func (m *mockPaymentRepository) GetAthletePaymentAlertsV1(ctx context.Context, a
 	return nil, nil
 }
 
-func (m *mockPaymentRepository) GetAthleteWalletV1(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error) {
-	if m.getAthleteWalletV1Func != nil {
-		return m.getAthleteWalletV1Func(ctx, params)
+func (m *mockPaymentRepository) GetAthleteBillingV1(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+	if m.getAthleteBillingV1Func != nil {
+		return m.getAthleteBillingV1Func(ctx, athleteID)
 	}
-	return database.GetAthleteWalletV1Row{AthleteID: params.PAthleteID}, nil
+	return database.GetAthleteBillingV1Row{AthleteID: athleteID}, nil
 }
 
-func (m *mockPaymentRepository) GetWalletLedgerTailV1(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-	if m.getWalletLedgerTailV1Func != nil {
-		return m.getWalletLedgerTailV1Func(ctx, params)
+func (m *mockPaymentRepository) ListAthletePaymentRecordsTailV1(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+	if m.listAthletePaymentRecordsTailV1Func != nil {
+		return m.listAthletePaymentRecordsTailV1Func(ctx, params)
 	}
 	return nil, nil
-}
-
-func (m *mockPaymentRepository) CountWalletLedgerEntriesV1(ctx context.Context, athleteID int64) (int64, error) {
-	if m.countWalletLedgerEntriesV1Func != nil {
-		return m.countWalletLedgerEntriesV1Func(ctx, athleteID)
-	}
-	return 0, nil
 }
 
 func (m *mockPaymentRepository) ListActiveAthleteSubscriptionsV1(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
 	if m.listActiveAthleteSubscriptionsFunc != nil {
 		return m.listActiveAthleteSubscriptionsFunc(ctx, athleteID)
+	}
+	return nil, nil
+}
+
+func (m *mockPaymentRepository) ListAthleteBillingTimelineV1(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error) {
+	if m.listAthleteBillingTimelineV1Func != nil {
+		return m.listAthleteBillingTimelineV1Func(ctx, params)
 	}
 	return nil, nil
 }

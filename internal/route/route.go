@@ -9,7 +9,7 @@ const (
 	ApiAthletesV1              = "/api/athletes/v1"
 	ApiAthleteByIDV1           = "/api/athletes/v1/:id"
 	ApiAthleteBillingProfileV1 = "/api/athletes/v1/:id/billing-profile"
-	ApiAthleteWalletV1         = "/api/athletes/v1/:id/wallet"
+	ApiAthleteBillingV1        = "/api/athletes/v1/:id/billing"
 
 	ApiCoachV1     = "/api/coach/v1"
 	ApiCoachesV1   = "/api/coaches/v1"

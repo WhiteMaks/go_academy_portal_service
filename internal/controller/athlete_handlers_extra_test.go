@@ -40,10 +40,10 @@ func TestAthleteController_ListUpdate_Edges(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
-	t.Run("wallet bind error", func(t *testing.T) {
-		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteWalletV1, nil, gin.Params{{Key: "id", Value: "1"}})
-		ctx.Request.URL.RawQuery = "ledger_limit=-1"
-		NewAthleteController(&mockAthleteService{}, &mockPaymentService{}, admin).GetAthleteWalletV1(ctx)
+	t.Run("billing bind error", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteBillingV1, nil, gin.Params{{Key: "id", Value: "1"}})
+		ctx.Request.URL.RawQuery = "payment_limit=-1"
+		NewAthleteController(&mockAthleteService{}, &mockPaymentService{}, admin).GetAthleteBillingV1(ctx)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 

@@ -21,7 +21,7 @@ type AthleteController interface {
 	UpdateAthleteV1(ctx *gin.Context)
 	GetAthleteBillingProfileV1(ctx *gin.Context)
 	PatchAthleteBillingProfileV1(ctx *gin.Context)
-	GetAthleteWalletV1(ctx *gin.Context)
+	GetAthleteBillingV1(ctx *gin.Context)
 }
 
 type athleteController struct {
@@ -141,7 +141,7 @@ func (c *athleteController) GetAthleteBillingProfileV1(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, response)
 }
 
-func (c *athleteController) GetAthleteWalletV1(ctx *gin.Context) {
+func (c *athleteController) GetAthleteBillingV1(ctx *gin.Context) {
 	if !c.requireAdmin(ctx) {
 		return
 	}
@@ -150,12 +150,12 @@ func (c *athleteController) GetAthleteWalletV1(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
 		return
 	}
-	var query model.GetAthleteWalletV1Query
+	var query model.GetAthleteBillingV1Query
 	if err := ctx.ShouldBindQuery(&query); err != nil {
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapPaymentBindError(err)))
 		return
 	}
-	response, err := c.paymentService.GetAthleteWalletV1(ctx.Request.Context(), id, query)
+	response, err := c.paymentService.GetAthleteBillingV1(ctx.Request.Context(), id, query)
 	if err != nil {
 		writePaymentServiceError(ctx, err)
 		return

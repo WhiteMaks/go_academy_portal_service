@@ -45,14 +45,14 @@ func TestAthleteController_PatchAthleteBillingProfileV1_200(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 }
 
-func TestAthleteController_GetAthleteWalletV1_200(t *testing.T) {
+func TestAthleteController_GetAthleteBillingV1_200(t *testing.T) {
 	paymentMock := &mockPaymentService{
-		getAthleteWalletV1Func: func(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error) {
-			return model.GetAthleteWalletV1Response{AthleteID: athleteID}, nil
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error) {
+			return model.GetAthleteBillingV1Response{AthleteID: athleteID}, nil
 		},
 	}
-	ctx, rec := testGinAdminContext(http.MethodGet, "/api/athletes/v1/4/wallet", nil, gin.Params{{Key: "id", Value: "4"}})
-	NewAthleteController(&mockAthleteService{}, paymentMock, testAdminUserService()).GetAthleteWalletV1(ctx)
+	ctx, rec := testGinAdminContext(http.MethodGet, "/api/athletes/v1/4/billing", nil, gin.Params{{Key: "id", Value: "4"}})
+	NewAthleteController(&mockAthleteService{}, paymentMock, testAdminUserService()).GetAthleteBillingV1(ctx)
 	require.Equal(t, http.StatusOK, rec.Code)
 }
 
@@ -317,7 +317,7 @@ func TestGroupController_PutGroupPricingV1_200(t *testing.T) {
 			return model.GroupPricingV1Response{GroupID: groupID, MonthlyDefaultCents: request.MonthlyDefaultCents}, nil
 		},
 	}
-	req := model.PutGroupPricingV1Request{MonthlyDefaultCents: 500000, SessionDefaultCents: 150000}
+	req := model.PutGroupPricingV1Request{MonthlyDefaultCents: 500000, SessionDefaultCents: 150000, SessionsPerMonth: 12}
 	ctx, rec := testGinAdminContext(http.MethodPut, "/api/groups/v1/5/pricing", tJSONBody(req), gin.Params{{Key: "id", Value: "5"}})
 	NewGroupController(&mockGroupService{}, paymentMock, testAdminUserService()).PutGroupPricingV1(ctx)
 	require.Equal(t, http.StatusOK, rec.Code)

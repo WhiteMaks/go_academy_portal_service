@@ -86,20 +86,6 @@ func (m *mockStore) GetAthletePaymentAlertsV1(ctx context.Context, athleteIDs []
 	return nil, nil
 }
 
-func (m *mockStore) GetWalletLedgerTailV1(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-	if m.getWalletLedgerTailV1Func != nil {
-		return m.getWalletLedgerTailV1Func(ctx, params)
-	}
-	return nil, nil
-}
-
-func (m *mockStore) CountWalletLedgerEntriesV1(ctx context.Context, athleteID int64) (int64, error) {
-	if m.countWalletLedgerEntriesV1Func != nil {
-		return m.countWalletLedgerEntriesV1Func(ctx, athleteID)
-	}
-	return 0, nil
-}
-
 func (m *mockStore) ListActiveAthleteSubscriptionsV1(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
 	if m.listActiveAthleteSubscriptionsV1Func != nil {
 		return m.listActiveAthleteSubscriptionsV1Func(ctx, athleteID)
@@ -165,11 +151,8 @@ func TestRepositories_ThirdBatch_AllUncoveredDelegates(t *testing.T) {
 		getAthletePaymentAlertsV1Func: func(ctx context.Context, athleteIDs []int64) ([]database.GetAthletePaymentAlertsV1Row, error) {
 			return []database.GetAthletePaymentAlertsV1Row{{AthleteID: athleteIDs[0]}}, nil
 		},
-		getWalletLedgerTailV1Func: func(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-			return []database.GetWalletLedgerTailV1Row{{ID: 1}}, nil
-		},
-		countWalletLedgerEntriesV1Func: func(ctx context.Context, athleteID int64) (int64, error) {
-			return 3, nil
+		listAthletePaymentRecordsTailV1Func: func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+			return []database.ListAthletePaymentRecordsTailV1Row{{ID: 1}}, nil
 		},
 		listActiveAthleteSubscriptionsV1Func: func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
 			return []database.ListActiveAthleteSubscriptionsV1Row{{ID: 1}}, nil
@@ -233,12 +216,9 @@ func TestRepositories_ThirdBatch_AllUncoveredDelegates(t *testing.T) {
 	alerts, err := pay.GetAthletePaymentAlertsV1(ctx, []int64{1})
 	require.NoError(t, err)
 	require.Len(t, alerts, 1)
-	ledger, err := pay.GetWalletLedgerTailV1(ctx, database.GetWalletLedgerTailV1Params{PAthleteID: 1})
+	records, err := pay.ListAthletePaymentRecordsTailV1(ctx, database.ListAthletePaymentRecordsTailV1Params{PAthleteID: 1, PLimit: 20})
 	require.NoError(t, err)
-	require.Len(t, ledger, 1)
-	total, err := pay.CountWalletLedgerEntriesV1(ctx, 1)
-	require.NoError(t, err)
-	require.Equal(t, int64(3), total)
+	require.Len(t, records, 1)
 	subs, err := pay.ListActiveAthleteSubscriptionsV1(ctx, 1)
 	require.NoError(t, err)
 	require.Len(t, subs, 1)

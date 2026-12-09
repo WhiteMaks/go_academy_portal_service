@@ -70,7 +70,7 @@ func TestPaymentController_GetPaymentsOverviewV1_200(t *testing.T) {
 	paymentMock := &mockPaymentService{
 		getPaymentsOverviewV1Func: func(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error) {
 			return model.GetPaymentsOverviewV1Response{
-				NegativeBalance: []model.PaymentOverviewAthleteV1{{AthleteID: 1}},
+				NoSessions: []model.PaymentOverviewAthleteV1{{AthleteID: 1}},
 			}, nil
 		},
 	}
@@ -84,7 +84,7 @@ func TestPaymentController_GetPaymentsOverviewV1_200(t *testing.T) {
 
 	var resp model.GetPaymentsOverviewV1Response
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &resp))
-	require.Len(t, resp.NegativeBalance, 1)
+	require.Len(t, resp.NoSessions, 1)
 }
 
 func TestPaymentController_PostPaymentRecordV1_403(t *testing.T) {

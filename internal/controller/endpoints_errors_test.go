@@ -74,14 +74,14 @@ func TestSpecializationController_GetSpecializationV1_404_SmokePath(t *testing.T
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 
-func TestAthleteController_GetAthleteWalletV1_404(t *testing.T) {
+func TestAthleteController_GetAthleteBillingV1_404(t *testing.T) {
 	paymentMock := &mockPaymentService{
-		getAthleteWalletV1Func: func(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error) {
-			return model.GetAthleteWalletV1Response{}, service.ErrAthleteNotFound
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error) {
+			return model.GetAthleteBillingV1Response{}, service.ErrAthleteNotFound
 		},
 	}
-	ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteWalletV1, nil, gin.Params{{Key: "id", Value: "2"}})
-	NewAthleteController(&mockAthleteService{}, paymentMock, testAdminUserService()).GetAthleteWalletV1(ctx)
+	ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteBillingV1, nil, gin.Params{{Key: "id", Value: "2"}})
+	NewAthleteController(&mockAthleteService{}, paymentMock, testAdminUserService()).GetAthleteBillingV1(ctx)
 	require.Equal(t, http.StatusNotFound, rec.Code)
 }
 

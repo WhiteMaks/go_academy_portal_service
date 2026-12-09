@@ -9,9 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
-	ctx := context.Background()
-	suffix := randomTestSuffix()
+func setupPaymentTestAthlete(t *testing.T, ctx context.Context, suffix string) (int64, int64) {
+	t.Helper()
 
 	specID := testCreateSpecialization(t, ctx, "PaySpec "+suffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
@@ -40,13 +39,13 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = testQueries.SetGroupPricingV1(ctx, SetGroupPricingV1Params{
-		PGroupID: group.ID, PMonthlyDefaultCents: 350000, PSessionDefaultCents: 50000,
+		PGroupID: group.ID, PMonthlyDefaultCents: 350000, PSessionDefaultCents: 50000, PSessionsPerMonth: 12,
 		PEffectiveFrom: sql.NullTime{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
 	})
 	require.NoError(t, err)
 
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
-		PLastName: "Wallet", PFirstName: suffix, PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
+		PLastName: "Pay", PFirstName: suffix, PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
 		PPhone: uniqueTestAthletePhoneE164("+7903"), PPatronymic: sql.NullString{},
 	})
 	require.NoError(t, err)
@@ -54,120 +53,130 @@ func TestWalletV1_OverviewTopUpCharge(t *testing.T) {
 	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
 	require.NoError(t, err)
 
+	return athlete.ID, group.ID
+}
+
+func TestPayments_MonthlyGrantsSessions(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	athleteID, _ := setupPaymentTestAthlete(t, ctx, suffix)
+
 	paidAt := testTodayUTC()
 	monthlyRow, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
-		PAthleteID: athlete.ID, PKind: RootPaymentKindMonthly, PAmountCents: 350000,
+		PAthleteID: athleteID, PKind: RootPaymentKindMonthly, PAmountCents: 350000,
 		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
 		PMonthsCount: sql.NullInt32{Int32: 1, Valid: true},
 	})
 	require.NoError(t, err)
-	require.Equal(t, int64(0), monthlyRow.BalanceCentsAfter)
+	require.Equal(t, int32(12), monthlyRow.SessionsRemainingAfter)
 	require.Greater(t, monthlyRow.SubscriptionID, int64(0))
 
-	wallet, err := testQueries.GetAthleteWalletV1(ctx, GetAthleteWalletV1Params{
-		PAthleteID: athlete.ID, PLedgerLimit: 20,
-	})
+	billing, err := testQueries.GetAthleteBillingV1(ctx, athleteID)
 	require.NoError(t, err)
-	require.Equal(t, int64(0), wallet.BalanceCents)
+	require.Equal(t, int32(12), billing.SessionsRemaining)
 
-	subs, err := testQueries.ListActiveAthleteSubscriptionsV1(ctx, athlete.ID)
+	subs, err := testQueries.ListActiveAthleteSubscriptionsV1(ctx, athleteID)
 	require.NoError(t, err)
 	require.Len(t, subs, 1)
-	require.Equal(t, RootAthleteSubscriptionTypeMonthly, subs[0].SubscriptionType)
+	require.Equal(t, int32(12), subs[0].SessionsRemaining)
 
-	topUp, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
-		PAthleteID: athlete.ID, PKind: RootPaymentKindBalanceTopUp, PAmountCents: 50000,
-		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
-		PSessionsCount: sql.NullInt32{Int32: 1, Valid: true},
+	// Monthly rows leave sessions_count NULL in payment_records; billing list must COALESCE.
+	records, err := testQueries.ListAthletePaymentRecordsTailV1(ctx, ListAthletePaymentRecordsTailV1Params{
+		PAthleteID: athleteID,
+		PLimit:     20,
 	})
 	require.NoError(t, err)
-	require.Equal(t, int64(50000), topUp.BalanceCentsAfter)
+	require.Len(t, records, 1)
+	require.Equal(t, RootPaymentKindMonthly, records[0].Kind)
+	require.Equal(t, int32(12), records[0].SessionsCount)
+}
+
+func TestPayments_SessionsPurchaseAndFIFO(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	athleteID, groupID := setupPaymentTestAthlete(t, ctx, suffix+"fifo")
+
+	paidAt := testTodayUTC()
+	_, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
+		PAthleteID: athleteID, PKind: RootPaymentKindSessionsPurchase, PAmountCents: 100000,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
+		PSessionsCount: sql.NullInt32{Int32: 2, Valid: true},
+	})
+	require.NoError(t, err)
+	_, err = testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
+		PAthleteID: athleteID, PKind: RootPaymentKindSessionsPurchase, PAmountCents: 150000,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
+		PSessionsCount: sql.NullInt32{Int32: 3, Valid: true},
+	})
+	require.NoError(t, err)
 
 	start := time.Date(2000, 1, 1, 19, 0, 0, 0, time.UTC)
 	end := time.Date(2000, 1, 1, 20, 0, 0, 0, time.UTC)
 	rule, err := testQueries.CreateGroupScheduleRuleV1(ctx, CreateGroupScheduleRuleV1Params{
-		PGroupID: group.ID, PRecurrence: "weekly", POnceDate: sql.NullTime{},
+		PGroupID: groupID, PRecurrence: "weekly", POnceDate: sql.NullTime{},
 		PDaysOfWeek: []int32{testISOWeekday(paidAt)},
 		PStartTime:  start, PEndTime: end, PUntilDate: sql.NullTime{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
 
-	sessionID, err := testQueries.EnsureTrainingSessionV1(ctx, EnsureTrainingSessionV1Params{
-		PGroupID: group.ID, PRuleID: rule.ID,
-		POccurrenceDate: paidAt,
-		PStartTime:      start,
+	for day := 0; day < 3; day++ {
+		occurrence := paidAt.AddDate(0, 0, day*7)
+		sessionID, err := testQueries.EnsureTrainingSessionV1(ctx, EnsureTrainingSessionV1Params{
+			PGroupID: groupID, PRuleID: rule.ID, POccurrenceDate: occurrence, PStartTime: start,
+		})
+		require.NoError(t, err)
+		_, err = testQueries.UpsertGroupAttendanceV1(ctx, UpsertGroupAttendanceV1Params{
+			PGroupID: groupID, PSessionID: sessionID,
+			PMarks: []string{formatAttendanceMarkComposite(athleteID, "present")},
+		})
+		require.NoError(t, err)
+	}
+
+	subs, err := testQueries.ListActiveAthleteSubscriptionsV1(ctx, athleteID)
+	require.NoError(t, err)
+	require.Len(t, subs, 1)
+	require.Equal(t, int32(2), subs[0].SessionsRemaining)
+
+	billing, err := testQueries.GetAthleteBillingV1(ctx, athleteID)
+	require.NoError(t, err)
+	require.Equal(t, int32(2), billing.SessionsRemaining)
+
+	timeline, err := testQueries.ListAthleteBillingTimelineV1(ctx, ListAthleteBillingTimelineV1Params{
+		PAthleteID: athleteID,
+		PLimit:     20,
 	})
 	require.NoError(t, err)
+	var debits int
+	for _, row := range timeline {
+		if row.EntryType == "session_debit" {
+			debits++
+			require.Equal(t, int32(-1), row.SessionsDelta)
+			require.NotEmpty(t, row.GroupName)
+		}
+	}
+	require.Equal(t, 3, debits)
+}
 
-	rows, err := testQueries.UpsertGroupAttendanceV1(ctx, UpsertGroupAttendanceV1Params{
-		PGroupID: group.ID, PSessionID: sessionID,
-		PMarks: []string{formatAttendanceMarkComposite(athlete.ID, "present")},
+func TestPayments_OverviewSessionsSegments(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	athleteID, _ := setupPaymentTestAthlete(t, ctx, suffix+"ov")
+
+	paidAt := testTodayUTC()
+	_, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
+		PAthleteID: athleteID, PKind: RootPaymentKindSessionsPurchase, PAmountCents: 100000,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
+		PSessionsCount: sql.NullInt32{Int32: 2, Valid: true},
 	})
 	require.NoError(t, err)
-	require.NotEmpty(t, rows)
-
-	wallet, err = testQueries.GetAthleteWalletV1(ctx, GetAthleteWalletV1Params{PAthleteID: athlete.ID, PLedgerLimit: 20})
-	require.NoError(t, err)
-	require.Equal(t, int64(50000), wallet.BalanceCents)
 
 	overview, err := testQueries.GetPaymentsOverviewV1(ctx, GetPaymentsOverviewV1Params{PIncludeInactive: false})
 	require.NoError(t, err)
-	_ = overview
-}
-
-func TestWalletV1_MultiSessionBalanceTopUp(t *testing.T) {
-	ctx := context.Background()
-	suffix := randomTestSuffix()
-
-	specID := testCreateSpecialization(t, ctx, "SessSpec "+suffix)
-	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
-		PLastName: "Sess", PFirstName: suffix,
-		PBirthDate: time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7912"), PSpecializationIds: []int64{specID},
-	})
-	require.NoError(t, err)
-
-	branch, err := testQueries.CreateBranchV1(ctx, CreateBranchV1Params{
-		PName: "SessBr " + suffix, PAddress: "Addr", PNote: sql.NullString{},
-	})
-	require.NoError(t, err)
-
-	hall, err := testQueries.CreateHallV1(ctx, CreateHallV1Params{
-		PBranchID: branch.ID, PName: "Hall " + suffix, PSubtitle: sql.NullString{}, PNote: sql.NullString{},
-	})
-	require.NoError(t, err)
-
-	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "SessGroup " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
-		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
-	})
-	require.NoError(t, err)
-
-	_, err = testQueries.SetGroupPricingV1(ctx, SetGroupPricingV1Params{
-		PGroupID: group.ID, PMonthlyDefaultCents: 350000, PSessionDefaultCents: 50000,
-		PEffectiveFrom: sql.NullTime{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
-	})
-	require.NoError(t, err)
-
-	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
-		PLastName: "Multi", PFirstName: suffix, PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
-		PPhone: uniqueTestAthletePhoneE164("+7913"), PPatronymic: sql.NullString{},
-	})
-	require.NoError(t, err)
-
-	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
-	require.NoError(t, err)
-
-	paidAt := testTodayUTC()
-	topUp, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
-		PAthleteID: athlete.ID, PKind: RootPaymentKindBalanceTopUp, PAmountCents: 250000,
-		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
-		PSessionsCount: sql.NullInt32{Int32: 5, Valid: true},
-	})
-	require.NoError(t, err)
-	require.Equal(t, int64(250000), topUp.BalanceCentsAfter)
-
-	subs, err := testQueries.ListActiveAthleteSubscriptionsV1(ctx, athlete.ID)
-	require.NoError(t, err)
-	require.Empty(t, subs)
+	var foundLow bool
+	for _, row := range overview {
+		if row.AthleteID == athleteID && row.Segment == "sessions_low" {
+			foundLow = true
+		}
+	}
+	require.True(t, foundLow)
 }

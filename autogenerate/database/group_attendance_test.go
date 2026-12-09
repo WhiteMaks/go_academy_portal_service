@@ -54,7 +54,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = testQueries.SetGroupPricingV1(ctx, SetGroupPricingV1Params{
-		PGroupID: group.ID, PMonthlyDefaultCents: 300000, PSessionDefaultCents: 50000,
+		PGroupID: group.ID, PMonthlyDefaultCents: 300000, PSessionDefaultCents: 50000, PSessionsPerMonth: 12,
 		PEffectiveFrom: sql.NullTime{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
 	})
 	require.NoError(t, err)

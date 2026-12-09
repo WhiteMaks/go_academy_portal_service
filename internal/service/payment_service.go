@@ -26,7 +26,7 @@ type PaymentService interface {
 	PatchAthleteBillingProfileV1(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error)
 	GetGroupPricingV1(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error)
 	PutGroupPricingV1(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
-	GetAthleteWalletV1(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error)
+	GetAthleteBillingV1(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error)
 }
 
 type paymentService struct {
@@ -59,68 +59,71 @@ func (s *paymentService) GetPaymentsOverviewV1(ctx context.Context, query model.
 	}
 
 	resp := model.GetPaymentsOverviewV1Response{
-		NegativeBalance:      make([]model.PaymentOverviewAthleteV1, 0),
-		SubscriptionExpiring: make([]model.PaymentOverviewAthleteV1, 0),
-		NoCoverage:           make([]model.PaymentOverviewAthleteV1, 0),
+		SessionsLow: make([]model.PaymentOverviewAthleteV1, 0),
+		NoSessions:  make([]model.PaymentOverviewAthleteV1, 0),
 	}
 	for _, row := range rows {
 		item := mapPaymentOverviewRow(row)
 		switch row.Segment {
-		case "negative_balance":
-			resp.NegativeBalance = append(resp.NegativeBalance, item)
-		case "subscription_expiring":
-			resp.SubscriptionExpiring = append(resp.SubscriptionExpiring, item)
+		case "no_sessions":
+			resp.NoSessions = append(resp.NoSessions, item)
 		default:
-			resp.NoCoverage = append(resp.NoCoverage, item)
+			resp.SessionsLow = append(resp.SessionsLow, item)
 		}
 	}
 	return resp, nil
 }
 
-func (s *paymentService) GetAthleteWalletV1(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error) {
-	limit := query.LedgerLimit
+func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error) {
+	limit := query.PaymentLimit
 	if limit <= 0 {
 		limit = 20
 	}
 
-	walletRow, err := s.paymentRepository.GetAthleteWalletV1(ctx, database.GetAthleteWalletV1Params{
-		PAthleteID:   athleteID,
-		PLedgerLimit: limit,
-	})
+	summary, err := s.paymentRepository.GetAthleteBillingV1(ctx, athleteID)
 	if err != nil {
-		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
-	}
-
-	ledgerRows, err := s.paymentRepository.GetWalletLedgerTailV1(ctx, database.GetWalletLedgerTailV1Params{
-		PAthleteID: athleteID,
-		PLimit:     limit,
-	})
-	if err != nil {
-		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
-	}
-
-	ledgerTotal, err := s.paymentRepository.CountWalletLedgerEntriesV1(ctx, athleteID)
-	if err != nil {
-		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
+		if errors.Is(err, sql.ErrNoRows) {
+			return model.GetAthleteBillingV1Response{}, ErrAthleteNotFound
+		}
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
 	}
 
 	subRows, err := s.paymentRepository.ListActiveAthleteSubscriptionsV1(ctx, athleteID)
 	if err != nil {
-		return model.GetAthleteWalletV1Response{}, classifyPaymentError(err)
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
 	}
 
-	resp := model.GetAthleteWalletV1Response{
-		AthleteID:        walletRow.AthleteID,
-		BalanceCents:     walletRow.BalanceCents,
-		LedgerTotalCount: ledgerTotal,
-		Subscriptions:    make([]model.AthleteSubscriptionV1, 0, len(subRows)),
-		Ledger:           make([]model.WalletLedgerEntryV1, 0, len(ledgerRows)),
+	paymentRows, err := s.paymentRepository.ListAthletePaymentRecordsTailV1(ctx, database.ListAthletePaymentRecordsTailV1Params{
+		PAthleteID: athleteID,
+		PLimit:     limit,
+	})
+	if err != nil {
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
+	}
+
+	timelineRows, err := s.paymentRepository.ListAthleteBillingTimelineV1(ctx, database.ListAthleteBillingTimelineV1Params{
+		PAthleteID: athleteID,
+		PLimit:     limit,
+	})
+	if err != nil {
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
+	}
+
+	resp := model.GetAthleteBillingV1Response{
+		AthleteID:         summary.AthleteID,
+		SessionsRemaining: summary.SessionsRemaining,
+		Subscriptions:     make([]model.AthleteSubscriptionV1, 0, len(subRows)),
+		PaymentRecords:    make([]model.AthletePaymentRecordV1, 0, len(paymentRows)),
+		Activity:          make([]model.AthleteBillingActivityV1, 0, len(timelineRows)),
 	}
 	for _, row := range subRows {
 		resp.Subscriptions = append(resp.Subscriptions, mapAthleteSubscriptionRow(row))
 	}
-	for _, row := range ledgerRows {
-		resp.Ledger = append(resp.Ledger, mapWalletLedgerRow(row))
+	for _, row := range paymentRows {
+		resp.PaymentRecords = append(resp.PaymentRecords, mapAthletePaymentRecordRow(row))
+	}
+	for _, row := range timelineRows {
+		resp.Activity = append(resp.Activity, mapAthleteBillingActivityRow(row))
 	}
 	return resp, nil
 }
@@ -130,6 +133,15 @@ func (s *paymentService) RecordPaymentV1(ctx context.Context, request model.Post
 		return model.PaymentRecordV1Response{}, ErrPaymentValidation
 	}
 	if request.PaidAt.Time.IsZero() {
+		return model.PaymentRecordV1Response{}, ErrPaymentValidation
+	}
+	if request.Kind == "sessions_purchase" && (request.SessionsCount == nil || *request.SessionsCount <= 0) {
+		return model.PaymentRecordV1Response{}, ErrPaymentValidation
+	}
+	if request.Kind == "adjustment" && (request.SessionsCount == nil || *request.SessionsCount == 0) {
+		return model.PaymentRecordV1Response{}, ErrPaymentValidation
+	}
+	if request.Kind != "adjustment" && request.AmountCents <= 0 {
 		return model.PaymentRecordV1Response{}, ErrPaymentValidation
 	}
 
@@ -241,6 +253,7 @@ func (s *paymentService) PutGroupPricingV1(ctx context.Context, groupID int64, r
 		PGroupID:             groupID,
 		PMonthlyDefaultCents: request.MonthlyDefaultCents,
 		PSessionDefaultCents: request.SessionDefaultCents,
+		PSessionsPerMonth:    request.SessionsPerMonth,
 	}
 	if request.EffectiveFrom != nil && !request.EffectiveFrom.Time.IsZero() {
 		params.PEffectiveFrom = sql.NullTime{Time: dateOnlyToTime(*request.EffectiveFrom), Valid: true}
@@ -266,8 +279,18 @@ func mapPaymentOverviewRow(row database.GetPaymentsOverviewV1Row) model.PaymentO
 		LastName:                 row.LastName,
 		FirstName:                row.FirstName,
 		BillingMode:              normalizeBillingMode(string(row.BillingMode)),
-		BalanceCents:             row.BalanceCents,
+		SessionsRemaining:        row.SessionsRemaining,
 		TrainingAccessWhenInDebt: string(row.TrainingAccessWhenInDebt),
+		ActiveBatchesCount:       row.ActiveBatchesCount,
+		ActivityStatus:           string(row.ActivityStatus),
+	}
+	if row.ActiveBatchesCount > 0 && row.HeadSessionsTotal > 0 {
+		t := string(row.HeadSubscriptionType)
+		item.HeadSubscriptionType = &t
+		rem := row.HeadSessionsRemaining
+		total := row.HeadSessionsTotal
+		item.HeadSessionsRemaining = &rem
+		item.HeadSessionsTotal = &total
 	}
 	if strings.TrimSpace(row.Patronymic) != "" {
 		p := row.Patronymic
@@ -281,43 +304,91 @@ func mapPaymentOverviewRow(row database.GetPaymentsOverviewV1Row) model.PaymentO
 		n := row.PricingGroupName
 		item.PricingGroupName = &n
 	}
-	sentinel := time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
-	if !row.MonthlyValidUntil.IsZero() && !row.MonthlyValidUntil.Equal(sentinel) {
-		d := model.DateOnly{Time: row.MonthlyValidUntil}
-		item.MonthlyValidUntil = &d
-	}
-	if !row.MonthlyValidUntil.IsZero() && !row.MonthlyValidUntil.Equal(sentinel) && row.DaysUntilMonthlyEnd != 0 {
-		d := row.DaysUntilMonthlyEnd
-		item.DaysUntilMonthlyEnd = &d
-	}
 	return item
 }
 
-func mapWalletLedgerRow(row database.GetWalletLedgerTailV1Row) model.WalletLedgerEntryV1 {
-	entry := model.WalletLedgerEntryV1{
-		ID:                row.ID,
-		EntryKind:         row.EntryKind,
-		AmountCents:       row.AmountCents,
-		BalanceAfterCents: row.BalanceAfterCents,
-		CreatedAt:         row.CreatedAt,
+func mapAthleteBillingActivityRow(row database.ListAthleteBillingTimelineV1Row) model.AthleteBillingActivityV1 {
+	act := model.AthleteBillingActivityV1{
+		OccurredAt: row.OccurredAt,
+		Type:       row.EntryType,
 	}
-	if row.PaymentRecordID > 0 {
-		id := row.PaymentRecordID
-		entry.PaymentRecordID = &id
+	switch row.EntryType {
+	case "payment":
+		if row.PaymentID > 0 {
+			id := row.PaymentID
+			act.PaymentID = &id
+		}
+		act.Kind = row.PaymentKind
+		if row.AmountCents >= 0 {
+			amt := row.AmountCents
+			act.AmountCents = &amt
+		}
+		if !row.PaidAt.IsZero() {
+			d := model.DateOnly{Time: row.PaidAt}
+			act.PaidAt = &d
+		}
+		if strings.TrimSpace(row.Method) != "" {
+			act.Method = row.Method
+		}
+		if row.MonthsCount > 0 {
+			v := row.MonthsCount
+			act.MonthsCount = &v
+		}
+		if row.SessionsCount != 0 {
+			v := row.SessionsCount
+			act.SessionsCount = &v
+		}
+		if strings.TrimSpace(row.Note) != "" {
+			n := row.Note
+			act.Note = &n
+		}
+	case "session_debit":
+		if row.ChargeID > 0 {
+			id := row.ChargeID
+			act.ChargeID = &id
+		}
+		if row.GroupID > 0 {
+			id := row.GroupID
+			act.GroupID = &id
+		}
+		if strings.TrimSpace(row.GroupName) != "" {
+			n := row.GroupName
+			act.GroupName = &n
+		}
+		if !row.SessionDate.IsZero() {
+			d := model.DateOnly{Time: row.SessionDate}
+			act.SessionDate = &d
+		}
+		if row.SessionsDelta != 0 {
+			v := row.SessionsDelta
+			act.SessionsDelta = &v
+		}
 	}
-	if strings.TrimSpace(row.PaymentMethod) != "" {
-		m := row.PaymentMethod
-		entry.PaymentMethod = &m
+	return act
+}
+
+func mapAthletePaymentRecordRow(row database.ListAthletePaymentRecordsTailV1Row) model.AthletePaymentRecordV1 {
+	rec := model.AthletePaymentRecordV1{
+		ID:          row.ID,
+		Kind:        string(row.Kind),
+		AmountCents: row.AmountCents,
+		PaidAt:      model.DateOnly{Time: row.PaidAt},
+		Method:      string(row.Method),
+		CreatedAt:   row.CreatedAt,
 	}
-	if strings.TrimSpace(row.PaymentRecordKind) != "" {
-		k := row.PaymentRecordKind
-		entry.PaymentRecordKind = &k
+	if row.MonthsCount > 0 {
+		v := row.MonthsCount
+		rec.MonthsCount = &v
+	}
+	if row.SessionsCount != 0 {
+		v := row.SessionsCount
+		rec.SessionsCount = &v
 	}
 	if strings.TrimSpace(row.Note) != "" {
 		n := row.Note
-		entry.Note = &n
+		rec.Note = &n
 	}
-	return entry
+	return rec
 }
 
 func mapAthleteSubscriptionRow(row database.ListActiveAthleteSubscriptionsV1Row) model.AthleteSubscriptionV1 {
@@ -373,7 +444,7 @@ func mapPaymentRecordRow(row database.RecordPaymentV1Row) model.PaymentRecordV1R
 		n := row.Note
 		resp.Note = &n
 	}
-	resp.BalanceCentsAfter = row.BalanceCentsAfter
+	resp.SessionsRemainingAfter = row.SessionsRemainingAfter
 	if row.SubscriptionID > 0 {
 		id := row.SubscriptionID
 		resp.SubscriptionID = &id
@@ -467,15 +538,16 @@ func mapBillingProfileCommon(
 }
 
 func mapGroupPricingRow(row database.GetGroupPricingV1Row) model.GroupPricingV1Response {
-	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.EffectiveFrom, row.UpdatedAt)
+	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.SessionsPerMonth, row.EffectiveFrom, row.UpdatedAt)
 }
 
 func mapSetGroupPricingRow(row database.SetGroupPricingV1Row) model.GroupPricingV1Response {
-	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.EffectiveFrom, row.UpdatedAt)
+	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.SessionsPerMonth, row.EffectiveFrom, row.UpdatedAt)
 }
 
 func mapGroupPricingCommon(
 	groupID, monthly, session int64,
+	sessionsPerMonth int32,
 	effectiveFrom time.Time,
 	updatedAt time.Time,
 ) model.GroupPricingV1Response {
@@ -483,6 +555,7 @@ func mapGroupPricingCommon(
 		GroupID:             groupID,
 		MonthlyDefaultCents: monthly,
 		SessionDefaultCents: session,
+		SessionsPerMonth:    sessionsPerMonth,
 		EffectiveFrom:       model.DateOnly{Time: effectiveFrom},
 		UpdatedAt:           updatedAt,
 	}

@@ -4,17 +4,18 @@ import (
 	"context"
 
 	"github.com/WhiteMaks/go_academy_portal_service/internal/model"
-	"github.com/WhiteMaks/go_academy_portal_service/internal/service"
 )
 
 type mockPaymentService struct {
-	getPaymentsOverviewV1Func      func(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error)
-	recordPaymentV1Func            func(ctx context.Context, request model.PostPaymentRecordV1Request) (model.PaymentRecordV1Response, error)
-	getAthleteBillingProfileFunc   func(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error)
-	patchAthleteBillingProfileFunc func(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error)
-	getGroupPricingV1Func          func(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error)
-	putGroupPricingV1Func          func(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
-	getAthleteWalletV1Func         func(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error)
+	getPaymentsOverviewV1Func        func(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error)
+	recordPaymentV1Func              func(ctx context.Context, request model.PostPaymentRecordV1Request) (model.PaymentRecordV1Response, error)
+	getAthleteBillingProfileV1Func   func(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error)
+	getAthleteBillingProfileFunc     func(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error)
+	patchAthleteBillingProfileV1Func func(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error)
+	patchAthleteBillingProfileFunc   func(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error)
+	getGroupPricingV1Func            func(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error)
+	putGroupPricingV1Func            func(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
+	getAthleteBillingV1Func          func(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error)
 }
 
 func (m *mockPaymentService) GetPaymentsOverviewV1(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error) {
@@ -32,6 +33,9 @@ func (m *mockPaymentService) RecordPaymentV1(ctx context.Context, request model.
 }
 
 func (m *mockPaymentService) GetAthleteBillingProfileV1(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error) {
+	if m.getAthleteBillingProfileV1Func != nil {
+		return m.getAthleteBillingProfileV1Func(ctx, athleteID)
+	}
 	if m.getAthleteBillingProfileFunc != nil {
 		return m.getAthleteBillingProfileFunc(ctx, athleteID)
 	}
@@ -39,6 +43,9 @@ func (m *mockPaymentService) GetAthleteBillingProfileV1(ctx context.Context, ath
 }
 
 func (m *mockPaymentService) PatchAthleteBillingProfileV1(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error) {
+	if m.patchAthleteBillingProfileV1Func != nil {
+		return m.patchAthleteBillingProfileV1Func(ctx, athleteID, request)
+	}
 	if m.patchAthleteBillingProfileFunc != nil {
 		return m.patchAthleteBillingProfileFunc(ctx, athleteID, request)
 	}
@@ -59,11 +66,9 @@ func (m *mockPaymentService) PutGroupPricingV1(ctx context.Context, groupID int6
 	return model.GroupPricingV1Response{GroupID: groupID}, nil
 }
 
-func (m *mockPaymentService) GetAthleteWalletV1(ctx context.Context, athleteID int64, query model.GetAthleteWalletV1Query) (model.GetAthleteWalletV1Response, error) {
-	if m.getAthleteWalletV1Func != nil {
-		return m.getAthleteWalletV1Func(ctx, athleteID, query)
+func (m *mockPaymentService) GetAthleteBillingV1(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error) {
+	if m.getAthleteBillingV1Func != nil {
+		return m.getAthleteBillingV1Func(ctx, athleteID, query)
 	}
-	return model.GetAthleteWalletV1Response{AthleteID: athleteID}, nil
+	return model.GetAthleteBillingV1Response{AthleteID: athleteID}, nil
 }
-
-var _ service.PaymentService = (*mockPaymentService)(nil)

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -14,25 +15,23 @@ import (
 
 func TestPaymentService_GetPaymentsOverviewV1_Segments(t *testing.T) {
 	svc := NewPaymentService(&mockPaymentRepository{overviewRows: []database.GetPaymentsOverviewV1Row{
-		{Segment: "negative_balance", AthleteID: 1, BillingMode: database.RootBillingModeMonthly},
-		{Segment: "subscription_expiring", AthleteID: 2, BillingMode: database.RootBillingModeMonthly},
-		{Segment: "no_coverage", AthleteID: 3, BillingMode: database.RootBillingModeMonthly},
+		{Segment: "sessions_low", AthleteID: 1, BillingMode: database.RootBillingModeMonthly},
+		{Segment: "no_sessions", AthleteID: 2, BillingMode: database.RootBillingModeMonthly},
 	}})
 	resp, err := svc.GetPaymentsOverviewV1(context.Background(), model.GetPaymentsOverviewV1Query{})
 	require.NoError(t, err)
-	require.Len(t, resp.NegativeBalance, 1)
-	require.Len(t, resp.SubscriptionExpiring, 1)
-	require.Len(t, resp.NoCoverage, 1)
+	require.Len(t, resp.SessionsLow, 1)
+	require.Len(t, resp.NoSessions, 1)
 }
 
 func TestPaymentService_GetPaymentsOverviewV1_NormalizesSessionPackage(t *testing.T) {
 	svc := NewPaymentService(&mockPaymentRepository{overviewRows: []database.GetPaymentsOverviewV1Row{
-		{Segment: "no_coverage", AthleteID: 4, BillingMode: database.RootBillingModeSessionPackage},
+		{Segment: "sessions_low", AthleteID: 4, BillingMode: database.RootBillingModeSessionPackage},
 	}})
 	resp, err := svc.GetPaymentsOverviewV1(context.Background(), model.GetPaymentsOverviewV1Query{})
 	require.NoError(t, err)
-	require.Len(t, resp.NoCoverage, 1)
-	require.Equal(t, "single_session", resp.NoCoverage[0].BillingMode)
+	require.Len(t, resp.SessionsLow, 1)
+	require.Equal(t, "single_session", resp.SessionsLow[0].BillingMode)
 }
 
 func TestPaymentService_GetPaymentsOverviewV1_PassesFilters(t *testing.T) {
@@ -81,14 +80,14 @@ func TestPaymentService_RecordPaymentV1_Success(t *testing.T) {
 			require.True(t, params.PNote.Valid)
 			require.Equal(t, "paid", params.PNote.String)
 			return database.RecordPaymentV1Row{
-				ID:                1,
-				AthleteID:         10,
-				Kind:              database.RootPaymentKindMonthly,
-				AmountCents:       5000,
-				PaidAt:            paidAt.Time,
-				Method:            database.RootPaymentMethodCash,
-				BalanceCentsAfter: 5000,
-				CreatedAt:         time.Now().UTC(),
+				ID:                     1,
+				AthleteID:              10,
+				Kind:                   database.RootPaymentKindMonthly,
+				AmountCents:            5000,
+				PaidAt:                 paidAt.Time,
+				Method:                 database.RootPaymentMethodCash,
+				SessionsRemainingAfter: 12,
+				CreatedAt:              time.Now().UTC(),
 			}, nil
 		},
 	})
@@ -98,26 +97,32 @@ func TestPaymentService_RecordPaymentV1_Success(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(1), resp.ID)
-	require.Equal(t, int64(5000), resp.BalanceCentsAfter)
+	require.Equal(t, int32(12), resp.SessionsRemainingAfter)
 }
 
-func TestPaymentService_GetAthleteWalletV1_DefaultLedgerLimit(t *testing.T) {
-	var walletParams database.GetAthleteWalletV1Params
-	var ledgerParams database.GetWalletLedgerTailV1Params
+func TestPaymentService_GetAthleteBillingV1_NotFound(t *testing.T) {
+	svc := NewPaymentService(&mockPaymentRepository{
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+			return database.GetAthleteBillingV1Row{}, sql.ErrNoRows
+		},
+	})
+
+	_, err := svc.GetAthleteBillingV1(context.Background(), 999, model.GetAthleteBillingV1Query{})
+	require.ErrorIs(t, err, ErrAthleteNotFound)
+}
+
+func TestPaymentService_GetAthleteBillingV1_DefaultPaymentLimit(t *testing.T) {
+	var paymentParams database.ListAthletePaymentRecordsTailV1Params
 	now := time.Now().UTC()
 	svc := NewPaymentService(&mockPaymentRepository{
-		getAthleteWalletV1Func: func(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error) {
-			walletParams = params
-			return database.GetAthleteWalletV1Row{AthleteID: 3, BalanceCents: 100}, nil
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+			return database.GetAthleteBillingV1Row{AthleteID: 3, SessionsRemaining: 5}, nil
 		},
-		getWalletLedgerTailV1Func: func(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-			ledgerParams = params
-			return []database.GetWalletLedgerTailV1Row{
-				{ID: 1, EntryKind: "payment", AmountCents: 100, BalanceAfterCents: 100, CreatedAt: now},
+		listAthletePaymentRecordsTailV1Func: func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+			paymentParams = params
+			return []database.ListAthletePaymentRecordsTailV1Row{
+				{ID: 1, Kind: database.RootPaymentKindMonthly, AmountCents: 100, PaidAt: now, Method: database.RootPaymentMethodCash, CreatedAt: now},
 			}, nil
-		},
-		countWalletLedgerEntriesV1Func: func(ctx context.Context, athleteID int64) (int64, error) {
-			return 7, nil
 		},
 		listActiveAthleteSubscriptionsFunc: func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
 			return []database.ListActiveAthleteSubscriptionsV1Row{
@@ -126,14 +131,12 @@ func TestPaymentService_GetAthleteWalletV1_DefaultLedgerLimit(t *testing.T) {
 		},
 	})
 
-	resp, err := svc.GetAthleteWalletV1(context.Background(), 3, model.GetAthleteWalletV1Query{})
+	resp, err := svc.GetAthleteBillingV1(context.Background(), 3, model.GetAthleteBillingV1Query{})
 	require.NoError(t, err)
-	require.Equal(t, int32(20), walletParams.PLedgerLimit)
-	require.Equal(t, int32(20), ledgerParams.PLimit)
-	require.Equal(t, int64(7), resp.LedgerTotalCount)
-	require.Len(t, resp.Ledger, 1)
+	require.Equal(t, int32(20), paymentParams.PLimit)
+	require.Len(t, resp.PaymentRecords, 1)
 	require.Len(t, resp.Subscriptions, 1)
-	require.Equal(t, int64(100), resp.BalanceCents)
+	require.Equal(t, int32(5), resp.SessionsRemaining)
 }
 
 func TestPaymentService_GetAthleteBillingProfileV1_EnrichesGroupOptions(t *testing.T) {
@@ -220,7 +223,7 @@ func TestPaymentService_PutGroupPricingV1_Success(t *testing.T) {
 	})
 
 	resp, err := svc.PutGroupPricingV1(context.Background(), 3, model.PutGroupPricingV1Request{
-		MonthlyDefaultCents: 1000, SessionDefaultCents: 200,
+		MonthlyDefaultCents: 1000, SessionDefaultCents: 200, SessionsPerMonth: 12,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(1000), resp.MonthlyDefaultCents)
