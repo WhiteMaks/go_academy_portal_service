@@ -20,6 +20,7 @@ type GroupController interface {
 	UpdateGroupV1(ctx *gin.Context)
 
 	GetGroupMembersV1(ctx *gin.Context)
+	GetGroupMemberCandidatesV1(ctx *gin.Context)
 	AddGroupMemberV1(ctx *gin.Context)
 	RemoveGroupMemberV1(ctx *gin.Context)
 
@@ -132,6 +133,28 @@ func (c *groupController) GetGroupMembersV1(ctx *gin.Context) {
 		return
 	}
 	response, err := c.groupService.GetGroupMembersV1(ctx.Request.Context(), groupID)
+	if err != nil {
+		writeGroupServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *groupController) GetGroupMemberCandidatesV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var query model.GetGroupMemberCandidatesV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapGroupMemberCandidatesBindError(err)))
+		return
+	}
+	response, err := c.groupService.GetGroupMemberCandidatesV1(ctx.Request.Context(), groupID, query)
 	if err != nil {
 		writeGroupServiceError(ctx, err)
 		return
@@ -385,6 +408,14 @@ func mapGroupListBindError(err error) error {
 	return err
 }
 
+func mapGroupMemberCandidatesBindError(err error) error {
+	var validationErrs validator.ValidationErrors
+	if errors.As(err, &validationErrs) {
+		return service.ErrAthleteListQuery
+	}
+	return err
+}
+
 func mapGroupAttendanceBindError(err error) error {
 	var validationErrs validator.ValidationErrors
 	if errors.As(err, &validationErrs) {
@@ -395,7 +426,7 @@ func mapGroupAttendanceBindError(err error) error {
 
 func writeGroupServiceError(ctx *gin.Context, err error) {
 	switch {
-	case errors.Is(err, service.ErrGroupListQuery):
+	case errors.Is(err, service.ErrGroupListQuery), errors.Is(err, service.ErrAthleteListQuery):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrGroupValidation), errors.Is(err, service.ErrGroupScheduleRuleValidation), errors.Is(err, service.ErrGroupAttendanceValidation):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))

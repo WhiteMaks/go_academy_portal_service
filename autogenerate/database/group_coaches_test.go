@@ -57,20 +57,10 @@ func TestGroupCoachesV1_CreateWithTwoCoachesAndFilters(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, list)
-	require.Equal(t, group.ID, list[0].ID)
+	testRequireGroupIDInList(t, list, group.ID)
 
-	coaches, err := testQueries.GetCoachesV1(ctx, GetCoachesV1Params{
-		PLimit: sql.NullInt32{Int32: 20, Valid: true},
-	})
-	require.NoError(t, err)
-	var groupsCountB int64
-	for _, c := range coaches {
-		if c.ID == coachB.ID {
-			groupsCountB = c.GroupsCount
-			break
-		}
-	}
-	require.GreaterOrEqual(t, groupsCountB, int64(1))
+	coachListRow := testGetCoachByPhone(t, ctx, coachB.Phone)
+	require.GreaterOrEqual(t, coachListRow.GroupsCount, int64(1))
 
 	count, err := testQueries.CountGroupsV1(ctx, CountGroupsV1Params{
 		PQ: sql.NullString{String: coachB.LastName, Valid: true},

@@ -205,6 +205,23 @@ func TestGroupController_UpdateGroupV1_200(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 }
 
+func TestGroupController_GetGroupMemberCandidatesV1_200(t *testing.T) {
+	groupMock := &mockGroupService{
+		getGroupMemberCandidatesV1Func: func(ctx context.Context, groupID int64, query model.GetGroupMemberCandidatesV1Query) (model.GetAthletesV1Response, error) {
+			require.Equal(t, int64(5), groupID)
+			return model.GetAthletesV1Response{
+				Athletes: []model.AthleteV1Response{},
+				Total:    0,
+				Limit:    model.GroupMemberCandidatesRecentDefaultLimit,
+				Offset:   0,
+			}, nil
+		},
+	}
+	ctx, rec := testGinAdminContext(http.MethodGet, route.ApiGroupMemberCandidatesV1, nil, gin.Params{{Key: "id", Value: "5"}})
+	NewGroupController(groupMock, &mockPaymentService{}, testAdminUserService()).GetGroupMemberCandidatesV1(ctx)
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
 func TestGroupController_GetGroupMembersV1_200(t *testing.T) {
 	groupMock := &mockGroupService{
 		getGroupMembersV1Func: func(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error) {

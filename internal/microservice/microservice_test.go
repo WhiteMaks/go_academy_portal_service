@@ -55,6 +55,7 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		"GET /api/groups/v1/:id",
 		"PUT /api/groups/v1/:id",
 		"GET /api/groups/v1/:id/members/v1",
+		"GET /api/groups/v1/:id/members/candidates/v1",
 		"POST /api/groups/v1/:id/members/v1",
 		"DELETE /api/groups/v1/:id/members/v1/:athlete_id",
 		"GET /api/groups/v1/:id/attendance/v1",

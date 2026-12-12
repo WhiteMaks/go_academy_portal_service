@@ -101,6 +101,12 @@ type GetGroupMembersV1Response struct {
 	Members []GroupMemberV1Response `json:"members"`
 }
 
+type GetGroupMemberCandidatesV1Query struct {
+	Q      string `form:"q" binding:"omitempty,athletes_search_q_max"`
+	Limit  int    `form:"limit" binding:"omitempty,athletes_page_limit"`
+	Offset int    `form:"offset" binding:"omitempty,gte=0"`
+}
+
 type PostGroupScheduleRuleV1Request struct {
 	Recurrence string    `json:"recurrence" binding:"required,group_schedule_recurrence"`
 	OnceDate   *DateOnly `json:"once_date,omitempty"`

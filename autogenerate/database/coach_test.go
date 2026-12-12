@@ -17,9 +17,12 @@ func TestCreateCoachV1_AndSearchByBirthDateFragment(t *testing.T) {
 	birthDate := time.Date(1975, 3, 15, 0, 0, 0, 0, time.UTC)
 	specID := testCreateSpecialization(t, ctx, "Swimming "+suffix)
 
+	birthMatchesBefore, err := testQueries.CountCoachesV1(ctx, sql.NullString{String: "15.03", Valid: true})
+	require.NoError(t, err)
+
 	created, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName:          "Searchov",
-		PFirstName:         "Coach",
+		PFirstName:         suffix,
 		PBirthDate:         birthDate,
 		PPhone:             phone,
 		PPatronymic:        sql.NullString{},
@@ -30,6 +33,10 @@ func TestCreateCoachV1_AndSearchByBirthDateFragment(t *testing.T) {
 	require.Equal(t, RootCoachActivityStatusActive, created.ActivityStatus)
 	require.Equal(t, birthDate.UTC(), created.BirthDate.UTC())
 	require.NotZero(t, created.ID)
+
+	birthMatchesAfter, err := testQueries.CountCoachesV1(ctx, sql.NullString{String: "15.03", Valid: true})
+	require.NoError(t, err)
+	require.Equal(t, birthMatchesBefore+1, birthMatchesAfter)
 
 	duplicate, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName:          "Other",
@@ -46,12 +53,13 @@ func TestCreateCoachV1_AndSearchByBirthDateFragment(t *testing.T) {
 	require.Empty(t, duplicate.ID)
 
 	list, err := testQueries.GetCoachesV1(ctx, GetCoachesV1Params{
-		PQ:      sql.NullString{String: "15.03", Valid: true},
+		PQ:      sql.NullString{String: phone, Valid: true},
 		PLimit:  sql.NullInt32{Int32: 20, Valid: true},
 		POffset: sql.NullInt32{Valid: true},
 	})
 	require.NoError(t, err)
-	require.NotEmpty(t, list)
+	require.Len(t, list, 1)
+	require.Equal(t, created.ID, list[0].ID)
 }
 
 func TestCreateCoachV1_FutureBirthDateRejected(t *testing.T) {
@@ -76,16 +84,21 @@ func TestCreateCoachV1_FutureBirthDateRejected(t *testing.T) {
 
 func TestGetCoachesV1_SpecializationNames(t *testing.T) {
 	ctx := context.Background()
-	list, err := testQueries.GetCoachesV1(ctx, GetCoachesV1Params{
-		PLimit:  sql.NullInt32{Int32: 20, Valid: true},
-		POffset: sql.NullInt32{Valid: true},
+	suffix := randomTestSuffix()
+	specID := testCreateSpecialization(t, ctx, "SpecNames "+suffix)
+	phone := uniqueTestPhoneE164("+7911")
+	_, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
+		PLastName:          "Spec",
+		PFirstName:         suffix,
+		PBirthDate:         time.Date(1988, 4, 4, 0, 0, 0, 0, time.UTC),
+		PPhone:             phone,
+		PSpecializationIds: []int64{specID},
 	})
 	require.NoError(t, err)
-	if len(list) == 0 {
-		t.Skip("no coaches in database")
-	}
-	require.NotEmpty(t, list[0].SpecializationIds)
-	require.NotEmpty(t, list[0].SpecializationNames)
+
+	row := testGetCoachByPhone(t, ctx, phone)
+	require.Contains(t, row.SpecializationIds, specID)
+	require.NotEmpty(t, row.SpecializationNames)
 }
 
 func TestCreateCoachV1_EmptySpecializationIDs(t *testing.T) {

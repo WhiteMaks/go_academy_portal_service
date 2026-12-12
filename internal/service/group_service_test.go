@@ -266,6 +266,57 @@ func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 	require.Equal(t, phone, *resp.Members[0].Phone)
 }
 
+func TestGroupService_GetGroupMemberCandidatesV1_EmptyQ_DefaultLimit5AndTotal(t *testing.T) {
+	var listLimit int32
+	mock := &mockGroupRepository{
+		getGroupMemberCandidatesV1Func: func(ctx context.Context, params database.GetGroupMemberCandidatesV1Params) ([]database.RootAthlete, error) {
+			require.Equal(t, int64(3), params.PGroupID)
+			require.True(t, params.PLimit.Valid)
+			listLimit = params.PLimit.Int32
+			return []database.RootAthlete{{ID: 10, LastName: "A", FirstName: "B", ActivityStatus: database.RootAthleteActivityStatusActive}}, nil
+		},
+		countGroupMemberCandidatesV1Func: func(ctx context.Context, groupID int64, q sql.NullString) (int64, error) {
+			require.Equal(t, int64(3), groupID)
+			require.False(t, q.Valid)
+			return 12, nil
+		},
+	}
+	svc := NewGroupService(mock, nil)
+	resp, err := svc.GetGroupMemberCandidatesV1(context.Background(), 3, model.GetGroupMemberCandidatesV1Query{})
+	require.NoError(t, err)
+	require.Equal(t, int32(model.GroupMemberCandidatesRecentDefaultLimit), listLimit)
+	require.Equal(t, model.GroupMemberCandidatesRecentDefaultLimit, resp.Limit)
+	require.Equal(t, int64(12), resp.Total)
+	require.Len(t, resp.Athletes, 1)
+}
+
+func TestGroupService_GetGroupMemberCandidatesV1_WithQ_DefaultLimit20(t *testing.T) {
+	var listLimit int32
+	mock := &mockGroupRepository{
+		getGroupMemberCandidatesV1Func: func(ctx context.Context, params database.GetGroupMemberCandidatesV1Params) ([]database.RootAthlete, error) {
+			require.True(t, params.PQ.Valid)
+			require.Equal(t, "ivan", params.PQ.String)
+			listLimit = params.PLimit.Int32
+			return nil, nil
+		},
+		countGroupMemberCandidatesV1Func: func(ctx context.Context, groupID int64, q sql.NullString) (int64, error) {
+			require.True(t, q.Valid)
+			return 0, nil
+		},
+	}
+	svc := NewGroupService(mock, nil)
+	resp, err := svc.GetGroupMemberCandidatesV1(context.Background(), 1, model.GetGroupMemberCandidatesV1Query{Q: "ivan"})
+	require.NoError(t, err)
+	require.Equal(t, int32(model.AthletesListDefaultLimit), listLimit)
+	require.Equal(t, model.AthletesListDefaultLimit, resp.Limit)
+}
+
+func TestGroupService_GetGroupMemberCandidatesV1_InvalidQuery(t *testing.T) {
+	svc := NewGroupService(&mockGroupRepository{}, nil)
+	_, err := svc.GetGroupMemberCandidatesV1(context.Background(), 1, model.GetGroupMemberCandidatesV1Query{Limit: model.AthletesListMaxLimit + 1})
+	require.ErrorIs(t, err, ErrAthleteListQuery)
+}
+
 func TestGroupService_GetGroupMembersV1_MemberWithoutPhone(t *testing.T) {
 	joined := time.Now().UTC()
 	birth := time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC)

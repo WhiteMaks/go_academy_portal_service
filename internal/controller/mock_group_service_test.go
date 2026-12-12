@@ -7,19 +7,20 @@ import (
 )
 
 type mockGroupService struct {
-	createGroupV1Func             func(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error)
-	getGroupsV1Func               func(ctx context.Context, query model.GetGroupsV1Query) (model.GetGroupsV1Response, error)
-	getGroupV1Func                func(ctx context.Context, id int64) (model.GroupV1Response, error)
-	updateGroupV1Func             func(ctx context.Context, id int64, request model.PutGroupV1Request) (model.GroupV1Response, error)
-	getGroupMembersV1Func         func(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error)
-	addGroupMemberV1Func          func(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error
-	removeGroupMemberV1Func       func(ctx context.Context, groupID, athleteID int64) error
-	createGroupScheduleRuleV1Func func(ctx context.Context, groupID int64, request model.PostGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
-	getGroupScheduleRulesV1Func   func(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error)
-	updateGroupScheduleRuleV1Func func(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
-	deleteGroupScheduleRuleV1Func func(ctx context.Context, groupID, ruleID int64) error
-	getGroupAttendanceV1Func      func(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error)
-	putGroupAttendanceV1Func      func(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error)
+	createGroupV1Func              func(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error)
+	getGroupsV1Func                func(ctx context.Context, query model.GetGroupsV1Query) (model.GetGroupsV1Response, error)
+	getGroupV1Func                 func(ctx context.Context, id int64) (model.GroupV1Response, error)
+	updateGroupV1Func              func(ctx context.Context, id int64, request model.PutGroupV1Request) (model.GroupV1Response, error)
+	getGroupMembersV1Func          func(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error)
+	getGroupMemberCandidatesV1Func func(ctx context.Context, groupID int64, query model.GetGroupMemberCandidatesV1Query) (model.GetAthletesV1Response, error)
+	addGroupMemberV1Func           func(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error
+	removeGroupMemberV1Func        func(ctx context.Context, groupID, athleteID int64) error
+	createGroupScheduleRuleV1Func  func(ctx context.Context, groupID int64, request model.PostGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
+	getGroupScheduleRulesV1Func    func(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error)
+	updateGroupScheduleRuleV1Func  func(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error)
+	deleteGroupScheduleRuleV1Func  func(ctx context.Context, groupID, ruleID int64) error
+	getGroupAttendanceV1Func       func(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error)
+	putGroupAttendanceV1Func       func(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error)
 }
 
 func (m *mockGroupService) CreateGroupV1(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error) {
@@ -55,6 +56,13 @@ func (m *mockGroupService) GetGroupMembersV1(ctx context.Context, groupID int64)
 		return model.GetGroupMembersV1Response{}, nil
 	}
 	return m.getGroupMembersV1Func(ctx, groupID)
+}
+
+func (m *mockGroupService) GetGroupMemberCandidatesV1(ctx context.Context, groupID int64, query model.GetGroupMemberCandidatesV1Query) (model.GetAthletesV1Response, error) {
+	if m.getGroupMemberCandidatesV1Func == nil {
+		return model.GetAthletesV1Response{}, nil
+	}
+	return m.getGroupMemberCandidatesV1Func(ctx, groupID, query)
 }
 
 func (m *mockGroupService) AddGroupMemberV1(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error {

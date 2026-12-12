@@ -10,6 +10,9 @@ const (
 	ScheduleDayOfWeekMax = 7
 
 	GroupsListDefaultLimit = ListQueryDefaultLimit
-	GroupsListMaxLimit     = ListQueryMaxLimit
-	GroupsSearchQMaxLen    = 200
+
+	// GroupMemberCandidatesRecentDefaultLimit — подсказка «недавние» при пустом q (EPIC-GMAR-001).
+	GroupMemberCandidatesRecentDefaultLimit = 5
+	GroupsListMaxLimit                      = ListQueryMaxLimit
+	GroupsSearchQMaxLen                     = 200
 )

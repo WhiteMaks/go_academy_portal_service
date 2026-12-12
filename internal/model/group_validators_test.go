@@ -13,6 +13,14 @@ func TestRegisterGroupBindingValidators(t *testing.T) {
 	require.NoError(t, RegisterGroupBindingValidators(v))
 }
 
+func TestValidateGetGroupMemberCandidatesV1Query(t *testing.T) {
+	require.NoError(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{}))
+	require.NoError(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Limit: AthletesListMaxLimit, Offset: 0}))
+	require.Error(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Limit: -1}))
+	require.Error(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Limit: AthletesListMaxLimit + 1}))
+	require.Error(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Offset: -1}))
+}
+
 func TestValidateGetGroupsV1Query(t *testing.T) {
 	require.NoError(t, ValidateGetGroupsV1Query(GetGroupsV1Query{}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Limit: GroupsListMaxLimit + 1}))

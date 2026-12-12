@@ -36,6 +36,7 @@ type GroupService interface {
 	UpdateGroupV1(ctx context.Context, id int64, request model.PutGroupV1Request) (model.GroupV1Response, error)
 
 	GetGroupMembersV1(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error)
+	GetGroupMemberCandidatesV1(ctx context.Context, groupID int64, query model.GetGroupMemberCandidatesV1Query) (model.GetAthletesV1Response, error)
 	AddGroupMemberV1(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error
 	RemoveGroupMemberV1(ctx context.Context, groupID, athleteID int64) error
 
@@ -167,6 +168,64 @@ func (s *groupService) GetGroupMembersV1(ctx context.Context, groupID int64) (mo
 	}
 
 	return model.GetGroupMembersV1Response{Members: members}, nil
+}
+
+func (s *groupService) GetGroupMemberCandidatesV1(ctx context.Context, groupID int64, query model.GetGroupMemberCandidatesV1Query) (model.GetAthletesV1Response, error) {
+	if err := model.ValidateGetGroupMemberCandidatesV1Query(query); err != nil {
+		return model.GetAthletesV1Response{}, ErrAthleteListQuery
+	}
+
+	searchQuery := strings.TrimSpace(query.Q)
+	limit, offset := normalizeGroupMemberCandidatesPagination(searchQuery, query.Limit, query.Offset)
+
+	listParams := database.GetGroupMemberCandidatesV1Params{
+		PGroupID: groupID,
+		PLimit:   sqlNullInt32(limit),
+		POffset:  sqlNullInt32(offset),
+	}
+	if searchQuery != "" {
+		listParams.PQ = sql.NullString{String: searchQuery, Valid: true}
+	}
+
+	records, err := s.groupRepository.GetGroupMemberCandidatesV1(ctx, listParams)
+	if err != nil {
+		return model.GetAthletesV1Response{}, classifyGroupError(err)
+	}
+
+	countQ := sql.NullString{}
+	if searchQuery != "" {
+		countQ = sql.NullString{String: searchQuery, Valid: true}
+	}
+	total, err := s.groupRepository.CountGroupMemberCandidatesV1(ctx, groupID, countQ)
+	if err != nil {
+		return model.GetAthletesV1Response{}, classifyGroupError(err)
+	}
+
+	athletes := make([]model.AthleteV1Response, 0, len(records))
+	for _, record := range records {
+		athletes = append(athletes, mapAthleteRecordToListResponse(record))
+	}
+
+	return model.GetAthletesV1Response{
+		Athletes: athletes,
+		Total:    total,
+		Limit:    limit,
+		Offset:   offset,
+	}, nil
+}
+
+func normalizeGroupMemberCandidatesPagination(searchQuery string, limit, offset int) (int, int) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		if searchQuery == "" {
+			limit = model.GroupMemberCandidatesRecentDefaultLimit
+		} else {
+			limit = model.AthletesListDefaultLimit
+		}
+	}
+	return limit, offset
 }
 
 func (s *groupService) AddGroupMemberV1(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error {

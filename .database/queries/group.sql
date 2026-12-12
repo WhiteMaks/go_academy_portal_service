@@ -127,6 +127,21 @@ SELECT root.remove_group_member_v1(
     sqlc.arg('p_athlete_id')
 );
 
+-- name: GetGroupMemberCandidatesV1 :many
+SELECT *
+FROM root.get_group_member_candidates_v1(
+    sqlc.arg('p_group_id'),
+    sqlc.narg('p_q'),
+    sqlc.narg('p_limit'),
+    sqlc.narg('p_offset')
+);
+
+-- name: CountGroupMemberCandidatesV1 :one
+SELECT root.count_group_member_candidates_v1(
+    sqlc.arg('p_group_id'),
+    sqlc.narg('p_q')
+);
+
 -- name: CreateGroupScheduleRuleV1 :one
 SELECT *
 FROM root.create_group_schedule_rule_v1(

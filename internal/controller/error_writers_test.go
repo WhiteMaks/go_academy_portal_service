@@ -26,6 +26,7 @@ func TestWriteGroupServiceError_AllBranches(t *testing.T) {
 		code int
 	}{
 		{service.ErrGroupListQuery, http.StatusBadRequest},
+		{service.ErrAthleteListQuery, http.StatusBadRequest},
 		{service.ErrGroupValidation, http.StatusBadRequest},
 		{service.ErrGroupScheduleRuleValidation, http.StatusBadRequest},
 		{service.ErrGroupAttendanceValidation, http.StatusBadRequest},

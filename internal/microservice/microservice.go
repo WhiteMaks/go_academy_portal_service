@@ -153,6 +153,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.PUT(route.ApiGroupByIDV1, groupController.UpdateGroupV1)
 
 	authRoutes.GET(route.ApiGroupMembersV1, groupController.GetGroupMembersV1)
+	authRoutes.GET(route.ApiGroupMemberCandidatesV1, groupController.GetGroupMemberCandidatesV1)
 	authRoutes.POST(route.ApiGroupMembersV1, groupController.AddGroupMemberV1)
 	authRoutes.DELETE(route.ApiGroupMemberByAthleteV1, groupController.RemoveGroupMemberV1)
 

@@ -143,6 +143,20 @@ func ValidateGroupCoachIDsUnique(ids []int64) error {
 	return nil
 }
 
+// ValidateGetGroupMemberCandidatesV1Query — те же ограничения, что у списка athletes (limit/offset/q).
+func ValidateGetGroupMemberCandidatesV1Query(query GetGroupMemberCandidatesV1Query) error {
+	if runeLen(strings.TrimSpace(query.Q)) > AthletesSearchQMaxLen {
+		return errors.New("search query too long")
+	}
+	if query.Limit < 0 || query.Limit > AthletesListMaxLimit {
+		return errors.New("invalid limit")
+	}
+	if query.Offset < 0 {
+		return errors.New("invalid offset")
+	}
+	return nil
+}
+
 func ValidateGetGroupsV1Query(query GetGroupsV1Query) error {
 	if runeLen(strings.TrimSpace(query.Q)) > GroupsSearchQMaxLen {
 		return errors.New("search query too long")
