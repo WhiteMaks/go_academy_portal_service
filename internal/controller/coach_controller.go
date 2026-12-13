@@ -168,6 +168,7 @@ func writeCoachServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrCoachPhoneConflict):
 		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(service.ErrCoachPhoneConflict))
 	default:
+		logUnhandledServiceError(ctx, "coach", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

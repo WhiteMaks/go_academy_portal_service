@@ -231,6 +231,6 @@ func TestScheduleService_GetScheduleEventsV1_MapsCoachPatronymicBytes(t *testing
 }
 
 func TestClassifyScheduleError(t *testing.T) {
-	require.Nil(t, classifyScheduleError(nil))
-	require.ErrorIs(t, classifyScheduleError(&pq.Error{Code: database.PgErrInvalidParameterValue}), ErrScheduleEventsQuery)
+	require.Nil(t, classifyScheduleError(context.Background(), nil))
+	require.ErrorIs(t, classifyScheduleError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue}), ErrScheduleEventsQuery)
 }

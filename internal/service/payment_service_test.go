@@ -230,22 +230,22 @@ func TestPaymentService_PutGroupPricingV1_Success(t *testing.T) {
 }
 
 func TestClassifyPaymentError(t *testing.T) {
-	require.Nil(t, classifyPaymentError(nil))
+	require.Nil(t, classifyPaymentError(context.Background(), nil))
 
 	athleteErr := &pq.Error{Code: database.PgErrNoDataFound, Message: "athlete missing"}
-	require.ErrorIs(t, classifyPaymentError(athleteErr), ErrAthleteNotFound)
+	require.ErrorIs(t, classifyPaymentError(context.Background(), athleteErr), ErrAthleteNotFound)
 
 	groupErr := &pq.Error{Code: database.PgErrNoDataFound, Message: "group missing"}
-	require.ErrorIs(t, classifyPaymentError(groupErr), ErrGroupNotFound)
+	require.ErrorIs(t, classifyPaymentError(context.Background(), groupErr), ErrGroupNotFound)
 
 	otherNotFound := &pq.Error{Code: database.PgErrNoDataFound, Message: "wallet"}
-	require.ErrorIs(t, classifyPaymentError(otherNotFound), ErrPaymentNotFound)
+	require.ErrorIs(t, classifyPaymentError(context.Background(), otherNotFound), ErrPaymentNotFound)
 
 	validation := &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "bad amount"}
-	require.ErrorIs(t, classifyPaymentError(validation), ErrPaymentValidation)
+	require.ErrorIs(t, classifyPaymentError(context.Background(), validation), ErrPaymentValidation)
 
 	plain := errors.New("boom")
-	require.ErrorIs(t, classifyPaymentError(plain), plain)
+	require.ErrorIs(t, classifyPaymentError(context.Background(), plain), plain)
 }
 
 func TestMapGroupAttendanceSessionResponseWithWarnings(t *testing.T) {

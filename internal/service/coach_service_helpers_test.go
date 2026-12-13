@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -48,7 +49,7 @@ func TestParsePostgresStringArrayBytes_Empty(t *testing.T) {
 }
 
 func TestClassifyCoachError(t *testing.T) {
-	require.ErrorIs(t, classifyCoachError(&pq.Error{Code: database.PgErrNoDataFound, Message: "coach"}), ErrCoachNotFound)
-	require.ErrorIs(t, classifyCoachError(&pq.Error{Code: database.PgErrUniqueViolation}), ErrCoachPhoneConflict)
-	require.ErrorIs(t, classifyCoachError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "phone invalid"}), ErrCoachValidation)
+	require.ErrorIs(t, classifyCoachError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "coach"}), ErrCoachNotFound)
+	require.ErrorIs(t, classifyCoachError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation}), ErrCoachPhoneConflict)
+	require.ErrorIs(t, classifyCoachError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "phone invalid"}), ErrCoachValidation)
 }

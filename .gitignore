@@ -2,6 +2,8 @@
 
 .database/.postgresql
 
+.logging/
+
 .bin
 
 autogenerate/*/db.go

@@ -20,13 +20,14 @@ func NewAttendanceService(attendanceRepository repository.AttendanceRepository) 
 }
 
 func (s *attendanceService) GetAttendanceSessionsSummaryV1(ctx context.Context, query model.GetAttendanceSessionsSummaryV1Query) ([]model.AttendanceSessionSummaryV1, error) {
+	ctx = WithOperation(ctx, "attendance", "GetAttendanceSessionsSummaryV1")
 	if query.OccurrenceDate.Time.IsZero() {
 		return nil, ErrGroupAttendanceValidation
 	}
 
 	rows, err := s.attendanceRepository.GetAttendanceSessionsSummaryV1(ctx, dateOnlyToTime(query.OccurrenceDate))
 	if err != nil {
-		return nil, classifyGroupError(err)
+		return nil, classifyGroupError(ctx, err)
 	}
 
 	result := make([]model.AttendanceSessionSummaryV1, 0, len(rows))

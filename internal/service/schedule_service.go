@@ -29,6 +29,7 @@ func NewScheduleService(scheduleRepository repository.ScheduleRepository) Schedu
 }
 
 func (s *scheduleService) GetScheduleEventsV1(ctx context.Context, query model.GetScheduleEventsV1Query) (model.GetScheduleEventsV1Response, error) {
+	ctx = WithOperation(ctx, "schedule", "GetScheduleEventsV1")
 	if err := model.ValidateGetScheduleEventsV1Query(query); err != nil {
 		return model.GetScheduleEventsV1Response{}, ErrScheduleEventsQuery
 	}
@@ -59,7 +60,7 @@ func (s *scheduleService) GetScheduleEventsV1(ctx context.Context, query model.G
 
 	records, err := s.scheduleRepository.GetScheduleEventsV1(ctx, params)
 	if err != nil {
-		return model.GetScheduleEventsV1Response{}, classifyScheduleError(err)
+		return model.GetScheduleEventsV1Response{}, classifyScheduleError(ctx, err)
 	}
 
 	events := make([]model.ScheduleEventV1Response, 0, len(records))
@@ -76,6 +77,7 @@ func (s *scheduleService) GetScheduleEventsV1(ctx context.Context, query model.G
 }
 
 func (s *scheduleService) GetScheduleFilterOptionsV1(ctx context.Context, query model.GetScheduleFilterOptionsV1Query) (model.GetScheduleFilterOptionsV1Response, error) {
+	ctx = WithOperation(ctx, "schedule", "GetScheduleFilterOptionsV1")
 	record, err := s.scheduleRepository.GetScheduleFilterOptionsV1(ctx, query.IncludeInactiveGroups)
 	if err != nil {
 		return model.GetScheduleFilterOptionsV1Response{}, err
@@ -277,7 +279,7 @@ func zipScheduleEventCoaches(ids []int64, lastNames, firstNames, patronymics []s
 	return out
 }
 
-func classifyScheduleError(err error) error {
+func classifyScheduleError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -288,5 +290,6 @@ func classifyScheduleError(err error) error {
 			return ErrScheduleEventsQuery
 		}
 	}
+	LogUnexpectedServiceError(ctx, "schedule", err)
 	return err
 }

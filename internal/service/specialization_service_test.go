@@ -150,5 +150,5 @@ func TestSpecializationService_GetSpecializationsV1_WithFilters(t *testing.T) {
 }
 
 func TestClassifySpecializationError(t *testing.T) {
-	require.ErrorIs(t, classifySpecializationError(&pq.Error{Code: database.PgErrInvalidParameterValue}), ErrSpecializationValidation)
+	require.ErrorIs(t, classifySpecializationError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue}), ErrSpecializationValidation)
 }

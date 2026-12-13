@@ -29,14 +29,14 @@ func TestBranchService_GetBranchV1_Success(t *testing.T) {
 }
 
 func TestClassifyBranchError(t *testing.T) {
-	require.ErrorIs(t, classifyBranchError(&pq.Error{Code: database.PgErrUniqueViolation}), ErrBranchNameConflict)
-	require.ErrorIs(t, classifyBranchError(&pq.Error{Code: database.PgErrInvalidParameterValue}), ErrBranchValidation)
+	require.ErrorIs(t, classifyBranchError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation}), ErrBranchNameConflict)
+	require.ErrorIs(t, classifyBranchError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue}), ErrBranchValidation)
 }
 
 func TestHallService_ClassifyHallError(t *testing.T) {
-	require.ErrorIs(t, classifyHallError(&pq.Error{Code: database.PgErrNoDataFound, Message: "branch"}), ErrBranchNotFound)
-	require.ErrorIs(t, classifyHallError(&pq.Error{Code: database.PgErrUniqueViolation}), ErrHallNameConflict)
-	require.ErrorIs(t, classifyHallError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "cannot activate hall while branch is inactive"}), ErrHallCannotActivateInactiveBranch)
+	require.ErrorIs(t, classifyHallError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "branch"}), ErrBranchNotFound)
+	require.ErrorIs(t, classifyHallError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation}), ErrHallNameConflict)
+	require.ErrorIs(t, classifyHallError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "cannot activate hall while branch is inactive"}), ErrHallCannotActivateInactiveBranch)
 }
 
 func TestHallService_GetBranchHallsV1_InvalidQuery(t *testing.T) {

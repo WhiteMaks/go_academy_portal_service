@@ -97,6 +97,7 @@ func writeScheduleServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrScheduleEventsQuery):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	default:
+		logUnhandledServiceError(ctx, "schedule", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

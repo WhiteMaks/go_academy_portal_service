@@ -40,6 +40,7 @@ func NewHallService(hallRepository repository.HallRepository, branchRepository r
 }
 
 func (s *hallService) CreateHallV1(ctx context.Context, request model.PostHallV1Request) (model.HallV1Response, error) {
+	ctx = WithOperation(ctx, "hall", "CreateHallV1")
 	params, err := prepareCreateHallV1Params(request)
 	if err != nil {
 		return model.HallV1Response{}, err
@@ -47,13 +48,14 @@ func (s *hallService) CreateHallV1(ctx context.Context, request model.PostHallV1
 
 	record, err := s.hallRepository.CreateHallV1(ctx, params)
 	if err != nil {
-		return model.HallV1Response{}, classifyHallError(err)
+		return model.HallV1Response{}, classifyHallError(ctx, err)
 	}
 
 	return s.mapHallRecordToResponse(ctx, record)
 }
 
 func (s *hallService) GetBranchHallsV1(ctx context.Context, branchID int64, query model.GetBranchHallsV1Query) (model.GetBranchHallsV1Response, error) {
+	ctx = WithOperation(ctx, "hall", "GetBranchHallsV1")
 	if err := model.ValidateGetBranchHallsV1Query(query); err != nil {
 		return model.GetBranchHallsV1Response{}, ErrHallListQuery
 	}
@@ -75,12 +77,12 @@ func (s *hallService) GetBranchHallsV1(ctx context.Context, branchID int64, quer
 
 	records, err := s.hallRepository.GetBranchHallsV1(ctx, listParams)
 	if err != nil {
-		return model.GetBranchHallsV1Response{}, classifyHallError(err)
+		return model.GetBranchHallsV1Response{}, classifyHallError(ctx, err)
 	}
 
 	total, err := s.hallRepository.CountBranchHallsV1(ctx, countParams)
 	if err != nil {
-		return model.GetBranchHallsV1Response{}, classifyHallError(err)
+		return model.GetBranchHallsV1Response{}, classifyHallError(ctx, err)
 	}
 
 	halls := make([]model.HallV1Response, 0, len(records))
@@ -101,14 +103,16 @@ func (s *hallService) GetBranchHallsV1(ctx context.Context, branchID int64, quer
 }
 
 func (s *hallService) GetHallV1(ctx context.Context, id int64) (model.HallV1Response, error) {
+	ctx = WithOperation(ctx, "hall", "GetHallV1")
 	record, err := s.hallRepository.GetHallV1(ctx, id)
 	if err != nil {
-		return model.HallV1Response{}, classifyHallError(err)
+		return model.HallV1Response{}, classifyHallError(ctx, err)
 	}
 	return s.mapHallRecordToResponse(ctx, record)
 }
 
 func (s *hallService) UpdateHallV1(ctx context.Context, id int64, request model.PutHallV1Request) (model.HallV1Response, error) {
+	ctx = WithOperation(ctx, "hall", "UpdateHallV1")
 	params, err := prepareUpdateHallV1Params(id, request)
 	if err != nil {
 		return model.HallV1Response{}, err
@@ -116,7 +120,7 @@ func (s *hallService) UpdateHallV1(ctx context.Context, id int64, request model.
 
 	record, err := s.hallRepository.UpdateHallV1(ctx, params)
 	if err != nil {
-		return model.HallV1Response{}, classifyHallError(err)
+		return model.HallV1Response{}, classifyHallError(ctx, err)
 	}
 
 	return s.mapHallRecordToResponse(ctx, record)
@@ -236,7 +240,7 @@ func (s *hallService) attachBranchEmbed(ctx context.Context, branchID int64, res
 	return response, nil
 }
 
-func classifyHallError(err error) error {
+func classifyHallError(ctx context.Context, err error) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
@@ -254,6 +258,7 @@ func classifyHallError(err error) error {
 			return ErrHallValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "hall", err)
 	return err
 }
 

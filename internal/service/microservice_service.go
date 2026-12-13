@@ -22,8 +22,10 @@ func NewMicroserviceService(userRepository repository.UserRepository) Microservi
 }
 
 func (m microserviceService) GetMicroserviceV1(ctx context.Context) (model.GetMicroserviceV1Response, error) {
+	ctx = WithOperation(ctx, "microservice", "GetMicroserviceV1")
 	isAdminCreationAllowed, err := m.userRepository.IsAdminCreationAllowedV1(ctx)
 	if err != nil {
+		LogUnexpectedServiceError(ctx, "microservice", err)
 		return model.GetMicroserviceV1Response{}, err
 	}
 

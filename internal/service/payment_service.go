@@ -38,6 +38,7 @@ func NewPaymentService(paymentRepository repository.PaymentRepository) PaymentSe
 }
 
 func (s *paymentService) GetPaymentsOverviewV1(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "GetPaymentsOverviewV1")
 	params := database.GetPaymentsOverviewV1Params{
 		PIncludeInactive: query.IncludeInactive,
 	}
@@ -55,7 +56,7 @@ func (s *paymentService) GetPaymentsOverviewV1(ctx context.Context, query model.
 
 	rows, err := s.paymentRepository.GetPaymentsOverviewV1(ctx, params)
 	if err != nil {
-		return model.GetPaymentsOverviewV1Response{}, classifyPaymentError(err)
+		return model.GetPaymentsOverviewV1Response{}, classifyPaymentError(ctx, err)
 	}
 
 	resp := model.GetPaymentsOverviewV1Response{
@@ -75,6 +76,7 @@ func (s *paymentService) GetPaymentsOverviewV1(ctx context.Context, query model.
 }
 
 func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "GetAthleteBillingV1")
 	limit := query.PaymentLimit
 	if limit <= 0 {
 		limit = 20
@@ -85,12 +87,12 @@ func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int6
 		if errors.Is(err, sql.ErrNoRows) {
 			return model.GetAthleteBillingV1Response{}, ErrAthleteNotFound
 		}
-		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(ctx, err)
 	}
 
 	subRows, err := s.paymentRepository.ListActiveAthleteSubscriptionsV1(ctx, athleteID)
 	if err != nil {
-		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(ctx, err)
 	}
 
 	paymentRows, err := s.paymentRepository.ListAthletePaymentRecordsTailV1(ctx, database.ListAthletePaymentRecordsTailV1Params{
@@ -98,7 +100,7 @@ func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int6
 		PLimit:     limit,
 	})
 	if err != nil {
-		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(ctx, err)
 	}
 
 	timelineRows, err := s.paymentRepository.ListAthleteBillingTimelineV1(ctx, database.ListAthleteBillingTimelineV1Params{
@@ -106,7 +108,7 @@ func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int6
 		PLimit:     limit,
 	})
 	if err != nil {
-		return model.GetAthleteBillingV1Response{}, classifyPaymentError(err)
+		return model.GetAthleteBillingV1Response{}, classifyPaymentError(ctx, err)
 	}
 
 	resp := model.GetAthleteBillingV1Response{
@@ -129,6 +131,7 @@ func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int6
 }
 
 func (s *paymentService) RecordPaymentV1(ctx context.Context, request model.PostPaymentRecordV1Request) (model.PaymentRecordV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "RecordPaymentV1")
 	if strings.TrimSpace(request.Method) == "" {
 		return model.PaymentRecordV1Response{}, ErrPaymentValidation
 	}
@@ -167,25 +170,27 @@ func (s *paymentService) RecordPaymentV1(ctx context.Context, request model.Post
 
 	row, err := s.paymentRepository.RecordPaymentV1(ctx, params)
 	if err != nil {
-		return model.PaymentRecordV1Response{}, classifyPaymentError(err)
+		return model.PaymentRecordV1Response{}, classifyPaymentError(ctx, err)
 	}
 	return mapPaymentRecordRow(row), nil
 }
 
 func (s *paymentService) GetAthleteBillingProfileV1(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "GetAthleteBillingProfileV1")
 	row, err := s.paymentRepository.GetAthleteBillingProfileV1(ctx, athleteID)
 	if err != nil {
-		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(ctx, err)
 	}
 	resp := mapAthleteBillingProfileRow(row)
 	resp, err = s.enrichBillingProfileGroupOptions(ctx, athleteID, resp)
 	if err != nil {
-		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(ctx, err)
 	}
 	return resp, nil
 }
 
 func (s *paymentService) PatchAthleteBillingProfileV1(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "PatchAthleteBillingProfileV1")
 	params := database.UpsertAthleteBillingProfileV1Params{
 		PAthleteID:                athleteID,
 		PBillingMode:              database.RootBillingMode(request.BillingMode),
@@ -211,12 +216,12 @@ func (s *paymentService) PatchAthleteBillingProfileV1(ctx context.Context, athle
 
 	row, err := s.paymentRepository.UpsertAthleteBillingProfileV1(ctx, params)
 	if err != nil {
-		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(ctx, err)
 	}
 	resp := mapUpsertAthleteBillingProfileRow(row)
 	resp, err = s.enrichBillingProfileGroupOptions(ctx, athleteID, resp)
 	if err != nil {
-		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(err)
+		return model.AthleteBillingProfileV1Response{}, classifyPaymentError(ctx, err)
 	}
 	return resp, nil
 }
@@ -241,14 +246,16 @@ func (s *paymentService) enrichBillingProfileGroupOptions(
 }
 
 func (s *paymentService) GetGroupPricingV1(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "GetGroupPricingV1")
 	row, err := s.paymentRepository.GetGroupPricingV1(ctx, groupID)
 	if err != nil {
-		return model.GroupPricingV1Response{}, classifyPaymentError(err)
+		return model.GroupPricingV1Response{}, classifyPaymentError(ctx, err)
 	}
 	return mapGroupPricingRow(row), nil
 }
 
 func (s *paymentService) PutGroupPricingV1(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "PutGroupPricingV1")
 	params := database.SetGroupPricingV1Params{
 		PGroupID:             groupID,
 		PMonthlyDefaultCents: request.MonthlyDefaultCents,
@@ -261,7 +268,7 @@ func (s *paymentService) PutGroupPricingV1(ctx context.Context, groupID int64, r
 
 	row, err := s.paymentRepository.SetGroupPricingV1(ctx, params)
 	if err != nil {
-		return model.GroupPricingV1Response{}, classifyPaymentError(err)
+		return model.GroupPricingV1Response{}, classifyPaymentError(ctx, err)
 	}
 	return mapSetGroupPricingRow(row), nil
 }
@@ -561,7 +568,7 @@ func mapGroupPricingCommon(
 	}
 }
 
-func classifyPaymentError(err error) error {
+func classifyPaymentError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -581,6 +588,7 @@ func classifyPaymentError(err error) error {
 			return ErrPaymentValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "payment", err)
 	return err
 }
 

@@ -33,6 +33,7 @@ func (c *userController) GetUserV1(ctx *gin.Context) {
 
 	response, err := c.userService.GetUserV1(ctx, payload.Username)
 	if err != nil {
+		logUnhandledServiceError(ctx, "user", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(err))
 		return
 	}
@@ -71,6 +72,7 @@ func (c *userController) CreateUserV1(ctx *gin.Context) {
 			return
 		}
 
+		logUnhandledServiceError(ctx, "user", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(err))
 		return
 	}
@@ -100,6 +102,7 @@ func (c *userController) CreateAdminV1(ctx *gin.Context) {
 			return
 		}
 
+		logUnhandledServiceError(ctx, "user", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 		return
 	}
@@ -123,6 +126,7 @@ func (c *userController) GenerateUserTokenV1(ctx *gin.Context) {
 			return
 		}
 
+		logUnhandledServiceError(ctx, "user", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 		return
 	}

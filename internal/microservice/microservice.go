@@ -89,7 +89,9 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	scheduleController := controller.NewScheduleController(scheduleService, userService)
 	specializationController := controller.NewSpecializationController(specializationService, userService)
 
-	router := gin.Default()
+	router := gin.New()
+	router.Use(gin.Recovery())
+	router.Use(middleware.RequestLogging())
 
 	allowOrigins := util.ParseAllowOrigins(config.CorsAllowOrigins)
 	if len(allowOrigins) == 0 {

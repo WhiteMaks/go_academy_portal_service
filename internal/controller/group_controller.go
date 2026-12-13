@@ -449,6 +449,7 @@ func writeGroupServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrGroupNameConflict), errors.Is(err, service.ErrGroupMemberAlreadyExists):
 		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(err))
 	default:
+		logUnhandledServiceError(ctx, "group", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

@@ -62,6 +62,7 @@ func NewGroupService(groupRepository repository.GroupRepository, paymentReposito
 }
 
 func (s *groupService) CreateGroupV1(ctx context.Context, request model.PostGroupV1Request) (model.GroupV1Response, error) {
+	ctx = WithOperation(ctx, "group", "CreateGroupV1")
 	params, err := prepareCreateGroupV1Params(request)
 	if err != nil {
 		return model.GroupV1Response{}, err
@@ -69,13 +70,14 @@ func (s *groupService) CreateGroupV1(ctx context.Context, request model.PostGrou
 
 	created, err := s.groupRepository.CreateGroupV1(ctx, params)
 	if err != nil {
-		return model.GroupV1Response{}, classifyGroupError(err)
+		return model.GroupV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	return s.GetGroupV1(ctx, created.ID)
 }
 
 func (s *groupService) GetGroupsV1(ctx context.Context, query model.GetGroupsV1Query) (model.GetGroupsV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupsV1")
 	if err := model.ValidateGetGroupsV1Query(query); err != nil {
 		return model.GetGroupsV1Response{}, ErrGroupListQuery
 	}
@@ -114,12 +116,12 @@ func (s *groupService) GetGroupsV1(ctx context.Context, query model.GetGroupsV1Q
 
 	records, err := s.groupRepository.GetGroupsV1(ctx, listParams)
 	if err != nil {
-		return model.GetGroupsV1Response{}, classifyGroupError(err)
+		return model.GetGroupsV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	total, err := s.groupRepository.CountGroupsV1(ctx, countParams)
 	if err != nil {
-		return model.GetGroupsV1Response{}, classifyGroupError(err)
+		return model.GetGroupsV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	groups := make([]model.GroupV1Response, 0, len(records))
@@ -136,30 +138,33 @@ func (s *groupService) GetGroupsV1(ctx context.Context, query model.GetGroupsV1Q
 }
 
 func (s *groupService) GetGroupV1(ctx context.Context, id int64) (model.GroupV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupV1")
 	record, err := s.groupRepository.GetGroupV1(ctx, id)
 	if err != nil {
-		return model.GroupV1Response{}, classifyGroupError(err)
+		return model.GroupV1Response{}, classifyGroupError(ctx, err)
 	}
 	return mapEnrichedGroupRow(record), nil
 }
 
 func (s *groupService) UpdateGroupV1(ctx context.Context, id int64, request model.PutGroupV1Request) (model.GroupV1Response, error) {
+	ctx = WithOperation(ctx, "group", "UpdateGroupV1")
 	params, err := prepareUpdateGroupV1Params(id, request)
 	if err != nil {
 		return model.GroupV1Response{}, err
 	}
 
 	if _, err := s.groupRepository.UpdateGroupV1(ctx, params); err != nil {
-		return model.GroupV1Response{}, classifyGroupError(err)
+		return model.GroupV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	return s.GetGroupV1(ctx, id)
 }
 
 func (s *groupService) GetGroupMembersV1(ctx context.Context, groupID int64) (model.GetGroupMembersV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupMembersV1")
 	records, err := s.groupRepository.GetGroupMembersV1(ctx, groupID)
 	if err != nil {
-		return model.GetGroupMembersV1Response{}, classifyGroupError(err)
+		return model.GetGroupMembersV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	members := make([]model.GroupMemberV1Response, 0, len(records))
@@ -171,6 +176,7 @@ func (s *groupService) GetGroupMembersV1(ctx context.Context, groupID int64) (mo
 }
 
 func (s *groupService) GetGroupMemberCandidatesV1(ctx context.Context, groupID int64, query model.GetGroupMemberCandidatesV1Query) (model.GetAthletesV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupMemberCandidatesV1")
 	if err := model.ValidateGetGroupMemberCandidatesV1Query(query); err != nil {
 		return model.GetAthletesV1Response{}, ErrAthleteListQuery
 	}
@@ -189,7 +195,7 @@ func (s *groupService) GetGroupMemberCandidatesV1(ctx context.Context, groupID i
 
 	records, err := s.groupRepository.GetGroupMemberCandidatesV1(ctx, listParams)
 	if err != nil {
-		return model.GetAthletesV1Response{}, classifyGroupError(err)
+		return model.GetAthletesV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	countQ := sql.NullString{}
@@ -198,7 +204,7 @@ func (s *groupService) GetGroupMemberCandidatesV1(ctx context.Context, groupID i
 	}
 	total, err := s.groupRepository.CountGroupMemberCandidatesV1(ctx, groupID, countQ)
 	if err != nil {
-		return model.GetAthletesV1Response{}, classifyGroupError(err)
+		return model.GetAthletesV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	athletes := make([]model.AthleteV1Response, 0, len(records))
@@ -229,6 +235,7 @@ func normalizeGroupMemberCandidatesPagination(searchQuery string, limit, offset 
 }
 
 func (s *groupService) AddGroupMemberV1(ctx context.Context, groupID int64, request model.PostGroupMemberV1Request) error {
+	ctx = WithOperation(ctx, "group", "AddGroupMemberV1")
 	if request.AthleteID <= 0 {
 		return ErrGroupValidation
 	}
@@ -236,18 +243,20 @@ func (s *groupService) AddGroupMemberV1(ctx context.Context, groupID int64, requ
 		PGroupID:   groupID,
 		PAthleteID: request.AthleteID,
 	})
-	return classifyGroupError(err)
+	return classifyGroupError(ctx, err)
 }
 
 func (s *groupService) RemoveGroupMemberV1(ctx context.Context, groupID, athleteID int64) error {
+	ctx = WithOperation(ctx, "group", "RemoveGroupMemberV1")
 	err := s.groupRepository.RemoveGroupMemberV1(ctx, database.RemoveGroupMemberV1Params{
 		PGroupID:   groupID,
 		PAthleteID: athleteID,
 	})
-	return classifyGroupError(err)
+	return classifyGroupError(ctx, err)
 }
 
 func (s *groupService) CreateGroupScheduleRuleV1(ctx context.Context, groupID int64, request model.PostGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error) {
+	ctx = WithOperation(ctx, "group", "CreateGroupScheduleRuleV1")
 	params, err := prepareScheduleRuleParams(groupID, 0, request.Recurrence, request.OnceDate, request.DaysOfWeek, request.StartTime, request.EndTime, request.UntilDate, request.Note)
 	if err != nil {
 		return model.GroupScheduleRuleV1Response{}, err
@@ -255,16 +264,17 @@ func (s *groupService) CreateGroupScheduleRuleV1(ctx context.Context, groupID in
 
 	rule, err := s.groupRepository.CreateGroupScheduleRuleV1(ctx, params)
 	if err != nil {
-		return model.GroupScheduleRuleV1Response{}, classifyGroupError(err)
+		return model.GroupScheduleRuleV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	return mapScheduleRule(rule), nil
 }
 
 func (s *groupService) GetGroupScheduleRulesV1(ctx context.Context, groupID int64) (model.GetGroupScheduleRulesV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupScheduleRulesV1")
 	records, err := s.groupRepository.GetGroupScheduleRulesV1(ctx, groupID)
 	if err != nil {
-		return model.GetGroupScheduleRulesV1Response{}, classifyGroupError(err)
+		return model.GetGroupScheduleRulesV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	rules := make([]model.GroupScheduleRuleV1Response, 0, len(records))
@@ -276,6 +286,7 @@ func (s *groupService) GetGroupScheduleRulesV1(ctx context.Context, groupID int6
 }
 
 func (s *groupService) UpdateGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64, request model.PutGroupScheduleRuleV1Request) (model.GroupScheduleRuleV1Response, error) {
+	ctx = WithOperation(ctx, "group", "UpdateGroupScheduleRuleV1")
 	params, err := prepareScheduleRuleParams(groupID, ruleID, request.Recurrence, request.OnceDate, request.DaysOfWeek, request.StartTime, request.EndTime, request.UntilDate, request.Note)
 	if err != nil {
 		return model.GroupScheduleRuleV1Response{}, err
@@ -293,28 +304,30 @@ func (s *groupService) UpdateGroupScheduleRuleV1(ctx context.Context, groupID, r
 		PNote:       params.PNote,
 	})
 	if err != nil {
-		return model.GroupScheduleRuleV1Response{}, classifyGroupError(err)
+		return model.GroupScheduleRuleV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	return mapScheduleRule(rule), nil
 }
 
 func (s *groupService) DeleteGroupScheduleRuleV1(ctx context.Context, groupID, ruleID int64) error {
+	ctx = WithOperation(ctx, "group", "DeleteGroupScheduleRuleV1")
 	err := s.groupRepository.DeleteGroupScheduleRuleV1(ctx, database.DeleteGroupScheduleRuleV1Params{
 		PGroupID: groupID,
 		PRuleID:  ruleID,
 	})
-	return classifyGroupError(err)
+	return classifyGroupError(ctx, err)
 }
 
 func (s *groupService) GetGroupAttendanceV1(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupAttendanceV1")
 	if query.SessionID <= 0 {
 		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
 	}
 
 	session, err := s.groupRepository.GetTrainingSessionV1(ctx, query.SessionID)
 	if err != nil {
-		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(ctx, err)
 	}
 	if session.GroupID != groupID {
 		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
@@ -325,7 +338,7 @@ func (s *groupService) GetGroupAttendanceV1(ctx context.Context, groupID int64, 
 		PSessionID: query.SessionID,
 	})
 	if err != nil {
-		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	resp := buildGroupAttendanceV1Response(session, rows)
@@ -334,6 +347,7 @@ func (s *groupService) GetGroupAttendanceV1(ctx context.Context, groupID int64, 
 }
 
 func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error) {
+	ctx = WithOperation(ctx, "group", "PutGroupAttendanceV1")
 	if request.SessionID <= 0 {
 		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
 	}
@@ -345,7 +359,7 @@ func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, 
 
 	session, err := s.groupRepository.GetTrainingSessionV1(ctx, request.SessionID)
 	if err != nil {
-		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(ctx, err)
 	}
 	if session.GroupID != groupID {
 		return model.GetGroupAttendanceV1Response{}, ErrGroupAttendanceValidation
@@ -357,7 +371,7 @@ func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, 
 		PMarks:     attendanceMarksToPgComposite(request.Marks),
 	})
 	if err != nil {
-		return model.GetGroupAttendanceV1Response{}, classifyGroupError(err)
+		return model.GetGroupAttendanceV1Response{}, classifyGroupError(ctx, err)
 	}
 
 	marks, warnings := parseUpsertAttendanceRows(rows)
@@ -774,7 +788,7 @@ func mapScheduleRule(record database.RootGroupScheduleRule) model.GroupScheduleR
 	return response
 }
 
-func classifyGroupError(err error) error {
+func classifyGroupError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -837,6 +851,7 @@ func classifyGroupError(err error) error {
 			return ErrGroupValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "group", err)
 	return err
 }
 

@@ -4,11 +4,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 
 	"github.com/WhiteMaks/go_academy_portal_service/util"
+	"github.com/WhiteMaks/go_academy_portal_service/util/applog"
 	"github.com/golang-migrate/migrate/v4"
 
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
@@ -20,18 +21,34 @@ import (
 func main() {
 	config, err := util.LoadConfig(".")
 	if err != nil {
-		log.Fatal("failed to load config:", err)
+		slog.Error("failed to load config", slog.String("error", err.Error()))
+		os.Exit(1)
 	}
 
-	err = migrateDatabase("file://.database/migrations", config.Database.ConnectionString)
-	if err != nil {
-		log.Fatal("failed to migrate the database:", err)
+	if _, err = applog.Init(applog.Config{
+		Level:       config.Logging.Level,
+		ServiceName: config.Logging.ServiceName,
+		GelfHost:    config.Logging.GelfHost,
+		GelfPort:    config.Logging.GelfPort,
+	}); err != nil {
+		slog.Error("failed to init logging", slog.String("error", err.Error()))
+		os.Exit(1)
 	}
 
-	err = migrateFunctions(".database/functions", config.Database.ConnectionString)
-	if err != nil {
-		log.Fatal("failed to migrate functions:", err)
+	logger := applog.Default()
+	logger.Info("starting database migration")
+
+	if err = migrateDatabase("file://.database/migrations", config.Database.ConnectionString); err != nil {
+		logger.Error("schema migration failed", slog.String("error", err.Error()))
+		os.Exit(1)
 	}
+	logger.Info("schema migration completed")
+
+	if err = migrateFunctions(".database/functions", config.Database.ConnectionString); err != nil {
+		logger.Error("functions migration failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	logger.Info("functions migration completed")
 }
 
 func migrateDatabase(migrationsDir string, connectionString string) error {
@@ -56,7 +73,12 @@ func migrateFunctions(functionsDir string, connectionString string) error {
 
 	files, _ := filepath.Glob(filepath.Join(functionsDir, "*.sql"))
 	for _, f := range files {
-		sqlBytes, _ := os.ReadFile(f)
+		logger := applog.Default()
+		logger.Debug("applying function file", slog.String("file", f))
+		sqlBytes, readErr := os.ReadFile(f)
+		if readErr != nil {
+			return readErr
+		}
 		_, err := dbConnection.Exec(string(sqlBytes))
 		if err != nil {
 			return fmt.Errorf("failed in %s: %w", f, err)

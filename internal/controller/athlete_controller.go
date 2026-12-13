@@ -236,6 +236,7 @@ func writeAthleteServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrAthletePhoneConflict):
 		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(service.ErrAthletePhoneConflict))
 	default:
+		logUnhandledServiceError(ctx, "athlete", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

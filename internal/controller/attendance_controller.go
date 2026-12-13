@@ -80,6 +80,7 @@ func writeAttendanceSessionsSummaryServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrGroupAttendanceValidation):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	default:
+		logUnhandledServiceError(ctx, "attendance", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

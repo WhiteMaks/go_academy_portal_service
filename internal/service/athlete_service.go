@@ -39,6 +39,7 @@ func NewAthleteService(athleteRepository repository.AthleteRepository) AthleteSe
 }
 
 func (s *athleteService) CreateAthleteV1(ctx context.Context, request model.PostAthleteV1Request) (model.AthleteV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "CreateAthleteV1")
 	params, err := prepareCreateAthleteV1Params(request)
 	if err != nil {
 		return model.AthleteV1Response{}, err
@@ -46,13 +47,14 @@ func (s *athleteService) CreateAthleteV1(ctx context.Context, request model.Post
 
 	record, err := s.athleteRepository.CreateAthleteV1(ctx, params)
 	if err != nil {
-		return model.AthleteV1Response{}, classifyAthleteError(err)
+		return model.AthleteV1Response{}, classifyAthleteError(ctx, err)
 	}
 
 	return mapAthleteRecordToResponse(record), nil
 }
 
 func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthletesV1Query) (model.GetAthletesV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthletesV1")
 	if err := model.ValidateGetAthletesV1Query(query); err != nil {
 		return model.GetAthletesV1Response{}, ErrAthleteListQuery
 	}
@@ -96,14 +98,16 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 }
 
 func (s *athleteService) GetAthleteV1(ctx context.Context, id int64) (model.AthleteV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthleteV1")
 	record, err := s.athleteRepository.GetAthleteV1(ctx, id)
 	if err != nil {
-		return model.AthleteV1Response{}, classifyAthleteError(err)
+		return model.AthleteV1Response{}, classifyAthleteError(ctx, err)
 	}
 	return mapAthleteRecordToResponse(record), nil
 }
 
 func (s *athleteService) UpdateAthleteV1(ctx context.Context, id int64, request model.PutAthleteV1Request) (model.AthleteV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "UpdateAthleteV1")
 	params, err := prepareUpdateAthleteV1Params(id, request)
 	if err != nil {
 		return model.AthleteV1Response{}, err
@@ -111,7 +115,7 @@ func (s *athleteService) UpdateAthleteV1(ctx context.Context, id int64, request 
 
 	record, err := s.athleteRepository.UpdateAthleteV1(ctx, params)
 	if err != nil {
-		return model.AthleteV1Response{}, classifyAthleteError(err)
+		return model.AthleteV1Response{}, classifyAthleteError(ctx, err)
 	}
 
 	return mapAthleteRecordToResponse(record), nil
@@ -376,7 +380,7 @@ func isIdentityKindSet(value *string) bool {
 	return value != nil && strings.TrimSpace(*value) != ""
 }
 
-func classifyAthleteError(err error) error {
+func classifyAthleteError(ctx context.Context, err error) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
@@ -390,6 +394,7 @@ func classifyAthleteError(err error) error {
 			return ErrAthleteValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "athlete", err)
 	return err
 }
 

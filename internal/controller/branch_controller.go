@@ -160,6 +160,7 @@ func writeBranchServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrBranchNameConflict):
 		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(service.ErrBranchNameConflict))
 	default:
+		logUnhandledServiceError(ctx, "branch", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

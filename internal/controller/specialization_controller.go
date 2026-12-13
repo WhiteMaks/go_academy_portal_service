@@ -159,6 +159,7 @@ func writeSpecializationServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrSpecializationNameConflict):
 		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(service.ErrSpecializationNameConflict))
 	default:
+		logUnhandledServiceError(ctx, "specialization", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

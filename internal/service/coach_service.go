@@ -37,6 +37,7 @@ func NewCoachService(coachRepository repository.CoachRepository) CoachService {
 }
 
 func (s *coachService) CreateCoachV1(ctx context.Context, request model.PostCoachV1Request) (model.CoachV1Response, error) {
+	ctx = WithOperation(ctx, "coach", "CreateCoachV1")
 	params, err := prepareCreateCoachV1Params(request)
 	if err != nil {
 		return model.CoachV1Response{}, err
@@ -44,13 +45,14 @@ func (s *coachService) CreateCoachV1(ctx context.Context, request model.PostCoac
 
 	created, err := s.coachRepository.CreateCoachV1(ctx, params)
 	if err != nil {
-		return model.CoachV1Response{}, classifyCoachError(err)
+		return model.CoachV1Response{}, classifyCoachError(ctx, err)
 	}
 
 	return s.GetCoachV1(ctx, created.ID)
 }
 
 func (s *coachService) GetCoachesV1(ctx context.Context, query model.GetCoachesV1Query) (model.GetCoachesV1Response, error) {
+	ctx = WithOperation(ctx, "coach", "GetCoachesV1")
 	if err := model.ValidateGetCoachesV1Query(query); err != nil {
 		return model.GetCoachesV1Response{}, ErrCoachListQuery
 	}
@@ -94,14 +96,16 @@ func (s *coachService) GetCoachesV1(ctx context.Context, query model.GetCoachesV
 }
 
 func (s *coachService) GetCoachV1(ctx context.Context, id int64) (model.CoachV1Response, error) {
+	ctx = WithOperation(ctx, "coach", "GetCoachV1")
 	record, err := s.coachRepository.GetCoachV1(ctx, id)
 	if err != nil {
-		return model.CoachV1Response{}, classifyCoachError(err)
+		return model.CoachV1Response{}, classifyCoachError(ctx, err)
 	}
 	return mapCoachEnrichedRow(record), nil
 }
 
 func (s *coachService) UpdateCoachV1(ctx context.Context, id int64, request model.PutCoachV1Request) (model.CoachV1Response, error) {
+	ctx = WithOperation(ctx, "coach", "UpdateCoachV1")
 	params, err := prepareUpdateCoachV1Params(id, request)
 	if err != nil {
 		return model.CoachV1Response{}, err
@@ -109,7 +113,7 @@ func (s *coachService) UpdateCoachV1(ctx context.Context, id int64, request mode
 
 	_, err = s.coachRepository.UpdateCoachV1(ctx, params)
 	if err != nil {
-		return model.CoachV1Response{}, classifyCoachError(err)
+		return model.CoachV1Response{}, classifyCoachError(ctx, err)
 	}
 
 	return s.GetCoachV1(ctx, id)
@@ -282,7 +286,7 @@ func parsePostgresStringArrayBytes(raw []byte) []string {
 	return []string(arr)
 }
 
-func classifyCoachError(err error) error {
+func classifyCoachError(ctx context.Context, err error) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
@@ -294,6 +298,7 @@ func classifyCoachError(err error) error {
 			return mapCoachValidationMessage(pqErr.Message)
 		}
 	}
+	LogUnexpectedServiceError(ctx, "coach", err)
 	return err
 }
 

@@ -615,12 +615,12 @@ func TestGroupService_GetGroupAttendanceV1_WithMarksAndAlerts(t *testing.T) {
 }
 
 func TestClassifyGroupError(t *testing.T) {
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrNoDataFound, Message: "schedule rule missing"}), ErrGroupScheduleRuleNotFound)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrUniqueViolation, Message: "already in group"}), ErrGroupMemberAlreadyExists)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "invalid limit"}), ErrGroupListQuery)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrNoDataFound, Message: "coach missing"}), ErrCoachNotFound)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "athlete is not in group for attendance"}), ErrGroupAttendanceAthleteNotInGroup)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrDatetimeFieldOverflow}), ErrGroupScheduleRuleValidation)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "schedule rule missing"}), ErrGroupScheduleRuleNotFound)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation, Message: "already in group"}), ErrGroupMemberAlreadyExists)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "invalid limit"}), ErrGroupListQuery)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "coach missing"}), ErrCoachNotFound)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "athlete is not in group for attendance"}), ErrGroupAttendanceAthleteNotInGroup)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrDatetimeFieldOverflow}), ErrGroupScheduleRuleValidation)
 }
 
 func TestGroupService_GetGroupsV1_MapsInterfaceFields(t *testing.T) {

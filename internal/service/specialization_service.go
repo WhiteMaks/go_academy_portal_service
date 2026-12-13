@@ -35,6 +35,7 @@ func NewSpecializationService(specializationRepository repository.Specialization
 }
 
 func (s *specializationService) CreateSpecializationV1(ctx context.Context, request model.PostSpecializationV1Request) (model.SpecializationV1Response, error) {
+	ctx = WithOperation(ctx, "specialization", "CreateSpecializationV1")
 	name, err := prepareSpecializationName(request.Name)
 	if err != nil {
 		return model.SpecializationV1Response{}, err
@@ -42,13 +43,14 @@ func (s *specializationService) CreateSpecializationV1(ctx context.Context, requ
 
 	record, err := s.specializationRepository.CreateSpecializationV1(ctx, name)
 	if err != nil {
-		return model.SpecializationV1Response{}, classifySpecializationError(err)
+		return model.SpecializationV1Response{}, classifySpecializationError(ctx, err)
 	}
 
 	return mapSpecializationRecordToResponse(record, false), nil
 }
 
 func (s *specializationService) GetSpecializationsV1(ctx context.Context, query model.GetSpecializationsV1Query) (model.GetSpecializationsV1Response, error) {
+	ctx = WithOperation(ctx, "specialization", "GetSpecializationsV1")
 	if err := model.ValidateGetSpecializationsV1Query(query); err != nil {
 		return model.GetSpecializationsV1Response{}, ErrSpecializationListQuery
 	}
@@ -101,14 +103,16 @@ func (s *specializationService) GetSpecializationsV1(ctx context.Context, query 
 }
 
 func (s *specializationService) GetSpecializationV1(ctx context.Context, id int64) (model.SpecializationV1Response, error) {
+	ctx = WithOperation(ctx, "specialization", "GetSpecializationV1")
 	record, err := s.specializationRepository.GetSpecializationV1(ctx, id)
 	if err != nil {
-		return model.SpecializationV1Response{}, classifySpecializationError(err)
+		return model.SpecializationV1Response{}, classifySpecializationError(ctx, err)
 	}
 	return mapSpecializationRecordToResponse(record, false), nil
 }
 
 func (s *specializationService) UpdateSpecializationV1(ctx context.Context, id int64, request model.PutSpecializationV1Request) (model.SpecializationV1Response, error) {
+	ctx = WithOperation(ctx, "specialization", "UpdateSpecializationV1")
 	name, err := prepareSpecializationName(request.Name)
 	if err != nil {
 		return model.SpecializationV1Response{}, err
@@ -126,7 +130,7 @@ func (s *specializationService) UpdateSpecializationV1(ctx context.Context, id i
 		PArchive:        sql.NullBool{Bool: request.Archive, Valid: true},
 	})
 	if err != nil {
-		return model.SpecializationV1Response{}, classifySpecializationError(err)
+		return model.SpecializationV1Response{}, classifySpecializationError(ctx, err)
 	}
 
 	return mapSpecializationRecordToResponse(record, false), nil
@@ -175,7 +179,7 @@ func mapSpecializationListRowToResponse(record database.GetSpecializationsV1Row)
 	return response
 }
 
-func classifySpecializationError(err error) error {
+func classifySpecializationError(ctx context.Context, err error) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
@@ -187,6 +191,7 @@ func classifySpecializationError(err error) error {
 			return ErrSpecializationValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "specialization", err)
 	return err
 }
 

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -28,9 +29,9 @@ func TestClassifyGroupError_Exhaustive(t *testing.T) {
 		{&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "recurrence bad"}, ErrGroupScheduleRuleValidation},
 	}
 	for _, tc := range cases {
-		got := classifyGroupError(tc.err)
+		got := classifyGroupError(context.Background(), tc.err)
 		require.ErrorIs(t, got, tc.want)
 	}
 	plain := errors.New("plain")
-	require.Equal(t, plain, classifyGroupError(plain))
+	require.Equal(t, plain, classifyGroupError(context.Background(), plain))
 }
