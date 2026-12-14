@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/lib/pq"
 	"github.com/stretchr/testify/require"
 )
 
@@ -163,9 +164,21 @@ func TestCreateAdminV1_SQLMockPaths(t *testing.T) {
 
 func TestCreateAdminV1_OnTestDatabase(t *testing.T) {
 	ctx := context.Background()
-	_, err := testQueries.CreateAdminV1(ctx, CreateAdminV1Params{
+	allowed, err := testQueries.IsAdminCreationAllowedV1(ctx)
+	require.NoError(t, err)
+	require.True(t, allowed.Valid)
+
+	params := CreateAdminV1Params{
 		PUsername: "cov-" + randomTestSuffix(),
 		PPassword: "cov-secret",
-	})
-	require.Error(t, err, "shared test DB уже содержит admin — вызов всё равно должен дойти до SQL")
+	}
+	_, err = testQueries.CreateAdminV1(ctx, params)
+	if allowed.Bool {
+		require.NoError(t, err)
+		return
+	}
+	require.Error(t, err)
+	var pqErr *pq.Error
+	require.True(t, errors.As(err, &pqErr))
+	require.Equal(t, PgErrNoDataFound, pqErr.Code)
 }
