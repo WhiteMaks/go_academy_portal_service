@@ -71,6 +71,7 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		"DELETE /api/groups/v1/:id/schedule-rules/v1/:rule_id",
 		"GET /api/schedule/v1/events",
 		"GET /api/schedule/v1/filter-options",
+		"GET /api/dashboard/v1/birthdays",
 	}
 	for _, route := range expected {
 		if !registeredRoutes[route] {

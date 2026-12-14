@@ -67,6 +67,11 @@ func manyQueryCases() []struct {
 			_, err := q.GetCoachesV1(ctx, GetCoachesV1Params{})
 			return err
 		}},
+		{"GetDashboardBirthdaysV1", func(ctx context.Context, q *Queries) error {
+			now := time.Now().UTC()
+			_, err := q.GetDashboardBirthdaysV1(ctx, GetDashboardBirthdaysV1Params{PAnchorDate: now, PWindowDays: 4})
+			return err
+		}},
 		{"GetGroupMemberCandidatesV1", func(ctx context.Context, q *Queries) error {
 			_, err := q.GetGroupMemberCandidatesV1(ctx, GetGroupMemberCandidatesV1Params{PGroupID: 1})
 			return err

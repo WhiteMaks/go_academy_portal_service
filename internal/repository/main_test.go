@@ -73,6 +73,14 @@ type mockStore struct {
 	listActiveAthleteSubscriptionsV1Func func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error)
 	getSpecializationsV1Func             func(ctx context.Context, params database.GetSpecializationsV1Params) ([]database.GetSpecializationsV1Row, error)
 	updateSpecializationV1Func           func(ctx context.Context, params database.UpdateSpecializationV1Params) (database.RootSpecialization, error)
+	getDashboardBirthdaysV1Func          func(ctx context.Context, params database.GetDashboardBirthdaysV1Params) ([]database.GetDashboardBirthdaysV1Row, error)
+}
+
+func (m *mockStore) GetDashboardBirthdaysV1(ctx context.Context, params database.GetDashboardBirthdaysV1Params) ([]database.GetDashboardBirthdaysV1Row, error) {
+	if m.getDashboardBirthdaysV1Func != nil {
+		return m.getDashboardBirthdaysV1Func(ctx, params)
+	}
+	return nil, nil
 }
 
 func (m *mockStore) CreateAdminV1(ctx context.Context, arg database.CreateAdminV1Params) (database.RootUser, error) {

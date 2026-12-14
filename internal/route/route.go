@@ -48,5 +48,7 @@ const (
 	ApiScheduleEventsV1        = "/api/schedule/v1/events"
 	ApiScheduleFilterOptionsV1 = "/api/schedule/v1/filter-options"
 
+	ApiDashboardBirthdaysV1 = "/api/dashboard/v1/birthdays"
+
 	ApiMicroserviceV1 = "/api/microservice/v1"
 )

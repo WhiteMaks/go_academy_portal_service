@@ -62,6 +62,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	groupRepository := repository.NewGroupRepository(ms.store)
 	attendanceRepository := repository.NewAttendanceRepository(ms.store)
 	scheduleRepository := repository.NewScheduleRepository(ms.store)
+	dashboardRepository := repository.NewDashboardRepository(ms.store)
 	paymentRepository := repository.NewPaymentRepository(ms.store)
 	specializationRepository := repository.NewSpecializationRepository(ms.store)
 
@@ -74,6 +75,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	groupService := service.NewGroupService(groupRepository, paymentRepository)
 	attendanceService := service.NewAttendanceService(attendanceRepository)
 	scheduleService := service.NewScheduleService(scheduleRepository)
+	dashboardService := service.NewDashboardService(dashboardRepository)
 	paymentService := service.NewPaymentService(paymentRepository)
 	specializationService := service.NewSpecializationService(specializationRepository)
 
@@ -87,6 +89,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	paymentController := controller.NewPaymentController(paymentService, userService)
 	attendanceController := controller.NewAttendanceController(attendanceService, userService)
 	scheduleController := controller.NewScheduleController(scheduleService, userService)
+	dashboardController := controller.NewDashboardController(dashboardService, userService)
 	specializationController := controller.NewSpecializationController(specializationService, userService)
 
 	router := gin.New()
@@ -179,6 +182,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 
 	authRoutes.GET(route.ApiScheduleEventsV1, scheduleController.GetScheduleEventsV1)
 	authRoutes.GET(route.ApiScheduleFilterOptionsV1, scheduleController.GetScheduleFilterOptionsV1)
+	authRoutes.GET(route.ApiDashboardBirthdaysV1, dashboardController.GetDashboardBirthdaysV1)
 
 	ms.Router = router
 

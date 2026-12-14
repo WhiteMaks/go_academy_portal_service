@@ -26,6 +26,11 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 	case "UpsertGroupAttendanceV1":
 		return sqlmock.NewRows([]string{"item_type", "athlete_id", "status", "updated_at", "warning_code", "warning_message"}).
 			AddRow("mark", int64(1), "present", now, "", "")
+	case "GetDashboardBirthdaysV1":
+		return sqlmock.NewRows([]string{
+			"person_kind", "id", "last_name", "first_name", "patronymic", "birth_date",
+			"occurrence_date", "day_offset", "relative_label", "turning_age",
+		}).AddRow("athlete", int64(1), "L", "F", "", date, date, int32(0), "today", int32(10))
 	case "GetAttendanceSessionsSummaryV1":
 		return sqlmock.NewRows([]string{
 			"session_id", "group_id", "title", "hall_name", "rule_id", "occurrence_date",
