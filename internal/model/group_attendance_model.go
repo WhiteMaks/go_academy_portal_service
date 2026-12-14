@@ -59,4 +59,5 @@ type AttendanceSessionSummaryV1 struct {
 	Sick           int64    `json:"sick"`
 	Unmarked       int64    `json:"unmarked"`
 	SessionPhase   string   `json:"session_phase"`
+	Cancelled      bool     `json:"cancelled"`
 }

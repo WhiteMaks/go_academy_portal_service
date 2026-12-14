@@ -46,6 +46,7 @@ func (s *attendanceService) GetAttendanceSessionsSummaryV1(ctx context.Context, 
 			Sick:           row.Sick,
 			Unmarked:       row.Unmarked,
 			SessionPhase:   row.SessionPhase,
+			Cancelled:      interfaceToBool(row.Cancelled),
 		})
 	}
 	return result, nil

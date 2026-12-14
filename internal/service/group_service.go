@@ -27,6 +27,11 @@ var (
 	ErrGroupScheduleRuleValidation      = errors.New("schedule rule validation failed")
 	ErrGroupAttendanceValidation        = errors.New("group attendance validation failed")
 	ErrGroupAttendanceAthleteNotInGroup = errors.New("athlete is not in group")
+	ErrGroupTrainingSessionsQuery       = errors.New("invalid group training sessions query")
+	ErrPastSessionNotAllowed            = errors.New("past session not allowed")
+	ErrSlotNotInSchedule                = errors.New("slot not in schedule")
+	ErrSessionCancelled                 = errors.New("training session cancelled")
+	ErrSessionNotCancelled              = errors.New("session is not cancelled")
 )
 
 type GroupService interface {
@@ -47,6 +52,10 @@ type GroupService interface {
 
 	GetGroupAttendanceV1(ctx context.Context, groupID int64, query model.GetGroupAttendanceV1Query) (model.GetGroupAttendanceV1Response, error)
 	PutGroupAttendanceV1(ctx context.Context, groupID int64, request model.PutGroupAttendanceV1Request) (model.GetGroupAttendanceV1Response, error)
+
+	GetGroupTrainingSessionsV1(ctx context.Context, groupID int64, query model.GetGroupTrainingSessionsV1Query) (model.GetGroupTrainingSessionsV1Response, error)
+	CancelGroupTrainingSessionsV1(ctx context.Context, groupID int64, request model.PostGroupTrainingSessionsCancelV1Request) error
+	RestoreGroupTrainingSessionsV1(ctx context.Context, groupID int64, request model.PostGroupTrainingSessionsRestoreV1Request) error
 }
 
 type groupService struct {
@@ -112,6 +121,12 @@ func (s *groupService) GetGroupsV1(ctx context.Context, query model.GetGroupsV1Q
 		status := sql.NullString{String: strings.ToLower(strings.TrimSpace(*query.ActivityStatus)), Valid: true}
 		listParams.PActivityStatus = status
 		countParams.PActivityStatus = status
+	}
+	if query.Sort != nil {
+		sort := strings.ToLower(strings.TrimSpace(*query.Sort))
+		if sort != "" {
+			listParams.PSort = sql.NullString{String: sort, Valid: true}
+		}
 	}
 
 	records, err := s.groupRepository.GetGroupsV1(ctx, listParams)
@@ -378,6 +393,70 @@ func (s *groupService) PutGroupAttendanceV1(ctx context.Context, groupID int64, 
 	resp := mapGroupAttendanceSessionResponseWithWarnings(session, marks, warnings)
 	resp.PaymentAlerts, _ = s.loadPaymentAlertsForGroup(ctx, groupID)
 	return resp, nil
+}
+
+func (s *groupService) GetGroupTrainingSessionsV1(ctx context.Context, groupID int64, query model.GetGroupTrainingSessionsV1Query) (model.GetGroupTrainingSessionsV1Response, error) {
+	ctx = WithOperation(ctx, "group", "GetGroupTrainingSessionsV1")
+	if err := model.ValidateGetGroupTrainingSessionsV1Query(query); err != nil {
+		return model.GetGroupTrainingSessionsV1Response{}, ErrGroupTrainingSessionsQuery
+	}
+
+	rows, err := s.groupRepository.ListGroupTrainingSessionsV1(ctx, database.ListGroupTrainingSessionsV1Params{
+		PGroupID: groupID,
+		PFrom:    dateOnlyToTime(query.From),
+		PTo:      dateOnlyToTime(query.To),
+	})
+	if err != nil {
+		return model.GetGroupTrainingSessionsV1Response{}, classifyGroupError(ctx, err)
+	}
+
+	sessions := make([]model.GroupTrainingSessionV1Response, 0, len(rows))
+	for _, row := range rows {
+		sessions = append(sessions, mapGroupTrainingSessionRow(row))
+	}
+
+	return model.GetGroupTrainingSessionsV1Response{
+		Sessions: sessions,
+		From:     query.From,
+		To:       query.To,
+		Total:    len(sessions),
+	}, nil
+}
+
+func (s *groupService) CancelGroupTrainingSessionsV1(ctx context.Context, groupID int64, request model.PostGroupTrainingSessionsCancelV1Request) error {
+	ctx = WithOperation(ctx, "group", "CancelGroupTrainingSessionsV1")
+	if len(request.Slots) == 0 || len(request.Slots) > model.GroupTrainingSessionsMaxSlots {
+		return ErrGroupTrainingSessionsQuery
+	}
+
+	var reason sql.NullString
+	if request.Reason != nil {
+		trimmed := strings.TrimSpace(*request.Reason)
+		if trimmed != "" {
+			reason = sql.NullString{String: trimmed, Valid: true}
+		}
+	}
+
+	err := s.groupRepository.CancelTrainingSessionsV1(ctx, database.CancelTrainingSessionsV1Params{
+		PGroupID:           groupID,
+		PSlots:             trainingSessionSlotsToPgComposite(request.Slots),
+		PCancelledByUserID: sql.NullInt64{},
+		PReason:            reason,
+	})
+	return classifyGroupError(ctx, err)
+}
+
+func (s *groupService) RestoreGroupTrainingSessionsV1(ctx context.Context, groupID int64, request model.PostGroupTrainingSessionsRestoreV1Request) error {
+	ctx = WithOperation(ctx, "group", "RestoreGroupTrainingSessionsV1")
+	if len(request.Slots) == 0 || len(request.Slots) > model.GroupTrainingSessionsMaxSlots {
+		return ErrGroupTrainingSessionsQuery
+	}
+
+	err := s.groupRepository.RestoreTrainingSessionsV1(ctx, database.RestoreTrainingSessionsV1Params{
+		PGroupID: groupID,
+		PSlots:   trainingSessionSlotsToPgComposite(request.Slots),
+	})
+	return classifyGroupError(ctx, err)
 }
 
 func (s *groupService) loadPaymentAlertsForGroup(ctx context.Context, groupID int64) ([]model.AthletePaymentAlertV1, error) {
@@ -724,6 +803,80 @@ func attendanceMarksToPgComposite(marks []model.AttendanceMarkV1) []string {
 	return out
 }
 
+func trainingSessionSlotsToPgComposite(slots []model.GroupTrainingSessionSlotV1) []string {
+	out := make([]string, len(slots))
+	for i, slot := range slots {
+		start := model.TimeOnlyToPgTime(slot.StartTime)
+		out[i] = fmt.Sprintf("(%d,%s,%s)", slot.RuleID, slot.OccurrenceDate.Time.Format("2006-01-02"), start.Format("15:04:05"))
+	}
+	return out
+}
+
+func mapGroupTrainingSessionRow(row database.ListGroupTrainingSessionsV1Row) model.GroupTrainingSessionV1Response {
+	resp := model.GroupTrainingSessionV1Response{
+		RuleID:         row.RuleID,
+		OccurrenceDate: model.DateOnly{Time: row.OccurrenceDate},
+		StartTime:      model.PgTimeToTimeOnly(row.StartTime),
+		EndTime:        model.PgTimeToTimeOnly(row.EndTime),
+		Status:         row.Status,
+		Hall: model.GroupTrainingSessionHallEmbedV1{
+			ID:         row.HallID,
+			Name:       row.HallName,
+			BranchID:   row.BranchID,
+			BranchName: row.BranchName,
+		},
+		Coaches: zipGroupTrainingSessionCoaches(
+			row.CoachIds,
+			row.CoachLastNames,
+			row.CoachFirstNames,
+			row.CoachPatronymics,
+		),
+	}
+	if row.SessionID > 0 {
+		id := row.SessionID
+		resp.SessionID = &id
+	}
+	return resp
+}
+
+func zipGroupTrainingSessionCoaches(ids []int64, lastNames, firstNames, patronymics []string) []model.GroupTrainingSessionCoachEmbedV1 {
+	if len(ids) == 0 {
+		return []model.GroupTrainingSessionCoachEmbedV1{}
+	}
+	out := make([]model.GroupTrainingSessionCoachEmbedV1, 0, len(ids))
+	for i, id := range ids {
+		embed := model.GroupTrainingSessionCoachEmbedV1{ID: id}
+		if i < len(lastNames) {
+			embed.LastName = lastNames[i]
+		}
+		if i < len(firstNames) {
+			embed.FirstName = firstNames[i]
+		}
+		if i < len(patronymics) {
+			p := strings.TrimSpace(patronymics[i])
+			if p != "" {
+				embed.Patronymic = &p
+			}
+		}
+		out = append(out, embed)
+	}
+	return out
+}
+
+func interfaceToBool(value interface{}) bool {
+	switch v := value.(type) {
+	case bool:
+		return v
+	case *bool:
+		if v == nil {
+			return false
+		}
+		return *v
+	default:
+		return false
+	}
+}
+
 func isValidAttendanceStatus(status string) bool {
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "present", "absent", "sick":
@@ -779,6 +932,8 @@ func classifyGroupError(ctx context.Context, err error) error {
 				return ErrGroupScheduleRuleNotFound
 			case strings.Contains(lower, "training session"):
 				return ErrGroupAttendanceValidation
+			case strings.Contains(lower, "session is not cancelled"):
+				return ErrSessionNotCancelled
 			case strings.Contains(lower, "session does not belong"):
 				return ErrGroupAttendanceValidation
 			case strings.Contains(lower, "athlete is not in group"):
@@ -804,6 +959,24 @@ func classifyGroupError(ctx context.Context, err error) error {
 			return ErrGroupAttendanceValidation
 		case database.PgErrInvalidParameterValue:
 			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "training session cancelled") {
+				return ErrSessionCancelled
+			}
+			if strings.Contains(lower, "past session not allowed") {
+				return ErrPastSessionNotAllowed
+			}
+			if strings.Contains(lower, "slot not in schedule") {
+				return ErrSlotNotInSchedule
+			}
+			if strings.Contains(lower, "session is not cancelled") {
+				return ErrSessionNotCancelled
+			}
+			if strings.Contains(lower, "date range too large") || strings.Contains(lower, "invalid date range") || strings.Contains(lower, "from and to are required") {
+				return ErrGroupTrainingSessionsQuery
+			}
+			if strings.Contains(lower, "slots are required") || strings.Contains(lower, "too many slots") {
+				return ErrGroupTrainingSessionsQuery
+			}
 			if strings.Contains(lower, "athlete is not in group for attendance") {
 				return ErrGroupAttendanceAthleteNotInGroup
 			}

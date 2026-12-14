@@ -35,6 +35,9 @@ const (
 	ApiGroupScheduleRulesV1    = "/api/groups/v1/:id/schedule-rules/v1"
 	ApiGroupScheduleRuleByIDV1 = "/api/groups/v1/:id/schedule-rules/v1/:rule_id"
 	ApiGroupAttendanceV1       = "/api/groups/v1/:id/attendance/v1"
+	ApiGroupSessionsV1         = "/api/groups/v1/:id/sessions/v1"
+	ApiGroupSessionsCancelV1   = "/api/groups/v1/:id/sessions/v1/cancel"
+	ApiGroupSessionsRestoreV1  = "/api/groups/v1/:id/sessions/v1/restore"
 	ApiGroupPricingV1          = "/api/groups/v1/:id/pricing"
 
 	ApiPaymentsOverviewV1 = "/api/payments/v1/overview"

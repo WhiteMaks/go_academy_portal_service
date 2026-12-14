@@ -25,6 +25,7 @@ type ScheduleEventV1Response struct {
 	Coaches        []ScheduleEventCoachEmbedV1 `json:"coaches"`
 	Hall           ScheduleEventHallEmbedV1    `json:"hall"`
 	Note           *string                     `json:"note"`
+	Cancelled      bool                        `json:"cancelled"`
 }
 
 type GetScheduleEventsV1Query struct {

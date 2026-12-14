@@ -160,8 +160,14 @@ BEGIN
 		e.hall_name,
 		e.branch_id,
 		e.branch_name,
-		e.note
+		e.note,
+		(c.group_id IS NOT NULL)
 	FROM expanded e
+	LEFT JOIN root.training_session_cancellations c
+		ON c.group_id = e.group_id
+		AND c.rule_id = e.rule_id
+		AND c.occurrence_date = e.occurrence_date
+		AND c.start_time = e.start_time
 	ORDER BY e.occurrence_date, e.start_time, e.group_id, e.rule_id;
 END;
 $$ LANGUAGE plpgsql STABLE;

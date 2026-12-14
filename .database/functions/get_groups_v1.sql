@@ -79,6 +79,7 @@ $$ LANGUAGE plpgsql STABLE;
 
 DROP FUNCTION IF EXISTS root.get_groups_v1(TEXT, BIGINT, BIGINT, TEXT, INTEGER, INTEGER);
 DROP FUNCTION IF EXISTS root.get_groups_v1(TEXT, BIGINT, BIGINT, BIGINT, TEXT, INTEGER, INTEGER);
+DROP FUNCTION IF EXISTS root.get_groups_v1(TEXT, BIGINT, BIGINT, BIGINT, TEXT, TEXT, INTEGER, INTEGER);
 
 CREATE OR REPLACE FUNCTION root.get_groups_v1(
 	p_q TEXT,
@@ -86,6 +87,7 @@ CREATE OR REPLACE FUNCTION root.get_groups_v1(
 	p_hall_id BIGINT,
 	p_specialization_id BIGINT,
 	p_activity_status TEXT,
+	p_sort TEXT,
 	p_limit INTEGER,
 	p_offset INTEGER
 )
@@ -93,6 +95,7 @@ RETURNS SETOF root.group_enriched_v1 AS $$
 DECLARE
 	v_q TEXT;
 	v_activity_status TEXT;
+	v_sort TEXT;
 	v_limit INTEGER;
 	v_offset INTEGER;
 BEGIN
@@ -101,6 +104,11 @@ BEGIN
 
 	IF v_activity_status IS NOT NULL AND v_activity_status NOT IN ('active', 'inactive') THEN
 		RAISE EXCEPTION 'invalid activity_status filter' USING ERRCODE = '22023';
+	END IF;
+
+	v_sort := lower(btrim(coalesce(p_sort, 'name')));
+	IF v_sort NOT IN ('name', 'members_desc') THEN
+		RAISE EXCEPTION 'invalid sort' USING ERRCODE = '22023';
 	END IF;
 
 	v_limit := coalesce(p_limit, 20);
@@ -158,7 +166,19 @@ BEGIN
 		AND (p_hall_id IS NULL OR g.hall_id = p_hall_id)
 		AND (p_specialization_id IS NULL OR g.specialization_id = p_specialization_id)
 		AND (v_activity_status IS NULL OR g.activity_status::text = v_activity_status)
-	ORDER BY g.name, g.id
+	ORDER BY
+		(
+			CASE
+				WHEN v_sort = 'members_desc' THEN (
+					SELECT count(*)::BIGINT
+					FROM root.group_members gm
+					WHERE gm.group_id = g.id
+				)
+				ELSE NULL
+			END
+		) DESC NULLS LAST,
+		g.name ASC,
+		g.id ASC
 	LIMIT v_limit
 	OFFSET v_offset;
 END;

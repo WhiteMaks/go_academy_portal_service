@@ -28,11 +28,19 @@ BEGIN
 		NULL,
 		'active'
 	) ev
+	LEFT JOIN root.training_session_cancellations c
+		ON c.group_id = ev.group_id
+		AND c.rule_id = ev.rule_id
+		AND c.occurrence_date = ev.occurrence_date
+		AND c.start_time = ev.start_time
+	WHERE c.group_id IS NULL
 	ON CONFLICT ON CONSTRAINT training_sessions_natural_key
 	DO UPDATE SET
 		end_time = EXCLUDED.end_time;
 
 	RETURN QUERY
+	SELECT *
+	FROM (
 	SELECT
 		ts.id,
 		ts.group_id,
@@ -53,7 +61,8 @@ BEGIN
 			WHEN now() >= ((ts.occurrence_date + ts.end_time) AT TIME ZONE 'Europe/Moscow') THEN 'completed'
 			WHEN now() >= ((ts.occurrence_date + ts.start_time) AT TIME ZONE 'Europe/Moscow') THEN 'in_progress'
 			ELSE 'upcoming'
-		END
+		END,
+		FALSE
 	FROM root.training_sessions ts
 	INNER JOIN root.groups g ON g.id = ts.group_id
 	INNER JOIN root.get_schedule_events_v1(
@@ -68,6 +77,11 @@ BEGIN
 		AND ev.rule_id = ts.rule_id
 		AND ev.occurrence_date = ts.occurrence_date
 		AND ev.start_time = ts.start_time
+	LEFT JOIN root.training_session_cancellations c
+		ON c.group_id = ts.group_id
+		AND c.rule_id = ts.rule_id
+		AND c.occurrence_date = ts.occurrence_date
+		AND c.start_time = ts.start_time
 	CROSS JOIN LATERAL (
 		SELECT count(*)::BIGINT AS members_total
 		FROM root.group_members gm
@@ -85,6 +99,46 @@ BEGIN
 	) st ON TRUE
 	WHERE ts.occurrence_date = p_occurrence_date
 		AND g.archived_at IS NULL
-	ORDER BY ts.start_time, ts.group_id, ts.id;
+		AND c.group_id IS NULL
+
+	UNION ALL
+
+	SELECT
+		ts.id,
+		ev.group_id,
+		ev.group_name,
+		ev.hall_name,
+		ev.rule_id,
+		ev.occurrence_date,
+		ev.start_time,
+		ev.end_time,
+		0::BIGINT,
+		0::BIGINT,
+		0::BIGINT,
+		0::BIGINT,
+		'cancelled',
+		TRUE
+	FROM root.get_schedule_events_v1(
+		p_occurrence_date,
+		p_occurrence_date,
+		NULL,
+		NULL,
+		NULL,
+		'active'
+	) ev
+	INNER JOIN root.training_session_cancellations c
+		ON c.group_id = ev.group_id
+		AND c.rule_id = ev.rule_id
+		AND c.occurrence_date = ev.occurrence_date
+		AND c.start_time = ev.start_time
+	INNER JOIN root.groups g ON g.id = ev.group_id
+	LEFT JOIN root.training_sessions ts
+		ON ts.group_id = ev.group_id
+		AND ts.rule_id = ev.rule_id
+		AND ts.occurrence_date = ev.occurrence_date
+		AND ts.start_time = ev.start_time
+	WHERE g.archived_at IS NULL
+	) combined
+	ORDER BY 7, 2, 1 NULLS LAST;
 END;
 $$ LANGUAGE plpgsql;

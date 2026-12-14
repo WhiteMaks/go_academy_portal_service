@@ -72,6 +72,13 @@ BEGIN
 		RAISE EXCEPTION 'session does not belong to group' USING ERRCODE = '22023';
 	END IF;
 
+	PERFORM root.assert_training_session_slot_not_cancelled_v1(
+		v_session.group_id,
+		v_session.rule_id,
+		v_session.occurrence_date,
+		v_session.start_time
+	);
+
 	PERFORM root.assert_group_membership_group_v1(p_group_id);
 
 	IF p_marks IS NULL OR cardinality(p_marks) = 0 THEN

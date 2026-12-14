@@ -44,6 +44,13 @@ BEGIN
 		RAISE EXCEPTION 'schedule slot not found for attendance session' USING ERRCODE = '22023';
 	END IF;
 
+	PERFORM root.assert_training_session_slot_not_cancelled_v1(
+		p_group_id,
+		p_rule_id,
+		p_occurrence_date,
+		p_start_time
+	);
+
 	PERFORM root.assert_group_membership_group_v1(p_group_id);
 
 	INSERT INTO root.training_sessions (

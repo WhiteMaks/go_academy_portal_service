@@ -71,6 +71,7 @@ type GetGroupsV1Query struct {
 	HallID           *int64  `form:"hall_id" binding:"omitempty,gt=0"`
 	SpecializationID *int64  `form:"specialization_id" binding:"omitempty,gt=0"`
 	ActivityStatus   *string `form:"activity_status" binding:"omitempty,oneof=active inactive"`
+	Sort             *string `form:"sort" binding:"omitempty,oneof=name members_desc"`
 	Limit            int     `form:"limit" binding:"omitempty,groups_page_limit"`
 	Offset           int     `form:"offset" binding:"omitempty,gte=0"`
 }

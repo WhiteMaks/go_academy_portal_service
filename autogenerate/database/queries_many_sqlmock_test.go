@@ -34,6 +34,11 @@ func manyQueryCases() []struct {
 			_, err := q.GetAttendanceSessionsSummaryV1(ctx, time.Now().UTC())
 			return err
 		}},
+		{"ListGroupTrainingSessionsV1", func(ctx context.Context, q *Queries) error {
+			now := time.Now().UTC()
+			_, err := q.ListGroupTrainingSessionsV1(ctx, ListGroupTrainingSessionsV1Params{PGroupID: 1, PFrom: now, PTo: now})
+			return err
+		}},
 		{"GetGroupAttendanceV1", func(ctx context.Context, q *Queries) error {
 			_, err := q.GetGroupAttendanceV1(ctx, GetGroupAttendanceV1Params{PGroupID: 1, PSessionID: 1})
 			return err

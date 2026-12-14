@@ -28,6 +28,10 @@ type GroupRepository interface {
 	GetGroupAttendanceV1(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error)
 	UpsertGroupAttendanceV1(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error)
 	GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error)
+
+	ListGroupTrainingSessionsV1(ctx context.Context, params database.ListGroupTrainingSessionsV1Params) ([]database.ListGroupTrainingSessionsV1Row, error)
+	CancelTrainingSessionsV1(ctx context.Context, params database.CancelTrainingSessionsV1Params) error
+	RestoreTrainingSessionsV1(ctx context.Context, params database.RestoreTrainingSessionsV1Params) error
 }
 
 type groupRepository struct {
@@ -107,4 +111,16 @@ func (r *groupRepository) UpsertGroupAttendanceV1(ctx context.Context, params da
 
 func (r *groupRepository) GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error) {
 	return r.store.GetTrainingSessionV1(ctx, sessionID)
+}
+
+func (r *groupRepository) ListGroupTrainingSessionsV1(ctx context.Context, params database.ListGroupTrainingSessionsV1Params) ([]database.ListGroupTrainingSessionsV1Row, error) {
+	return r.store.ListGroupTrainingSessionsV1(ctx, params)
+}
+
+func (r *groupRepository) CancelTrainingSessionsV1(ctx context.Context, params database.CancelTrainingSessionsV1Params) error {
+	return r.store.CancelTrainingSessionsV1(ctx, params)
+}
+
+func (r *groupRepository) RestoreTrainingSessionsV1(ctx context.Context, params database.RestoreTrainingSessionsV1Params) error {
+	return r.store.RestoreTrainingSessionsV1(ctx, params)
 }

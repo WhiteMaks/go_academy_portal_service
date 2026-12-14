@@ -27,8 +27,17 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 		return sqlmock.NewRows([]string{"item_type", "athlete_id", "status", "updated_at", "warning_code", "warning_message"}).
 			AddRow("mark", int64(1), "present", now, "", "")
 	case "GetAttendanceSessionsSummaryV1":
-		return sqlmock.NewRows([]string{"group_id", "group_name", "session_id", "occurrence_date", "member_count", "marked_count"}).
-			AddRow(int64(1), "G", int64(2), date, int32(3), int32(4))
+		return sqlmock.NewRows([]string{
+			"session_id", "group_id", "title", "hall_name", "rule_id", "occurrence_date",
+			"start_time", "end_time", "present", "absent", "sick", "unmarked", "session_phase", "cancelled",
+		}).AddRow(int64(2), int64(1), "G", "H", int64(3), date, now, now, int64(0), int64(0), int64(0), int64(0), "upcoming", false)
+	case "ListGroupTrainingSessionsV1":
+		return sqlmock.NewRows([]string{
+			"rule_id", "occurrence_date", "start_time", "end_time", "status", "session_id",
+			"hall_id", "hall_name", "branch_id", "branch_name",
+			"coach_ids", "coach_last_names", "coach_first_names", "coach_patronymics",
+		}).AddRow(int64(1), date, now, now, "scheduled", int64(0), int64(2), "H", int64(3), "B",
+			pq.Array([]int64{1}), pq.Array([]string{"c"}), pq.Array([]string{"C"}), pq.Array([]string{""}))
 	case "ListActiveAthleteSubscriptionsV1":
 		return sqlmock.NewRows([]string{"id", "subscription_type", "status", "valid_from", "valid_until", "sessions_total", "sessions_remaining", "payment_record_id", "created_at", "updated_at"}).
 			AddRow(int64(1), "monthly", "active", sql.NullTime{}, sql.NullTime{}, sql.NullInt32{}, sql.NullInt32{}, sql.NullInt64{}, now, now)
@@ -62,8 +71,8 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 		return sqlmock.NewRows([]string{"segment", "athlete_id", "last_name", "first_name", "patronymic", "pricing_group_id", "pricing_group_name", "billing_mode", "sessions_remaining", "training_access_when_in_debt", "active_batches_count", "activity_status", "head_subscription_type", "head_sessions_remaining", "head_sessions_total"}).
 			AddRow("ok", int64(1), "L", "F", "", int64(0), "", "monthly", int32(1), "allow", int32(0), "active", "monthly", int32(1), int32(12))
 	case "GetScheduleEventsV1":
-		return sqlmock.NewRows([]string{"occurrence_date", "start_time", "end_time", "group_id", "group_name", "rule_id", "recurrence", "coach_ids", "coach_last_names", "coach_first_names", "coach_patronymics", "hall_id", "hall_name", "branch_id", "branch_name", "note"}).
-			AddRow(date, now, now, int64(1), "G", int64(2), "weekly", pq.Array([]int64{1}), pq.Array([]string{"c"}), pq.Array([]string{"C"}), pq.Array([]string{""}), int64(3), "H", int64(4), "B", nil)
+		return sqlmock.NewRows([]string{"occurrence_date", "start_time", "end_time", "group_id", "group_name", "rule_id", "recurrence", "coach_ids", "coach_last_names", "coach_first_names", "coach_patronymics", "hall_id", "hall_name", "branch_id", "branch_name", "note", "cancelled"}).
+			AddRow(date, now, now, int64(1), "G", int64(2), "weekly", pq.Array([]int64{1}), pq.Array([]string{"c"}), pq.Array([]string{"C"}), pq.Array([]string{""}), int64(3), "H", int64(4), "B", nil, false)
 	case "ListAthleteBillingTimelineV1":
 		return sqlmock.NewRows([]string{"occurred_at", "entry_type", "payment_id", "payment_kind", "amount_cents", "paid_at", "method", "months_count", "sessions_count", "note", "charge_id", "group_id", "group_name", "session_date", "sessions_delta"}).
 			AddRow(now, "payment", int64(1), "monthly", int64(10), date, "cash", int32(0), int32(0), "", int64(0), int64(0), "", date, int32(0))

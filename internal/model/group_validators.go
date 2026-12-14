@@ -173,6 +173,12 @@ func ValidateGetGroupsV1Query(query GetGroupsV1Query) error {
 			return errors.New("invalid activity_status")
 		}
 	}
+	if query.Sort != nil {
+		sort := strings.ToLower(strings.TrimSpace(*query.Sort))
+		if sort != "name" && sort != "members_desc" {
+			return errors.New("invalid sort")
+		}
+	}
 	return nil
 }
 

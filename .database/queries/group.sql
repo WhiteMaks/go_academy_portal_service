@@ -43,6 +43,7 @@ FROM (
         sqlc.narg('p_hall_id'),
         sqlc.narg('p_specialization_id'),
         sqlc.narg('p_activity_status'),
+        sqlc.narg('p_sort'),
         sqlc.narg('p_limit'),
         sqlc.narg('p_offset')
     ) AS unnest

@@ -25,6 +25,9 @@ type mockGroupRepository struct {
 	getGroupAttendanceV1Func         func(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error)
 	upsertGroupAttendanceV1Func      func(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error)
 	getTrainingSessionV1Func         func(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error)
+	listGroupTrainingSessionsV1Func  func(ctx context.Context, params database.ListGroupTrainingSessionsV1Params) ([]database.ListGroupTrainingSessionsV1Row, error)
+	cancelTrainingSessionsV1Func     func(ctx context.Context, params database.CancelTrainingSessionsV1Params) error
+	restoreTrainingSessionsV1Func    func(ctx context.Context, params database.RestoreTrainingSessionsV1Params) error
 }
 
 func (m *mockGroupRepository) CreateGroupV1(ctx context.Context, params database.CreateGroupV1Params) (database.RootGroup, error) {
@@ -108,4 +111,25 @@ func (m *mockGroupRepository) GetTrainingSessionV1(ctx context.Context, sessionI
 		return database.GetTrainingSessionV1Row{}, nil
 	}
 	return m.getTrainingSessionV1Func(ctx, sessionID)
+}
+
+func (m *mockGroupRepository) ListGroupTrainingSessionsV1(ctx context.Context, params database.ListGroupTrainingSessionsV1Params) ([]database.ListGroupTrainingSessionsV1Row, error) {
+	if m.listGroupTrainingSessionsV1Func == nil {
+		return nil, nil
+	}
+	return m.listGroupTrainingSessionsV1Func(ctx, params)
+}
+
+func (m *mockGroupRepository) CancelTrainingSessionsV1(ctx context.Context, params database.CancelTrainingSessionsV1Params) error {
+	if m.cancelTrainingSessionsV1Func == nil {
+		return nil
+	}
+	return m.cancelTrainingSessionsV1Func(ctx, params)
+}
+
+func (m *mockGroupRepository) RestoreTrainingSessionsV1(ctx context.Context, params database.RestoreTrainingSessionsV1Params) error {
+	if m.restoreTrainingSessionsV1Func == nil {
+		return nil
+	}
+	return m.restoreTrainingSessionsV1Func(ctx, params)
 }

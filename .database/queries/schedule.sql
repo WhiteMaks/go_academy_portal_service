@@ -37,7 +37,8 @@ SELECT
 	(row).hall_name::varchar AS hall_name,
 	(row).branch_id::bigint AS branch_id,
 	(row).branch_name::varchar AS branch_name,
-	(row).note AS note
+	(row).note AS note,
+	COALESCE((row).cancelled::boolean, FALSE) AS cancelled
 FROM (
 	SELECT
 		unnest

@@ -47,6 +47,10 @@ func TestValidateGetGroupsV1Query_AllBranches(t *testing.T) {
 
 	badStatus := "paused"
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{ActivityStatus: &badStatus}))
+	badSort := "popular"
+	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Sort: &badSort}))
+	membersDesc := "members_desc"
+	require.NoError(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Sort: &membersDesc}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Q: strings.Repeat("а", GroupsSearchQMaxLen+1)}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Limit: -1}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Offset: -1}))

@@ -32,6 +32,10 @@ type GroupController interface {
 	GetGroupAttendanceV1(ctx *gin.Context)
 	PutGroupAttendanceV1(ctx *gin.Context)
 
+	GetGroupTrainingSessionsV1(ctx *gin.Context)
+	CancelGroupTrainingSessionsV1(ctx *gin.Context)
+	RestoreGroupTrainingSessionsV1(ctx *gin.Context)
+
 	GetGroupPricingV1(ctx *gin.Context)
 	PutGroupPricingV1(ctx *gin.Context)
 }
@@ -318,6 +322,70 @@ func (c *groupController) PutGroupAttendanceV1(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, response)
 }
 
+func (c *groupController) GetGroupTrainingSessionsV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var query model.GetGroupTrainingSessionsV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapGroupTrainingSessionsBindError(err)))
+		return
+	}
+	response, err := c.groupService.GetGroupTrainingSessionsV1(ctx.Request.Context(), groupID, query)
+	if err != nil {
+		writeGroupServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *groupController) CancelGroupTrainingSessionsV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var request model.PostGroupTrainingSessionsCancelV1Request
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapGroupTrainingSessionsBindError(err)))
+		return
+	}
+	if err := c.groupService.CancelGroupTrainingSessionsV1(ctx.Request.Context(), groupID, request); err != nil {
+		writeGroupServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, service.PrepareEmptyResponse())
+}
+
+func (c *groupController) RestoreGroupTrainingSessionsV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	groupID, err := parsePositiveID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid group id")))
+		return
+	}
+	var request model.PostGroupTrainingSessionsRestoreV1Request
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapGroupTrainingSessionsBindError(err)))
+		return
+	}
+	if err := c.groupService.RestoreGroupTrainingSessionsV1(ctx.Request.Context(), groupID, request); err != nil {
+		writeGroupServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, service.PrepareEmptyResponse())
+}
+
 func (c *groupController) DeleteGroupScheduleRuleV1(ctx *gin.Context) {
 	if !c.requireAdmin(ctx) {
 		return
@@ -424,10 +492,24 @@ func mapGroupAttendanceBindError(err error) error {
 	return err
 }
 
+func mapGroupTrainingSessionsBindError(err error) error {
+	var validationErrs validator.ValidationErrors
+	if errors.As(err, &validationErrs) {
+		return service.ErrGroupTrainingSessionsQuery
+	}
+	return err
+}
+
 func writeGroupServiceError(ctx *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrGroupListQuery), errors.Is(err, service.ErrAthleteListQuery):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+	case errors.Is(err, service.ErrGroupTrainingSessionsQuery):
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+	case errors.Is(err, service.ErrPastSessionNotAllowed), errors.Is(err, service.ErrSlotNotInSchedule), errors.Is(err, service.ErrSessionNotCancelled):
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+	case errors.Is(err, service.ErrSessionCancelled):
+		ctx.JSON(http.StatusBadRequest, service.PrepareCodedErrorResponse("session_cancelled", err))
 	case errors.Is(err, service.ErrGroupValidation), errors.Is(err, service.ErrGroupScheduleRuleValidation), errors.Is(err, service.ErrGroupAttendanceValidation):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrGroupAttendanceAthleteNotInGroup):

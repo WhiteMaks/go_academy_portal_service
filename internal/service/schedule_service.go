@@ -251,7 +251,8 @@ func mapScheduleEventRow(record database.GetScheduleEventsV1Row) model.ScheduleE
 			BranchID:   record.BranchID,
 			BranchName: record.BranchName,
 		},
-		Note: interfaceToOptionalString(record.Note),
+		Note:      interfaceToOptionalString(record.Note),
+		Cancelled: interfaceToBool(record.Cancelled),
 	}
 }
 
