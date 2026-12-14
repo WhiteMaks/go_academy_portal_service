@@ -20,6 +20,10 @@ func TestInterfaceConverters(t *testing.T) {
 	gotTime := interfaceToOptionalTime(archived)
 	require.NotNil(t, gotTime)
 	require.Equal(t, archived, *gotTime)
+	ptr := archived
+	require.Equal(t, &archived, interfaceToOptionalTime(&ptr))
+	require.Nil(t, interfaceToOptionalTime("not-time"))
+	require.Nil(t, interfaceToOptionalTime(nil))
 
 	gotBranch := interfaceToOptionalInt64("12")
 	require.NotNil(t, gotBranch)

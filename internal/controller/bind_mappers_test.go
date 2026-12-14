@@ -33,6 +33,7 @@ func TestMapBindErrors_Validation(t *testing.T) {
 	require.ErrorIs(t, mapHallListBindError(ve), service.ErrHallListQuery)
 	require.ErrorIs(t, mapGroupBindError(ve), service.ErrGroupValidation)
 	require.ErrorIs(t, mapGroupListBindError(ve), service.ErrGroupListQuery)
+	require.ErrorIs(t, mapGroupMemberCandidatesBindError(ve), service.ErrAthleteListQuery)
 	require.ErrorIs(t, mapGroupAttendanceBindError(ve), service.ErrGroupAttendanceValidation)
 	require.ErrorIs(t, mapSpecializationBindError(ve), service.ErrSpecializationValidation)
 	require.ErrorIs(t, mapSpecializationListBindError(ve), service.ErrSpecializationListQuery)
@@ -43,6 +44,13 @@ func TestMapBindErrors_Validation(t *testing.T) {
 
 func TestMapBindErrors_Passthrough(t *testing.T) {
 	plain := errors.New("plain")
+	require.Equal(t, plain, mapAthleteListBindError(plain))
 	require.Equal(t, plain, mapBranchBindError(plain))
+	require.Equal(t, plain, mapBranchListBindError(plain))
 	require.Equal(t, plain, mapCoachListBindError(plain))
+	require.Equal(t, plain, mapHallListBindError(plain))
+	require.Equal(t, plain, mapGroupListBindError(plain))
+	require.Equal(t, plain, mapGroupMemberCandidatesBindError(plain))
+	require.Equal(t, plain, mapScheduleEventsBindError(plain))
+	require.Equal(t, plain, mapSpecializationListBindError(plain))
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 	"time"
 
@@ -150,5 +151,8 @@ func TestSpecializationService_GetSpecializationsV1_WithFilters(t *testing.T) {
 }
 
 func TestClassifySpecializationError(t *testing.T) {
+	require.ErrorIs(t, classifySpecializationError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound}), ErrSpecializationNotFound)
+	require.ErrorIs(t, classifySpecializationError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation}), ErrSpecializationNameConflict)
 	require.ErrorIs(t, classifySpecializationError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue}), ErrSpecializationValidation)
+	require.Equal(t, errors.New("x"), classifySpecializationError(context.Background(), errors.New("x")))
 }

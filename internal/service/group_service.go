@@ -528,9 +528,9 @@ func intSliceToInt32(values []int) []int32 {
 func mapEnrichedGroupRow(record database.GetGroupV1Row) model.GroupV1Response {
 	coaches := zipGroupCoaches(
 		record.CoachIds,
-		groupCoachNamesFromDB(record.CoachLastNames),
-		groupCoachNamesFromDB(record.CoachFirstNames),
-		groupCoachNamesFromDB(record.CoachPatronymics),
+		record.CoachLastNames,
+		record.CoachFirstNames,
+		record.CoachPatronymics,
 		record.CoachActivityStatuses,
 	)
 	return mapEnrichedGroupRowGeneric(record, coaches)
@@ -539,9 +539,9 @@ func mapEnrichedGroupRow(record database.GetGroupV1Row) model.GroupV1Response {
 func mapEnrichedGroupRowFromList(record database.GetGroupsV1Row) model.GroupV1Response {
 	coaches := zipGroupCoaches(
 		record.CoachIds,
-		groupCoachNamesFromDB(record.CoachLastNames),
-		groupCoachNamesFromDB(record.CoachFirstNames),
-		groupCoachNamesFromDB(record.CoachPatronymics),
+		record.CoachLastNames,
+		record.CoachFirstNames,
+		record.CoachPatronymics,
 		record.CoachActivityStatuses,
 	)
 	return mapEnrichedGroupRowFromListGeneric(record, coaches)
@@ -670,29 +670,6 @@ func zipGroupCoaches(
 		out = append(out, embed)
 	}
 	return out
-}
-
-func groupCoachNamesFromDB(value interface{}) []string {
-	switch v := value.(type) {
-	case []string:
-		return v
-	case pq.StringArray:
-		return []string(v)
-	case []byte:
-		var arr pq.StringArray
-		if err := pq.Array(&arr).Scan(v); err != nil {
-			return nil
-		}
-		return []string(arr)
-	case string:
-		var arr pq.StringArray
-		if err := pq.Array(&arr).Scan([]byte(v)); err != nil {
-			return nil
-		}
-		return []string(arr)
-	default:
-		return nil
-	}
 }
 
 func mapGroupMemberRow(record database.GetGroupMembersV1Row) model.GroupMemberV1Response {

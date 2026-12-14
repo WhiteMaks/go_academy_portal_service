@@ -67,6 +67,25 @@ func TestPaymentService_RecordPaymentV1_Validation(t *testing.T) {
 		AthleteID: 1, Kind: "monthly", AmountCents: 100, Method: "cash",
 	})
 	require.ErrorIs(t, err, ErrPaymentValidation)
+
+	_, err = svc.RecordPaymentV1(context.Background(), model.PostPaymentRecordV1Request{
+		AthleteID: 1, Kind: "monthly", AmountCents: 0, Method: "cash",
+		PaidAt: model.DateOnly{Time: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
+	})
+	require.ErrorIs(t, err, ErrPaymentValidation)
+
+	_, err = svc.RecordPaymentV1(context.Background(), model.PostPaymentRecordV1Request{
+		AthleteID: 1, Kind: "sessions_purchase", AmountCents: 100, Method: "cash",
+		PaidAt: model.DateOnly{Time: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
+	})
+	require.ErrorIs(t, err, ErrPaymentValidation)
+
+	zero := int32(0)
+	_, err = svc.RecordPaymentV1(context.Background(), model.PostPaymentRecordV1Request{
+		AthleteID: 1, Kind: "adjustment", AmountCents: 0, Method: "cash", SessionsCount: &zero,
+		PaidAt: model.DateOnly{Time: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)},
+	})
+	require.ErrorIs(t, err, ErrPaymentValidation)
 }
 
 func TestPaymentService_RecordPaymentV1_Success(t *testing.T) {

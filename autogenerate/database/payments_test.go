@@ -157,6 +157,147 @@ func TestPayments_SessionsPurchaseAndFIFO(t *testing.T) {
 	require.Equal(t, 3, debits)
 }
 
+func TestPayments_AttendanceAbsentSickChargeTransitions(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	athleteID, groupID := setupPaymentTestAthlete(t, ctx, suffix+"absick")
+
+	paidAt := testTodayUTC()
+	_, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
+		PAthleteID: athleteID, PKind: RootPaymentKindSessionsPurchase, PAmountCents: 200000,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
+		PSessionsCount: sql.NullInt32{Int32: 4, Valid: true},
+	})
+	require.NoError(t, err)
+
+	start := time.Date(2000, 1, 1, 12, 0, 0, 0, time.UTC)
+	end := time.Date(2000, 1, 1, 13, 0, 0, 0, time.UTC)
+	rule, err := testQueries.CreateGroupScheduleRuleV1(ctx, CreateGroupScheduleRuleV1Params{
+		PGroupID: groupID, PRecurrence: "weekly", POnceDate: sql.NullTime{},
+		PDaysOfWeek: []int32{testISOWeekday(paidAt)},
+		PStartTime:  start, PEndTime: end, PUntilDate: sql.NullTime{}, PNote: sql.NullString{},
+	})
+	require.NoError(t, err)
+
+	sessionID, err := testQueries.EnsureTrainingSessionV1(ctx, EnsureTrainingSessionV1Params{
+		PGroupID: groupID, PRuleID: rule.ID, POccurrenceDate: paidAt, PStartTime: start,
+	})
+	require.NoError(t, err)
+
+	mark := func(status string) {
+		t.Helper()
+		_, err := testQueries.UpsertGroupAttendanceV1(ctx, UpsertGroupAttendanceV1Params{
+			PGroupID: groupID, PSessionID: sessionID,
+			PMarks: []string{formatAttendanceMarkComposite(athleteID, status)},
+		})
+		require.NoError(t, err)
+	}
+
+	remaining := func() int32 {
+		t.Helper()
+		billing, err := testQueries.GetAthleteBillingV1(ctx, athleteID)
+		require.NoError(t, err)
+		return billing.SessionsRemaining
+	}
+
+	startRemaining := remaining()
+
+	mark("present")
+	require.Equal(t, startRemaining-1, remaining())
+
+	mark("absent")
+	require.Equal(t, startRemaining-1, remaining(), "present→absent must not restore session")
+
+	mark("sick")
+	require.Equal(t, startRemaining, remaining(), "billable→sick must restore session")
+
+	mark("absent")
+	require.Equal(t, startRemaining-1, remaining(), "sick→absent must debit session")
+
+	mark("sick")
+	require.Equal(t, startRemaining, remaining())
+
+	mark("present")
+	require.Equal(t, startRemaining-1, remaining(), "sick→present must debit session")
+}
+
+func TestPayments_AttendanceBatchChargeDoesNotLeakPrevStatus(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	athleteFirst, groupID := setupPaymentTestAthlete(t, ctx, suffix+"batch1")
+	athleteSecondRow, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName: "Batch", PFirstName: suffix + "b",
+		PBirthDate: time.Date(2012, 8, 8, 0, 0, 0, 0, time.UTC),
+		PPhone:     uniqueTestAthletePhoneE164("+7911"), PPatronymic: sql.NullString{},
+	})
+	require.NoError(t, err)
+	athleteSecond := athleteSecondRow.ID
+	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: groupID, PAthleteID: athleteSecond})
+	require.NoError(t, err)
+
+	paidAt := testTodayUTC()
+	_, err = testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
+		PAthleteID: athleteSecond, PKind: RootPaymentKindSessionsPurchase, PAmountCents: 150000,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
+		PSessionsCount: sql.NullInt32{Int32: 3, Valid: true},
+	})
+	require.NoError(t, err)
+
+	start := time.Date(2000, 1, 1, 18, 0, 0, 0, time.UTC)
+	end := time.Date(2000, 1, 1, 19, 0, 0, 0, time.UTC)
+	rule, err := testQueries.CreateGroupScheduleRuleV1(ctx, CreateGroupScheduleRuleV1Params{
+		PGroupID: groupID, PRecurrence: "weekly", POnceDate: sql.NullTime{},
+		PDaysOfWeek: []int32{testISOWeekday(paidAt)},
+		PStartTime:  start, PEndTime: end, PUntilDate: sql.NullTime{}, PNote: sql.NullString{},
+	})
+	require.NoError(t, err)
+	sessionID, err := testQueries.EnsureTrainingSessionV1(ctx, EnsureTrainingSessionV1Params{
+		PGroupID: groupID, PRuleID: rule.ID, POccurrenceDate: paidAt, PStartTime: start,
+	})
+	require.NoError(t, err)
+
+	_, err = testQueries.UpsertGroupAttendanceV1(ctx, UpsertGroupAttendanceV1Params{
+		PGroupID: groupID, PSessionID: sessionID,
+		PMarks: []string{formatAttendanceMarkComposite(athleteFirst, "present")},
+	})
+	require.NoError(t, err)
+
+	billingBefore, err := testQueries.GetAthleteBillingV1(ctx, athleteSecond)
+	require.NoError(t, err)
+
+	_, err = testQueries.UpsertGroupAttendanceV1(ctx, UpsertGroupAttendanceV1Params{
+		PGroupID: groupID, PSessionID: sessionID,
+		PMarks: []string{
+			formatAttendanceMarkComposite(athleteFirst, "present"),
+			formatAttendanceMarkComposite(athleteSecond, "present"),
+		},
+	})
+	require.NoError(t, err)
+
+	billingAfter, err := testQueries.GetAthleteBillingV1(ctx, athleteSecond)
+	require.NoError(t, err)
+	require.Equal(t, billingBefore.SessionsRemaining-1, billingAfter.SessionsRemaining,
+		"second athlete first present in batch must debit despite first athlete already marked present")
+}
+
+func TestPayments_AthletePaymentAlertsSessionsLow(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	athleteID, _ := setupPaymentTestAthlete(t, ctx, suffix+"pal")
+
+	paidAt := testTodayUTC()
+	_, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
+		PAthleteID: athleteID, PKind: RootPaymentKindSessionsPurchase, PAmountCents: 100000,
+		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
+		PSessionsCount: sql.NullInt32{Int32: 2, Valid: true},
+	})
+	require.NoError(t, err)
+
+	alerts, err := testQueries.GetAthletePaymentAlertsV1(ctx, []int64{athleteID})
+	require.NoError(t, err)
+	require.NotEmpty(t, alerts)
+}
+
 func TestPayments_OverviewSessionsSegments(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()

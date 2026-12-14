@@ -241,9 +241,9 @@ func mapScheduleEventRow(record database.GetScheduleEventsV1Row) model.ScheduleE
 		Recurrence:     string(record.Recurrence),
 		Coaches: zipScheduleEventCoaches(
 			record.CoachIds,
-			groupCoachNamesFromDB(record.CoachLastNames),
-			groupCoachNamesFromDB(record.CoachFirstNames),
-			groupCoachNamesFromDB(record.CoachPatronymics),
+			record.CoachLastNames,
+			record.CoachFirstNames,
+			record.CoachPatronymics,
 		),
 		Hall: model.ScheduleEventHallEmbedV1{
 			ID:         record.HallID,

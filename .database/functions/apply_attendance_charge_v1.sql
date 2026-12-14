@@ -14,6 +14,8 @@ DECLARE
 	v_remaining_before  INTEGER;
 	v_billing_mode      root.billing_mode;
 	v_session_price     BIGINT;
+	v_prev_billable     BOOLEAN;
+	v_new_billable      BOOLEAN;
 BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 OR p_group_id IS NULL OR p_group_id <= 0 THEN
 		RAISE EXCEPTION 'invalid attendance charge parameters' USING ERRCODE = '22023';
@@ -22,7 +24,10 @@ BEGIN
 		RAISE EXCEPTION 'session_date is required' USING ERRCODE = '22023';
 	END IF;
 
-	IF p_new_status IS DISTINCT FROM 'present' AND p_previous_status = 'present' THEN
+	v_prev_billable := p_previous_status IN ('present'::root.attendance_status, 'absent'::root.attendance_status);
+	v_new_billable := p_new_status IN ('present'::root.attendance_status, 'absent'::root.attendance_status);
+
+	IF v_prev_billable AND p_new_status = 'sick'::root.attendance_status THEN
 		SELECT * INTO v_charge
 		FROM root.attendance_charges ac
 		WHERE ac.athlete_id = p_athlete_id
@@ -48,12 +53,12 @@ BEGIN
 		RETURN;
 	END IF;
 
-	IF p_new_status <> 'present' THEN
+	IF NOT v_new_billable THEN
 		RETURN QUERY SELECT 'skipped'::TEXT, 'none'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
 		RETURN;
 	END IF;
 
-	IF p_previous_status = 'present' THEN
+	IF v_prev_billable THEN
 		RETURN QUERY SELECT 'noop'::TEXT, 'none'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
 		RETURN;
 	END IF;

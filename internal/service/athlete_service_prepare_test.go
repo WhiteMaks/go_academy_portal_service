@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -97,6 +98,23 @@ func TestPrepareCreateAthleteV1Params_WithoutPhone(t *testing.T) {
 	params, err = prepareCreateAthleteV1Params(req)
 	require.NoError(t, err)
 	require.False(t, params.PPhone.Valid)
+}
+
+func TestNormalizeAthletePhoneRequired(t *testing.T) {
+	empty := ""
+	_, err := normalizeAthletePhoneRequired(&empty)
+	require.ErrorIs(t, err, ErrAthleteValidation)
+
+	ok := "+79001234567"
+	phone, err := normalizeAthletePhoneRequired(&ok)
+	require.NoError(t, err)
+	require.Equal(t, ok, phone)
+}
+
+func TestNormalizeAthletePhone_TooLongAfterNormalize(t *testing.T) {
+	long := "+7" + strings.Repeat("9", 20)
+	_, err := normalizeAthletePhone(&long)
+	require.ErrorIs(t, err, ErrAthleteValidation)
 }
 
 func TestNormalizeAthletePhone_EmptySentinels(t *testing.T) {

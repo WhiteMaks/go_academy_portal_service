@@ -52,6 +52,36 @@ func TestSpecializationV1_CRUDAndDuplicate(t *testing.T) {
 	require.Equal(t, name+" updated", gotAfterRestore.Name)
 }
 
+func TestSpecializationsV1_ListAndCount(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	name := "ListSpec " + suffix
+
+	created, err := testQueries.CreateSpecializationV1(ctx, name)
+	require.NoError(t, err)
+
+	cnt, err := testQueries.CountSpecializationsV1(ctx, CountSpecializationsV1Params{
+		PQ: sql.NullString{String: suffix, Valid: true},
+	})
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, cnt, int64(1))
+
+	rows, err := testQueries.GetSpecializationsV1(ctx, GetSpecializationsV1Params{
+		PQ:     sql.NullString{String: suffix, Valid: true},
+		PLimit: sql.NullInt32{Int32: 20, Valid: true}, POffset: sql.NullInt32{Valid: true},
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, rows)
+	var found bool
+	for _, row := range rows {
+		if row.ID == created.ID {
+			found = true
+			require.Equal(t, name, row.Name)
+		}
+	}
+	require.True(t, found)
+}
+
 func TestGroupV1_RequiresSpecializationID(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()

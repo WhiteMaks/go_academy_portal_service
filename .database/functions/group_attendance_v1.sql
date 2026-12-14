@@ -110,6 +110,8 @@ BEGIN
 			RAISE EXCEPTION 'athlete is not in group for attendance' USING ERRCODE = '22023';
 		END IF;
 
+		-- PL/pgSQL keeps SELECT INTO target on NOT FOUND; must reset between marks in batch.
+		v_prev_status := NULL;
 		SELECT m.status
 		INTO v_prev_status
 		FROM root.group_attendance_marks m
