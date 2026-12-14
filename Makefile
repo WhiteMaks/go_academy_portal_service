@@ -5,7 +5,7 @@ install-dependencies:
 	go install go.uber.org/mock/mockgen@latest
 
 migrate-db-up:
-	go run ./cmd/migration/main.go
+	go run ./cmd/migration
 
 migrate-db-down:
 	docker run --rm -v $(shell pwd)/.database/migrations:/migrations --network host migrate/migrate -path=/migrations/ -database postgres://user:password@localhost:15432/academy_portal_service?sslmode=disable down 1
@@ -35,9 +35,9 @@ test-coverage-check: test-coverage
 	COVERAGE_MIN=$(COVERAGE_MIN) bash scripts/check-coverage.sh .coverage/cover.out
 
 build-migration:
-	go build -o .bin/academy_portal_service/migration ./cmd/migration/main.go
+	go build -o .bin/academy_portal_service/migration ./cmd/migration
 
 build-microservice:
-	go build -o .bin/academy_portal_service/microservice ./cmd/microservice/main.go
+	go build -o .bin/academy_portal_service/microservice ./cmd/microservice
 
 .PHONY: setup-git install-dependencies migrate-db-up migrate-db-down autogenerate-code autogenerate-mock up-test-environment test test-coverage test-coverage-check build-migration build-microservice
