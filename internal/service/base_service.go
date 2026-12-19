@@ -22,6 +22,13 @@ func PrepareErrorResponse(err error) model.ErrorResponse {
 	}
 }
 
+func PrepareCodedErrorResponse(code string, err error) model.ErrorResponse {
+	return model.ErrorResponse{
+		Message: err.Error(),
+		Code:    code,
+	}
+}
+
 func PrepareCreateUserV1RecordParams(request model.PostUserV1Request, role database.RootUserRole, isActive bool) (database.CreateUserV1Params, error) {
 	hashPassword, err := util.HashPassword(request.Password)
 	if err != nil {

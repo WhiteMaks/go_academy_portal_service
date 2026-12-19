@@ -44,7 +44,7 @@ func TestDateOnly_UnmarshalTextAndParam(t *testing.T) {
 func TestPutAthleteV1Request_AsCreateShape(t *testing.T) {
 	note := "n"
 	put := PutAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: AthletePhone("+79001234567"),
 		BirthDate: DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
 		Note:      &note, ActivityStatus: "active",
 	}

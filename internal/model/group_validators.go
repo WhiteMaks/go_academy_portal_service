@@ -111,6 +111,9 @@ func ValidateGroupCreateFieldLengths(req PostGroupV1Request) error {
 	if runeLen(strings.TrimSpace(req.Name)) > GroupNameMaxLen {
 		return errors.New("group field too long")
 	}
+	if err := ValidateGroupCoachIDsUnique(req.CoachIDs); err != nil {
+		return err
+	}
 	if req.SpecializationID <= 0 {
 		return errors.New("specialization_id required")
 	}
@@ -119,6 +122,37 @@ func ValidateGroupCreateFieldLengths(req PostGroupV1Request) error {
 	}
 	if req.Note != nil && runeLen(strings.TrimSpace(*req.Note)) > GroupNoteMaxLen {
 		return errors.New("group field too long")
+	}
+	return nil
+}
+
+func ValidateGroupCoachIDsUnique(ids []int64) error {
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return errors.New("invalid coach_ids")
+		}
+		if _, ok := seen[id]; ok {
+			return errors.New("coach_ids must be unique")
+		}
+		seen[id] = struct{}{}
+	}
+	if len(ids) < 1 {
+		return errors.New("coach_ids is required")
+	}
+	return nil
+}
+
+// ValidateGetGroupMemberCandidatesV1Query — те же ограничения, что у списка athletes (limit/offset/q).
+func ValidateGetGroupMemberCandidatesV1Query(query GetGroupMemberCandidatesV1Query) error {
+	if runeLen(strings.TrimSpace(query.Q)) > AthletesSearchQMaxLen {
+		return errors.New("search query too long")
+	}
+	if query.Limit < 0 || query.Limit > AthletesListMaxLimit {
+		return errors.New("invalid limit")
+	}
+	if query.Offset < 0 {
+		return errors.New("invalid offset")
 	}
 	return nil
 }
@@ -137,6 +171,12 @@ func ValidateGetGroupsV1Query(query GetGroupsV1Query) error {
 		status := strings.ToLower(strings.TrimSpace(*query.ActivityStatus))
 		if status != "active" && status != "inactive" {
 			return errors.New("invalid activity_status")
+		}
+	}
+	if query.Sort != nil {
+		sort := strings.ToLower(strings.TrimSpace(*query.Sort))
+		if sort != "name" && sort != "members_desc" {
+			return errors.New("invalid sort")
 		}
 	}
 	return nil

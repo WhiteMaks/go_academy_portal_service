@@ -45,7 +45,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
 		PName:             "Group " + suffix,
-		PCoachID:          coach.ID,
+		PCoachIds:         []int64{coach.ID},
 		PHallID:           hall.ID,
 		PSpecializationID: specID,
 		PAgeLabel:         sql.NullString{},
@@ -54,7 +54,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = testQueries.SetGroupPricingV1(ctx, SetGroupPricingV1Params{
-		PGroupID: group.ID, PMonthlyDefaultCents: 300000, PSessionDefaultCents: 50000,
+		PGroupID: group.ID, PMonthlyDefaultCents: 300000, PSessionDefaultCents: 50000, PSessionsPerMonth: 12,
 		PEffectiveFrom: sql.NullTime{Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},
 	})
 	require.NoError(t, err)
@@ -88,7 +88,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		PLastName:  "One",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2012, 5, 5, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7902"),
+		PPhone:     uniqueTestAthletePhoneE164("+7902"),
 	})
 	require.NoError(t, err)
 
@@ -96,7 +96,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		PLastName:  "Two",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2013, 6, 6, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7903"),
+		PPhone:     uniqueTestAthletePhoneE164("+7903"),
 	})
 	require.NoError(t, err)
 
@@ -115,7 +115,7 @@ func TestGroupAttendanceV1_GetPutUpsertAndMembership(t *testing.T) {
 		PLastName:  "Three",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2014, 7, 7, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7904"),
+		PPhone:     uniqueTestAthletePhoneE164("+7904"),
 	})
 	require.NoError(t, err)
 

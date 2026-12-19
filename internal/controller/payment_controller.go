@@ -93,6 +93,7 @@ func writePaymentServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrAthleteNotFound), errors.Is(err, service.ErrGroupNotFound), errors.Is(err, service.ErrPaymentNotFound):
 		ctx.JSON(http.StatusNotFound, service.PrepareErrorResponse(err))
 	default:
+		logUnhandledServiceError(ctx, "payment", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

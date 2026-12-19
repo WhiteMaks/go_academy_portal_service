@@ -12,7 +12,7 @@ func TestValidateAthleteCreateFieldLengths_ParentFields(t *testing.T) {
 	long := strings.Repeat("а", AthleteNameMaxLen+1)
 	parent := long
 	req := PostAthleteV1Request{
-		LastName: "A", FirstName: "B", Phone: "+79001234567",
+		LastName: "A", FirstName: "B", Phone: AthletePhone("+79001234567"),
 		ParentLastName: &parent,
 	}
 	require.Error(t, ValidateAthleteCreateFieldLengths(req))

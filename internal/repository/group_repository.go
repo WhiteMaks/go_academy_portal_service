@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
 )
@@ -14,6 +15,8 @@ type GroupRepository interface {
 	UpdateGroupV1(ctx context.Context, params database.UpdateGroupV1Params) (database.RootGroup, error)
 
 	GetGroupMembersV1(ctx context.Context, groupID int64) ([]database.GetGroupMembersV1Row, error)
+	GetGroupMemberCandidatesV1(ctx context.Context, params database.GetGroupMemberCandidatesV1Params) ([]database.RootAthlete, error)
+	CountGroupMemberCandidatesV1(ctx context.Context, groupID int64, q sql.NullString) (int64, error)
 	AddGroupMemberV1(ctx context.Context, params database.AddGroupMemberV1Params) (database.RootGroupMember, error)
 	RemoveGroupMemberV1(ctx context.Context, params database.RemoveGroupMemberV1Params) error
 
@@ -25,6 +28,10 @@ type GroupRepository interface {
 	GetGroupAttendanceV1(ctx context.Context, params database.GetGroupAttendanceV1Params) ([]database.GetGroupAttendanceV1Row, error)
 	UpsertGroupAttendanceV1(ctx context.Context, params database.UpsertGroupAttendanceV1Params) ([]database.UpsertGroupAttendanceV1Row, error)
 	GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error)
+
+	ListGroupTrainingSessionsV1(ctx context.Context, params database.ListGroupTrainingSessionsV1Params) ([]database.ListGroupTrainingSessionsV1Row, error)
+	CancelTrainingSessionsV1(ctx context.Context, params database.CancelTrainingSessionsV1Params) error
+	RestoreTrainingSessionsV1(ctx context.Context, params database.RestoreTrainingSessionsV1Params) error
 }
 
 type groupRepository struct {
@@ -57,6 +64,17 @@ func (r *groupRepository) UpdateGroupV1(ctx context.Context, params database.Upd
 
 func (r *groupRepository) GetGroupMembersV1(ctx context.Context, groupID int64) ([]database.GetGroupMembersV1Row, error) {
 	return r.store.GetGroupMembersV1(ctx, groupID)
+}
+
+func (r *groupRepository) GetGroupMemberCandidatesV1(ctx context.Context, params database.GetGroupMemberCandidatesV1Params) ([]database.RootAthlete, error) {
+	return r.store.GetGroupMemberCandidatesV1(ctx, params)
+}
+
+func (r *groupRepository) CountGroupMemberCandidatesV1(ctx context.Context, groupID int64, q sql.NullString) (int64, error) {
+	return r.store.CountGroupMemberCandidatesV1(ctx, database.CountGroupMemberCandidatesV1Params{
+		PGroupID: groupID,
+		PQ:       q,
+	})
 }
 
 func (r *groupRepository) AddGroupMemberV1(ctx context.Context, params database.AddGroupMemberV1Params) (database.RootGroupMember, error) {
@@ -93,4 +111,16 @@ func (r *groupRepository) UpsertGroupAttendanceV1(ctx context.Context, params da
 
 func (r *groupRepository) GetTrainingSessionV1(ctx context.Context, sessionID int64) (database.GetTrainingSessionV1Row, error) {
 	return r.store.GetTrainingSessionV1(ctx, sessionID)
+}
+
+func (r *groupRepository) ListGroupTrainingSessionsV1(ctx context.Context, params database.ListGroupTrainingSessionsV1Params) ([]database.ListGroupTrainingSessionsV1Row, error) {
+	return r.store.ListGroupTrainingSessionsV1(ctx, params)
+}
+
+func (r *groupRepository) CancelTrainingSessionsV1(ctx context.Context, params database.CancelTrainingSessionsV1Params) error {
+	return r.store.CancelTrainingSessionsV1(ctx, params)
+}
+
+func (r *groupRepository) RestoreTrainingSessionsV1(ctx context.Context, params database.RestoreTrainingSessionsV1Params) error {
+	return r.store.RestoreTrainingSessionsV1(ctx, params)
 }

@@ -31,7 +31,7 @@ func TestPaymentService_PutGroupPricingV1_WithEffectiveFrom(t *testing.T) {
 		},
 	})
 	resp, err := svc.PutGroupPricingV1(context.Background(), 2, model.PutGroupPricingV1Request{
-		MonthlyDefaultCents: 100, SessionDefaultCents: 50, EffectiveFrom: &effective,
+		MonthlyDefaultCents: 100, SessionDefaultCents: 50, SessionsPerMonth: 12, EffectiveFrom: &effective,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(100), resp.MonthlyDefaultCents)
@@ -99,18 +99,15 @@ func TestPaymentService_PatchAthleteBillingProfileV1_OptionalFields(t *testing.T
 	require.Len(t, resp.PricingGroupOptions, 1)
 }
 
-func TestPaymentService_GetAthleteWalletV1_LedgerCountError(t *testing.T) {
+func TestPaymentService_GetAthleteBillingV1_PaymentRecordsError(t *testing.T) {
 	svc := NewPaymentService(&mockPaymentRepository{
-		getAthleteWalletV1Func: func(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error) {
-			return database.GetAthleteWalletV1Row{AthleteID: 1}, nil
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+			return database.GetAthleteBillingV1Row{AthleteID: 1}, nil
 		},
-		getWalletLedgerTailV1Func: func(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-			return nil, nil
-		},
-		countWalletLedgerEntriesV1Func: func(ctx context.Context, athleteID int64) (int64, error) {
-			return 0, context.Canceled
+		listAthletePaymentRecordsTailV1Func: func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+			return nil, context.Canceled
 		},
 	})
-	_, err := svc.GetAthleteWalletV1(context.Background(), 1, model.GetAthleteWalletV1Query{})
+	_, err := svc.GetAthleteBillingV1(context.Background(), 1, model.GetAthleteBillingV1Query{})
 	require.Error(t, err)
 }

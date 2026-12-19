@@ -16,7 +16,7 @@ func TestGetAthleteBillingProfileV1_Scan(t *testing.T) {
 		PLastName:  "BillScan",
 		PFirstName: suffix,
 		PBirthDate: time.Date(2012, 4, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7940"),
+		PPhone:     uniqueTestAthletePhoneE164("+7940"),
 	})
 	require.NoError(t, err)
 

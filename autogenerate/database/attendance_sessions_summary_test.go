@@ -57,7 +57,7 @@ func TestAttendanceSessionsSummaryV1_CountsAndUnmarked(t *testing.T) {
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
 		PName:             "Summary Group " + suffix,
-		PCoachID:          coach.ID,
+		PCoachIds:         []int64{coach.ID},
 		PHallID:           hall.ID,
 		PSpecializationID: specID,
 		PAgeLabel:         sql.NullString{},
@@ -89,19 +89,19 @@ func TestAttendanceSessionsSummaryV1_CountsAndUnmarked(t *testing.T) {
 	athleteA, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "One", PFirstName: suffix,
 		PBirthDate: time.Date(2012, 5, 5, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7902"),
+		PPhone:     uniqueTestAthletePhoneE164("+7902"),
 	})
 	require.NoError(t, err)
 	athleteB, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Two", PFirstName: suffix,
 		PBirthDate: time.Date(2013, 6, 6, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7903"),
+		PPhone:     uniqueTestAthletePhoneE164("+7903"),
 	})
 	require.NoError(t, err)
 	athleteC, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Three", PFirstName: suffix,
 		PBirthDate: time.Date(2014, 7, 7, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7904"),
+		PPhone:     uniqueTestAthletePhoneE164("+7904"),
 	})
 	require.NoError(t, err)
 	for _, athleteID := range []int64{athleteA.ID, athleteB.ID, athleteC.ID} {
@@ -180,7 +180,7 @@ func TestAttendanceSessionsSummaryV1_TwoSessionsSameGroupIndependent(t *testing.
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
 		PLastName: "Slot", PFirstName: suffix,
 		PBirthDate: time.Date(2012, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:     uniqueTestPhoneE164("+7915"),
+		PPhone:     uniqueTestAthletePhoneE164("+7915"),
 	})
 	require.NoError(t, err)
 	_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: athlete.ID})
@@ -241,7 +241,7 @@ func createAttendanceTestGroupFixtures(t *testing.T, ctx context.Context, suffix
 	})
 	require.NoError(t, err)
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "G " + suffix, PCoachID: coach.ID, PHallID: hall.ID,
+		PName: "G " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
 		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)

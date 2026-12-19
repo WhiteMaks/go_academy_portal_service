@@ -47,9 +47,19 @@ func TestValidateGetGroupsV1Query_AllBranches(t *testing.T) {
 
 	badStatus := "paused"
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{ActivityStatus: &badStatus}))
+	badSort := "popular"
+	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Sort: &badSort}))
+	membersDesc := "members_desc"
+	require.NoError(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Sort: &membersDesc}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Q: strings.Repeat("а", GroupsSearchQMaxLen+1)}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Limit: -1}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Offset: -1}))
+}
+
+func TestValidateGroupCoachIDsUnique(t *testing.T) {
+	require.Error(t, ValidateGroupCoachIDsUnique([]int64{1, 1}))
+	require.Error(t, ValidateGroupCoachIDsUnique(nil))
+	require.NoError(t, ValidateGroupCoachIDsUnique([]int64{1, 2}))
 }
 
 func TestValidateGroupCreateFieldLengths_Note(t *testing.T) {

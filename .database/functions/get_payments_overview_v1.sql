@@ -22,27 +22,34 @@ BEGIN
 			COALESCE(abp.pricing_group_id, root.resolve_athlete_pricing_group_id_v1(a.id)) AS pricing_group_id,
 			g.name AS pricing_group_name,
 			COALESCE(abp.training_access_when_in_debt, 'allow'::root.training_access_when_in_debt) AS access_flag,
-			COALESCE(w.balance_cents, 0) AS balance_cents,
-			ms.valid_until AS monthly_valid_until,
-			CASE WHEN ms.valid_until IS NOT NULL THEN (ms.valid_until - CURRENT_DATE) ELSE NULL END AS days_until_monthly_end,
-			root.compute_session_unit_cents_v1(
-				a.id,
-				COALESCE(abp.pricing_group_id, root.resolve_athlete_pricing_group_id_v1(a.id))
-			) AS session_unit_cents
+			COALESCE(a.sessions_remaining, 0) AS sessions_remaining,
+			COALESCE(batch_cnt.cnt, 0)::INTEGER AS active_batches_count,
+			a.activity_status,
+			head_batch.subscription_type AS head_subscription_type,
+			head_batch.sessions_remaining AS head_sessions_remaining,
+			head_batch.sessions_total AS head_sessions_total
 		FROM root.athletes a
 		LEFT JOIN root.athlete_billing_profiles abp ON abp.athlete_id = a.id
-		LEFT JOIN root.athlete_wallets w ON w.athlete_id = a.id
+		LEFT JOIN root.groups g ON g.id = COALESCE(abp.pricing_group_id, root.resolve_athlete_pricing_group_id_v1(a.id))
 		LEFT JOIN LATERAL (
-			SELECT s.valid_until
+			SELECT COUNT(*)::BIGINT AS cnt
 			FROM root.athlete_subscriptions s
 			WHERE s.athlete_id = a.id
-				AND s.subscription_type = 'monthly'
 				AND s.status = 'active'
-				AND s.valid_until >= CURRENT_DATE
-			ORDER BY s.valid_until DESC, s.id DESC
+				AND s.sessions_remaining > 0
+		) batch_cnt ON true
+		LEFT JOIN LATERAL (
+			SELECT
+				s.subscription_type,
+				s.sessions_remaining,
+				s.sessions_total
+			FROM root.athlete_subscriptions s
+			WHERE s.athlete_id = a.id
+				AND s.status = 'active'
+				AND s.sessions_remaining > 0
+			ORDER BY s.created_at ASC, s.id ASC
 			LIMIT 1
-		) ms ON true
-		LEFT JOIN root.groups g ON g.id = COALESCE(abp.pricing_group_id, root.resolve_athlete_pricing_group_id_v1(a.id))
+		) head_batch ON true
 		WHERE a.archived_at IS NULL
 			AND (p_include_inactive OR a.activity_status = 'active')
 			AND (
@@ -70,12 +77,8 @@ BEGIN
 		SELECT
 			b.*,
 			CASE
-				WHEN COALESCE(b.balance_cents, 0) < 0 THEN 'negative_balance'
-				WHEN b.monthly_valid_until IS NOT NULL
-					AND (b.monthly_valid_until - CURRENT_DATE) <= 5 THEN 'subscription_expiring'
-				WHEN b.monthly_valid_until IS NULL
-					AND COALESCE(b.balance_cents, 0) < COALESCE(b.session_unit_cents, 0)
-					AND COALESCE(b.session_unit_cents, 0) > 0 THEN 'no_coverage'
+				WHEN COALESCE(b.sessions_remaining, 0) = 0 THEN 'no_sessions'
+				WHEN COALESCE(b.sessions_remaining, 0) <= 2 THEN 'sessions_low'
 				ELSE NULL
 			END AS segment
 		FROM base b
@@ -89,19 +92,22 @@ BEGIN
 		s.pricing_group_id,
 		s.pricing_group_name,
 		s.billing_mode,
-		s.balance_cents,
-		s.monthly_valid_until,
-		NULL::INTEGER,
+		s.sessions_remaining,
 		s.access_flag,
-		s.days_until_monthly_end
+		s.active_batches_count,
+		s.activity_status,
+		s.head_subscription_type,
+		s.head_sessions_remaining,
+		s.head_sessions_total
 	FROM segments s
 	WHERE s.segment IS NOT NULL
 	ORDER BY
 		CASE s.segment
-			WHEN 'negative_balance' THEN 1
-			WHEN 'subscription_expiring' THEN 2
+			WHEN 'no_sessions' THEN 1
+			WHEN 'sessions_low' THEN 2
 			ELSE 3
 		END,
+		s.sessions_remaining,
 		s.last_name,
 		s.first_name,
 		s.athlete_id;

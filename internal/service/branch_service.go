@@ -35,6 +35,7 @@ func NewBranchService(branchRepository repository.BranchRepository) BranchServic
 }
 
 func (s *branchService) CreateBranchV1(ctx context.Context, request model.PostBranchV1Request) (model.BranchV1Response, error) {
+	ctx = WithOperation(ctx, "branch", "CreateBranchV1")
 	params, err := prepareCreateBranchV1Params(request)
 	if err != nil {
 		return model.BranchV1Response{}, err
@@ -42,13 +43,14 @@ func (s *branchService) CreateBranchV1(ctx context.Context, request model.PostBr
 
 	record, err := s.branchRepository.CreateBranchV1(ctx, params)
 	if err != nil {
-		return model.BranchV1Response{}, classifyBranchError(err)
+		return model.BranchV1Response{}, classifyBranchError(ctx, err)
 	}
 
 	return mapBranchRecordToResponse(record), nil
 }
 
 func (s *branchService) GetBranchesV1(ctx context.Context, query model.GetBranchesV1Query) (model.GetBranchesV1Response, error) {
+	ctx = WithOperation(ctx, "branch", "GetBranchesV1")
 	if err := model.ValidateGetBranchesV1Query(query); err != nil {
 		return model.GetBranchesV1Response{}, ErrBranchListQuery
 	}
@@ -92,14 +94,16 @@ func (s *branchService) GetBranchesV1(ctx context.Context, query model.GetBranch
 }
 
 func (s *branchService) GetBranchV1(ctx context.Context, id int64) (model.BranchV1Response, error) {
+	ctx = WithOperation(ctx, "branch", "GetBranchV1")
 	record, err := s.branchRepository.GetBranchV1(ctx, id)
 	if err != nil {
-		return model.BranchV1Response{}, classifyBranchError(err)
+		return model.BranchV1Response{}, classifyBranchError(ctx, err)
 	}
 	return mapBranchRecordToResponse(record), nil
 }
 
 func (s *branchService) UpdateBranchV1(ctx context.Context, id int64, request model.PutBranchV1Request) (model.BranchV1Response, error) {
+	ctx = WithOperation(ctx, "branch", "UpdateBranchV1")
 	params, err := prepareUpdateBranchV1Params(id, request)
 	if err != nil {
 		return model.BranchV1Response{}, err
@@ -107,7 +111,7 @@ func (s *branchService) UpdateBranchV1(ctx context.Context, id int64, request mo
 
 	record, err := s.branchRepository.UpdateBranchV1(ctx, params)
 	if err != nil {
-		return model.BranchV1Response{}, classifyBranchError(err)
+		return model.BranchV1Response{}, classifyBranchError(ctx, err)
 	}
 
 	return mapBranchRecordToResponse(record), nil
@@ -186,7 +190,7 @@ func mapBranchListRowToResponse(record database.GetBranchesV1Row) model.BranchV1
 	return response
 }
 
-func classifyBranchError(err error) error {
+func classifyBranchError(ctx context.Context, err error) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
@@ -198,6 +202,7 @@ func classifyBranchError(err error) error {
 			return ErrBranchValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "branch", err)
 	return err
 }
 

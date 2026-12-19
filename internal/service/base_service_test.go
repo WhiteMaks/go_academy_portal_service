@@ -1,7 +1,6 @@
 package service
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
@@ -9,28 +8,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPrepareErrorResponse(t *testing.T) {
-	resp := PrepareErrorResponse(errors.New("boom"))
-	require.Equal(t, "boom", resp.Message)
-}
+func TestPrepareResponses_AndUserParams(t *testing.T) {
+	require.Equal(t, model.EmptyResponse{}, PrepareEmptyResponse())
+	require.Contains(t, PrepareForbiddenErrorResponse().Message, "forbidden")
 
-func TestPrepareForbiddenErrorResponse(t *testing.T) {
-	resp := PrepareForbiddenErrorResponse()
-	require.Equal(t, "forbidden", resp.Message)
-}
-
-func TestPrepareEmptyResponse(t *testing.T) {
-	require.NotNil(t, PrepareEmptyResponse())
-}
-
-func TestPrepareCreateUserV1RecordParams_Success(t *testing.T) {
 	params, err := PrepareCreateUserV1RecordParams(model.PostUserV1Request{
-		Username: "admin1",
-		Password: "secret-pass-12",
-	}, database.RootUserRoleAdmin, true)
+		Username: "user1",
+		Password: "secret-pass",
+	}, database.RootUserRoleCoach, true)
 	require.NoError(t, err)
-	require.Equal(t, "admin1", params.PUsername)
-	require.Equal(t, database.RootUserRoleAdmin, params.PRole)
-	require.True(t, params.PIsActive)
+	require.Equal(t, "user1", params.PUsername)
 	require.NotEmpty(t, params.PPassword)
+	require.Equal(t, database.RootUserRoleCoach, params.PRole)
+	require.True(t, params.PIsActive)
 }

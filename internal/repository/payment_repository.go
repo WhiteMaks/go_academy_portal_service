@@ -14,10 +14,10 @@ type PaymentRepository interface {
 	GetGroupPricingV1(ctx context.Context, groupID int64) (database.GetGroupPricingV1Row, error)
 	SetGroupPricingV1(ctx context.Context, params database.SetGroupPricingV1Params) (database.SetGroupPricingV1Row, error)
 	GetAthletePaymentAlertsV1(ctx context.Context, athleteIDs []int64) ([]database.GetAthletePaymentAlertsV1Row, error)
-	GetAthleteWalletV1(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error)
-	GetWalletLedgerTailV1(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error)
-	CountWalletLedgerEntriesV1(ctx context.Context, athleteID int64) (int64, error)
+	GetAthleteBillingV1(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error)
+	ListAthletePaymentRecordsTailV1(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error)
 	ListActiveAthleteSubscriptionsV1(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error)
+	ListAthleteBillingTimelineV1(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error)
 	ListAthleteMemberGroupsV1(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error)
 }
 
@@ -57,20 +57,20 @@ func (r *paymentRepository) GetAthletePaymentAlertsV1(ctx context.Context, athle
 	return r.store.GetAthletePaymentAlertsV1(ctx, athleteIDs)
 }
 
-func (r *paymentRepository) GetAthleteWalletV1(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error) {
-	return r.store.GetAthleteWalletV1(ctx, params)
+func (r *paymentRepository) GetAthleteBillingV1(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+	return r.store.GetAthleteBillingV1(ctx, athleteID)
 }
 
-func (r *paymentRepository) GetWalletLedgerTailV1(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-	return r.store.GetWalletLedgerTailV1(ctx, params)
-}
-
-func (r *paymentRepository) CountWalletLedgerEntriesV1(ctx context.Context, athleteID int64) (int64, error) {
-	return r.store.CountWalletLedgerEntriesV1(ctx, athleteID)
+func (r *paymentRepository) ListAthletePaymentRecordsTailV1(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+	return r.store.ListAthletePaymentRecordsTailV1(ctx, params)
 }
 
 func (r *paymentRepository) ListActiveAthleteSubscriptionsV1(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
 	return r.store.ListActiveAthleteSubscriptionsV1(ctx, athleteID)
+}
+
+func (r *paymentRepository) ListAthleteBillingTimelineV1(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error) {
+	return r.store.ListAthleteBillingTimelineV1(ctx, params)
 }
 
 func (r *paymentRepository) ListAthleteMemberGroupsV1(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error) {

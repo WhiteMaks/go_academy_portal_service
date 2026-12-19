@@ -100,7 +100,10 @@ BEGIN
 	IF v_patronymic IS NOT NULL AND char_length(v_patronymic) > 100 THEN
 		RAISE EXCEPTION 'patronymic value too long' USING ERRCODE = '22023';
 	END IF;
-	v_phone := root.normalize_phone_e164_v1(p_phone);
+	v_phone := CASE
+		WHEN p_phone IS NULL OR btrim(p_phone) = '' THEN NULL
+		ELSE root.normalize_phone_e164_v1(p_phone)
+	END;
 
 	v_parent_last_name := NULLIF(btrim(coalesce(p_parent_last_name, '')), '');
 	v_parent_first_name := NULLIF(btrim(coalesce(p_parent_first_name, '')), '');

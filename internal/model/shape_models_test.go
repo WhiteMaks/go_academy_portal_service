@@ -34,7 +34,7 @@ func TestPutSpecializationV1Request_AsCreateShape(t *testing.T) {
 func TestPutGroupV1Request_AsCreateShape(t *testing.T) {
 	note := "n"
 	put := PutGroupV1Request{
-		Name: "G", CoachID: 1, SpecializationID: 2, ActivityStatus: "active", Note: &note,
+		Name: "G", CoachIDs: []int64{1}, SpecializationID: 2, ActivityStatus: "active", Note: &note,
 	}
 	create := put.AsCreateShape()
 	require.Equal(t, &note, create.Note)

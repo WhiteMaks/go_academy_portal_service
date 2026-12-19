@@ -67,7 +67,7 @@ func TestGroupController_UpdateGroupV1_NotFound(t *testing.T) {
 			return model.GroupV1Response{}, service.ErrGroupNotFound
 		},
 	}
-	body := model.PutGroupV1Request{Name: "G", CoachID: 1, SpecializationID: 1, ActivityStatus: "active"}
+	body := model.PutGroupV1Request{Name: "G", CoachIDs: []int64{1}, SpecializationID: 1, ActivityStatus: "active"}
 	ctx, rec := testGinAdminContext(http.MethodPut, route.ApiGroupByIDV1, tJSONBody(body), gin.Params{{Key: "id", Value: "8"}})
 	NewGroupController(mock, &mockPaymentService{}, admin).UpdateGroupV1(ctx)
 	require.Equal(t, http.StatusNotFound, rec.Code)

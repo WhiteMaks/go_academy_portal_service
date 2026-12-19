@@ -39,6 +39,7 @@ func NewAthleteService(athleteRepository repository.AthleteRepository) AthleteSe
 }
 
 func (s *athleteService) CreateAthleteV1(ctx context.Context, request model.PostAthleteV1Request) (model.AthleteV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "CreateAthleteV1")
 	params, err := prepareCreateAthleteV1Params(request)
 	if err != nil {
 		return model.AthleteV1Response{}, err
@@ -46,13 +47,14 @@ func (s *athleteService) CreateAthleteV1(ctx context.Context, request model.Post
 
 	record, err := s.athleteRepository.CreateAthleteV1(ctx, params)
 	if err != nil {
-		return model.AthleteV1Response{}, classifyAthleteError(err)
+		return model.AthleteV1Response{}, classifyAthleteError(ctx, err)
 	}
 
 	return mapAthleteRecordToResponse(record), nil
 }
 
 func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthletesV1Query) (model.GetAthletesV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthletesV1")
 	if err := model.ValidateGetAthletesV1Query(query); err != nil {
 		return model.GetAthletesV1Response{}, ErrAthleteListQuery
 	}
@@ -96,14 +98,16 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 }
 
 func (s *athleteService) GetAthleteV1(ctx context.Context, id int64) (model.AthleteV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthleteV1")
 	record, err := s.athleteRepository.GetAthleteV1(ctx, id)
 	if err != nil {
-		return model.AthleteV1Response{}, classifyAthleteError(err)
+		return model.AthleteV1Response{}, classifyAthleteError(ctx, err)
 	}
 	return mapAthleteRecordToResponse(record), nil
 }
 
 func (s *athleteService) UpdateAthleteV1(ctx context.Context, id int64, request model.PutAthleteV1Request) (model.AthleteV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "UpdateAthleteV1")
 	params, err := prepareUpdateAthleteV1Params(id, request)
 	if err != nil {
 		return model.AthleteV1Response{}, err
@@ -111,7 +115,7 @@ func (s *athleteService) UpdateAthleteV1(ctx context.Context, id int64, request 
 
 	record, err := s.athleteRepository.UpdateAthleteV1(ctx, params)
 	if err != nil {
-		return model.AthleteV1Response{}, classifyAthleteError(err)
+		return model.AthleteV1Response{}, classifyAthleteError(ctx, err)
 	}
 
 	return mapAthleteRecordToResponse(record), nil
@@ -239,12 +243,15 @@ func mapAthleteRecordToResponse(record database.RootAthlete) model.AthleteV1Resp
 		LastName:       record.LastName,
 		FirstName:      record.FirstName,
 		BirthDate:      model.DateOnly{Time: record.BirthDate},
-		Phone:          record.Phone,
 		ActivityStatus: string(record.ActivityStatus),
 		CreatedAt:      record.CreatedAt,
 		UpdatedAt:      record.UpdatedAt,
 	}
 
+	if record.Phone.Valid {
+		value := record.Phone.String
+		response.Phone = &value
+	}
 	if record.Patronymic.Valid {
 		value := record.Patronymic.String
 		response.Patronymic = &value
@@ -373,7 +380,7 @@ func isIdentityKindSet(value *string) bool {
 	return value != nil && strings.TrimSpace(*value) != ""
 }
 
-func classifyAthleteError(err error) error {
+func classifyAthleteError(ctx context.Context, err error) error {
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
@@ -387,6 +394,7 @@ func classifyAthleteError(err error) error {
 			return ErrAthleteValidation
 		}
 	}
+	LogUnexpectedServiceError(ctx, "athlete", err)
 	return err
 }
 
@@ -411,15 +419,60 @@ func mapAthleteValidationMessage(message string) error {
 	}
 }
 
-func normalizeAthletePhone(raw string) (string, error) {
-	normalized, err := util.NormalizePhoneE164(raw)
+func normalizeAthletePhone(raw *string) (sql.NullString, error) {
+	if athletePhoneInputEmpty(raw) {
+		return sql.NullString{}, nil
+	}
+	normalized, err := util.NormalizePhoneE164(strings.TrimSpace(*raw))
 	if err != nil {
-		return "", ErrAthleteValidation
+		return sql.NullString{}, ErrAthleteValidation
 	}
 	if len(normalized) > model.AthletePhoneMaxLen {
+		return sql.NullString{}, ErrAthleteValidation
+	}
+	return sql.NullString{String: normalized, Valid: true}, nil
+}
+
+func normalizeAthletePhoneRequired(raw *string) (string, error) {
+	phone, err := normalizeAthletePhone(raw)
+	if err != nil {
+		return "", err
+	}
+	if !phone.Valid {
 		return "", ErrAthleteValidation
 	}
-	return normalized, nil
+	return phone.String, nil
+}
+
+func athletePhoneInputEmpty(raw *string) bool {
+	if raw == nil {
+		return true
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" {
+		return true
+	}
+	stripped := strings.ReplaceAll(strings.ReplaceAll(trimmed, " ", ""), "-", "")
+	if stripped == "+" {
+		return true
+	}
+	hasDigit := false
+	hasLetter := false
+	for _, r := range stripped {
+		if r >= '0' && r <= '9' {
+			hasDigit = true
+		}
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+			hasLetter = true
+		}
+	}
+	if hasLetter {
+		return false
+	}
+	if !hasDigit && strings.ContainsAny(stripped, "+()") {
+		return true
+	}
+	return false
 }
 
 func normalizeAthletesPagination(limit, offset int) (int, int) {
@@ -535,7 +588,7 @@ func applyAthleteParentBlockToCreateParams(params *database.CreateAthleteV1Param
 	params.PParentPatronymic = optionalTrimmedNullString(block.patronymic)
 	parentBirth := dateOnlyToTime(*block.birthDate)
 	params.PParentBirthDate = sql.NullTime{Time: parentBirth, Valid: true}
-	parentPhone, phoneErr := normalizeAthletePhone(ptrToString(block.phone))
+	parentPhone, phoneErr := normalizeAthletePhoneRequired(block.phone)
 	if phoneErr != nil {
 		return phoneErr
 	}
@@ -549,7 +602,7 @@ func applyAthleteParent2BlockToCreateParams(params *database.CreateAthleteV1Para
 	params.PParent2Patronymic = optionalTrimmedNullString(block.patronymic)
 	parentBirth := dateOnlyToTime(*block.birthDate)
 	params.PParent2BirthDate = sql.NullTime{Time: parentBirth, Valid: true}
-	parentPhone, phoneErr := normalizeAthletePhone(ptrToString(block.phone))
+	parentPhone, phoneErr := normalizeAthletePhoneRequired(block.phone)
 	if phoneErr != nil {
 		return phoneErr
 	}

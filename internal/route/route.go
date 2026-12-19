@@ -9,7 +9,7 @@ const (
 	ApiAthletesV1              = "/api/athletes/v1"
 	ApiAthleteByIDV1           = "/api/athletes/v1/:id"
 	ApiAthleteBillingProfileV1 = "/api/athletes/v1/:id/billing-profile"
-	ApiAthleteWalletV1         = "/api/athletes/v1/:id/wallet"
+	ApiAthleteBillingV1        = "/api/athletes/v1/:id/billing"
 
 	ApiCoachV1     = "/api/coach/v1"
 	ApiCoachesV1   = "/api/coaches/v1"
@@ -30,10 +30,14 @@ const (
 	ApiGroupsV1                = "/api/groups/v1"
 	ApiGroupByIDV1             = "/api/groups/v1/:id"
 	ApiGroupMembersV1          = "/api/groups/v1/:id/members/v1"
+	ApiGroupMemberCandidatesV1 = "/api/groups/v1/:id/members/candidates/v1"
 	ApiGroupMemberByAthleteV1  = "/api/groups/v1/:id/members/v1/:athlete_id"
 	ApiGroupScheduleRulesV1    = "/api/groups/v1/:id/schedule-rules/v1"
 	ApiGroupScheduleRuleByIDV1 = "/api/groups/v1/:id/schedule-rules/v1/:rule_id"
 	ApiGroupAttendanceV1       = "/api/groups/v1/:id/attendance/v1"
+	ApiGroupSessionsV1         = "/api/groups/v1/:id/sessions/v1"
+	ApiGroupSessionsCancelV1   = "/api/groups/v1/:id/sessions/v1/cancel"
+	ApiGroupSessionsRestoreV1  = "/api/groups/v1/:id/sessions/v1/restore"
 	ApiGroupPricingV1          = "/api/groups/v1/:id/pricing"
 
 	ApiPaymentsOverviewV1 = "/api/payments/v1/overview"
@@ -43,6 +47,8 @@ const (
 
 	ApiScheduleEventsV1        = "/api/schedule/v1/events"
 	ApiScheduleFilterOptionsV1 = "/api/schedule/v1/filter-options"
+
+	ApiDashboardBirthdaysV1 = "/api/dashboard/v1/birthdays"
 
 	ApiMicroserviceV1 = "/api/microservice/v1"
 )

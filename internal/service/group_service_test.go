@@ -17,7 +17,6 @@ func enrichedGroupRow(id int64) database.GetGroupV1Row {
 	return database.GetGroupV1Row{
 		ID:                     id,
 		Name:                   "Дзюдо 10–12",
-		CoachID:                1,
 		HallID:                 2,
 		SpecializationID:       1,
 		SpecializationName:     "Дзюдо",
@@ -25,9 +24,10 @@ func enrichedGroupRow(id int64) database.GetGroupV1Row {
 		ActivityStatus:         database.RootGroupActivityStatusActive,
 		CreatedAt:              now,
 		UpdatedAt:              now,
-		CoachLastName:          "Ivanov",
-		CoachFirstName:         "Ivan",
-		CoachActivityStatus:    database.RootCoachActivityStatusActive,
+		CoachIds:               []int64{1},
+		CoachLastNames:         []string{"Ivanov"},
+		CoachFirstNames:        []string{"Ivan"},
+		CoachActivityStatuses:  []database.RootCoachActivityStatus{database.RootCoachActivityStatusActive},
 		HallName:               "Зал 1",
 		HallActivityStatus:     database.RootHallActivityStatusActive,
 	}
@@ -38,12 +38,25 @@ var (
 	groupRuleEnd   = model.TimeOnly{Time: time.Date(0, 1, 1, 11, 0, 0, 0, time.UTC)}
 )
 
+func TestZipGroupCoaches_TwoEmbeds(t *testing.T) {
+	coaches := zipGroupCoaches(
+		[]int64{1, 2},
+		[]string{"A", "B"},
+		[]string{"C", "D"},
+		[]string{"", "Patr"},
+		[]database.RootCoachActivityStatus{database.RootCoachActivityStatusActive, database.RootCoachActivityStatusInactive},
+	)
+	require.Len(t, coaches, 2)
+	require.Equal(t, "inactive", coaches[1].ActivityStatus)
+	require.NotNil(t, coaches[1].Patronymic)
+}
+
 func TestGroupService_CreateGroupV1_Success(t *testing.T) {
 	groupID := int64(5)
 	mock := &mockGroupRepository{
 		createGroupV1Func: func(ctx context.Context, params database.CreateGroupV1Params) (database.RootGroup, error) {
 			require.Equal(t, "Дзюдо 10–12", params.PName)
-			require.Equal(t, int64(1), params.PCoachID)
+			require.Equal(t, []int64{1}, params.PCoachIds)
 			require.Equal(t, int64(2), params.PHallID)
 			return database.RootGroup{ID: groupID}, nil
 		},
@@ -56,7 +69,7 @@ func TestGroupService_CreateGroupV1_Success(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	response, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
 		Name:             "Дзюдо 10–12",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -76,7 +89,7 @@ func TestGroupService_CreateGroupV1_NameConflict(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	_, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
 		Name:             "Дубль",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -88,7 +101,7 @@ func TestGroupService_CreateGroupV1_ValidationEmptyName(t *testing.T) {
 	svc := NewGroupService(&mockGroupRepository{}, nil)
 	_, err := svc.CreateGroupV1(context.Background(), model.PostGroupV1Request{
 		Name:             "   ",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		HallID:           2,
 		SpecializationID: 1,
 	})
@@ -108,7 +121,7 @@ func TestGroupService_UpdateGroupV1_CannotActivateInactiveHall(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	_, err := svc.UpdateGroupV1(context.Background(), 1, model.PutGroupV1Request{
 		Name:             "Группа",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	})
@@ -217,7 +230,7 @@ func TestGroupService_UpdateGroupV1_Success(t *testing.T) {
 	svc := NewGroupService(mock, nil)
 	resp, err := svc.UpdateGroupV1(context.Background(), 1, model.PutGroupV1Request{
 		Name:             "Группа",
-		CoachID:          1,
+		CoachIDs:         []int64{1},
 		SpecializationID: 1,
 		ActivityStatus:   "active",
 	})
@@ -228,6 +241,7 @@ func TestGroupService_UpdateGroupV1_Success(t *testing.T) {
 func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 	joined := time.Now().UTC()
 	birth := time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC)
+	phone := "+79001234567"
 	mock := &mockGroupRepository{
 		getGroupMembersV1Func: func(ctx context.Context, groupID int64) ([]database.GetGroupMembersV1Row, error) {
 			return []database.GetGroupMembersV1Row{
@@ -235,6 +249,7 @@ func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 					AthleteID:       7,
 					LastName:        "Petrov",
 					FirstName:       "Petr",
+					Phone:           phone,
 					ActivityStatus:  database.RootAthleteActivityStatusActive,
 					BirthDate:       birth,
 					MemberCreatedAt: joined,
@@ -247,6 +262,80 @@ func TestGroupService_GetGroupMembersV1_Success(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, resp.Members, 1)
 	require.Equal(t, int64(7), resp.Members[0].AthleteID)
+	require.NotNil(t, resp.Members[0].Phone)
+	require.Equal(t, phone, *resp.Members[0].Phone)
+}
+
+func TestGroupService_GetGroupMemberCandidatesV1_EmptyQ_DefaultLimit5AndTotal(t *testing.T) {
+	var listLimit int32
+	mock := &mockGroupRepository{
+		getGroupMemberCandidatesV1Func: func(ctx context.Context, params database.GetGroupMemberCandidatesV1Params) ([]database.RootAthlete, error) {
+			require.Equal(t, int64(3), params.PGroupID)
+			require.True(t, params.PLimit.Valid)
+			listLimit = params.PLimit.Int32
+			return []database.RootAthlete{{ID: 10, LastName: "A", FirstName: "B", ActivityStatus: database.RootAthleteActivityStatusActive}}, nil
+		},
+		countGroupMemberCandidatesV1Func: func(ctx context.Context, groupID int64, q sql.NullString) (int64, error) {
+			require.Equal(t, int64(3), groupID)
+			require.False(t, q.Valid)
+			return 12, nil
+		},
+	}
+	svc := NewGroupService(mock, nil)
+	resp, err := svc.GetGroupMemberCandidatesV1(context.Background(), 3, model.GetGroupMemberCandidatesV1Query{})
+	require.NoError(t, err)
+	require.Equal(t, int32(model.GroupMemberCandidatesRecentDefaultLimit), listLimit)
+	require.Equal(t, model.GroupMemberCandidatesRecentDefaultLimit, resp.Limit)
+	require.Equal(t, int64(12), resp.Total)
+	require.Len(t, resp.Athletes, 1)
+}
+
+func TestGroupService_GetGroupMemberCandidatesV1_WithQ_DefaultLimit20(t *testing.T) {
+	var listLimit int32
+	mock := &mockGroupRepository{
+		getGroupMemberCandidatesV1Func: func(ctx context.Context, params database.GetGroupMemberCandidatesV1Params) ([]database.RootAthlete, error) {
+			require.True(t, params.PQ.Valid)
+			require.Equal(t, "ivan", params.PQ.String)
+			listLimit = params.PLimit.Int32
+			return nil, nil
+		},
+		countGroupMemberCandidatesV1Func: func(ctx context.Context, groupID int64, q sql.NullString) (int64, error) {
+			require.True(t, q.Valid)
+			return 0, nil
+		},
+	}
+	svc := NewGroupService(mock, nil)
+	resp, err := svc.GetGroupMemberCandidatesV1(context.Background(), 1, model.GetGroupMemberCandidatesV1Query{Q: "ivan"})
+	require.NoError(t, err)
+	require.Equal(t, int32(model.AthletesListDefaultLimit), listLimit)
+	require.Equal(t, model.AthletesListDefaultLimit, resp.Limit)
+}
+
+func TestGroupService_GetGroupMemberCandidatesV1_InvalidQuery(t *testing.T) {
+	svc := NewGroupService(&mockGroupRepository{}, nil)
+	_, err := svc.GetGroupMemberCandidatesV1(context.Background(), 1, model.GetGroupMemberCandidatesV1Query{Limit: model.AthletesListMaxLimit + 1})
+	require.ErrorIs(t, err, ErrAthleteListQuery)
+}
+
+func TestGroupService_GetGroupMembersV1_MemberWithoutPhone(t *testing.T) {
+	joined := time.Now().UTC()
+	birth := time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC)
+	mock := &mockGroupRepository{
+		getGroupMembersV1Func: func(ctx context.Context, groupID int64) ([]database.GetGroupMembersV1Row, error) {
+			return []database.GetGroupMembersV1Row{{
+				AthleteID:       8,
+				LastName:        "Kozlov",
+				FirstName:       "Egor",
+				ActivityStatus:  database.RootAthleteActivityStatusActive,
+				BirthDate:       birth,
+				MemberCreatedAt: joined,
+			}}, nil
+		},
+	}
+	resp, err := NewGroupService(mock, nil).GetGroupMembersV1(context.Background(), 1)
+	require.NoError(t, err)
+	require.Len(t, resp.Members, 1)
+	require.Nil(t, resp.Members[0].Phone)
 }
 
 func TestGroupService_RemoveGroupMemberV1_Success(t *testing.T) {
@@ -422,8 +511,11 @@ func groupListRow(id int64) database.GetGroupsV1Row {
 	return database.GetGroupsV1Row{
 		ID:                     id,
 		Name:                   "Группа",
-		CoachID:                1,
 		HallID:                 2,
+		CoachIds:               []int64{1},
+		CoachLastNames:         []string{"Ivanov"},
+		CoachFirstNames:        []string{"Ivan"},
+		CoachActivityStatuses:  []database.RootCoachActivityStatus{database.RootCoachActivityStatusActive},
 		SpecializationID:       1,
 		SpecializationName:     "Дзюдо",
 		SpecializationArchived: false,
@@ -433,9 +525,6 @@ func groupListRow(id int64) database.GetGroupsV1Row {
 		UpdatedAt:              now,
 		MembersCount:           5,
 		ScheduleSummary:        "Пн 10:00",
-		CoachLastName:          "Ivanov",
-		CoachFirstName:         "Ivan",
-		CoachActivityStatus:    database.RootCoachActivityStatusActive,
 		HallName:               "Зал 1",
 		HallActivityStatus:     database.RootHallActivityStatusActive,
 		BranchID:               int64(3),
@@ -526,12 +615,12 @@ func TestGroupService_GetGroupAttendanceV1_WithMarksAndAlerts(t *testing.T) {
 }
 
 func TestClassifyGroupError(t *testing.T) {
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrNoDataFound, Message: "schedule rule missing"}), ErrGroupScheduleRuleNotFound)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrUniqueViolation, Message: "already in group"}), ErrGroupMemberAlreadyExists)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "invalid limit"}), ErrGroupListQuery)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrNoDataFound, Message: "coach missing"}), ErrCoachNotFound)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "athlete is not in group for attendance"}), ErrGroupAttendanceAthleteNotInGroup)
-	require.ErrorIs(t, classifyGroupError(&pq.Error{Code: database.PgErrDatetimeFieldOverflow}), ErrGroupScheduleRuleValidation)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "schedule rule missing"}), ErrGroupScheduleRuleNotFound)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation, Message: "already in group"}), ErrGroupMemberAlreadyExists)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "invalid limit"}), ErrGroupListQuery)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "coach missing"}), ErrCoachNotFound)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "athlete is not in group for attendance"}), ErrGroupAttendanceAthleteNotInGroup)
+	require.ErrorIs(t, classifyGroupError(context.Background(), &pq.Error{Code: database.PgErrDatetimeFieldOverflow}), ErrGroupScheduleRuleValidation)
 }
 
 func TestGroupService_GetGroupsV1_MapsInterfaceFields(t *testing.T) {
@@ -543,7 +632,7 @@ func TestGroupService_GetGroupsV1_MapsInterfaceFields(t *testing.T) {
 			row.AgeLabel = []byte("10-12")
 			row.Note = "заметка"
 			row.ScheduleSummary = []byte("Вт 18:00")
-			row.CoachPatronymic = []byte("Иванович")
+			row.CoachPatronymics = pq.StringArray{"Иванович"}
 			row.BranchID = "3"
 			row.BranchName = []byte("Центр")
 			row.ArchivedAt = archived
@@ -562,7 +651,7 @@ func TestGroupService_GetGroupsV1_MapsInterfaceFields(t *testing.T) {
 	require.NotNil(t, g.AgeLabel)
 	require.NotNil(t, g.Hall.BranchID)
 	require.Equal(t, int64(3), *g.Hall.BranchID)
-	require.NotNil(t, g.Coach.Patronymic)
+	require.NotNil(t, g.Coaches[0].Patronymic)
 	require.NotNil(t, g.ArchivedAt)
 }
 

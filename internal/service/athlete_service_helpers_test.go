@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -10,14 +11,14 @@ import (
 )
 
 func TestClassifyAthleteError(t *testing.T) {
-	require.ErrorIs(t, classifyAthleteError(&pq.Error{Code: database.PgErrNoDataFound}), ErrAthleteNotFound)
-	require.ErrorIs(t, classifyAthleteError(&pq.Error{Code: database.PgErrUniqueViolation}), ErrAthletePhoneConflict)
-	require.ErrorIs(t, classifyAthleteError(&pq.Error{Code: database.PgErrCheckViolation}), ErrAthleteValidation)
-	require.ErrorIs(t, classifyAthleteError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "parent block"}), ErrAthleteParentPartial)
-	require.ErrorIs(t, classifyAthleteError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "fill all identity fields"}), ErrAthleteIdentityPartial)
+	require.ErrorIs(t, classifyAthleteError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound}), ErrAthleteNotFound)
+	require.ErrorIs(t, classifyAthleteError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation}), ErrAthletePhoneConflict)
+	require.ErrorIs(t, classifyAthleteError(context.Background(), &pq.Error{Code: database.PgErrCheckViolation}), ErrAthleteValidation)
+	require.ErrorIs(t, classifyAthleteError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "parent block"}), ErrAthleteParentPartial)
+	require.ErrorIs(t, classifyAthleteError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "fill all identity fields"}), ErrAthleteIdentityPartial)
 
 	plain := errors.New("db")
-	require.ErrorIs(t, classifyAthleteError(plain), plain)
+	require.ErrorIs(t, classifyAthleteError(context.Background(), plain), plain)
 }
 
 func TestIsIdentityKindSet(t *testing.T) {

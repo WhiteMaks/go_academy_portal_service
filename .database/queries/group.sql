@@ -2,7 +2,7 @@
 SELECT *
 FROM root.create_group_v1(
     sqlc.arg('p_name'),
-    sqlc.arg('p_coach_id'),
+    sqlc.arg('p_coach_ids')::bigint[],
     sqlc.arg('p_hall_id'),
     sqlc.arg('p_specialization_id'),
     sqlc.narg('p_age_label'),
@@ -13,7 +13,6 @@ FROM root.create_group_v1(
 SELECT
     (row).id::bigint AS id,
     (row).name::varchar AS name,
-    (row).coach_id::bigint AS coach_id,
     (row).hall_id::bigint AS hall_id,
     (row).specialization_id::bigint AS specialization_id,
     (row).specialization_name AS specialization_name,
@@ -26,10 +25,11 @@ SELECT
     (row).updated_at::timestamptz AS updated_at,
     (row).members_count::bigint AS members_count,
     (row).schedule_summary AS schedule_summary,
-    (row).coach_last_name::varchar AS coach_last_name,
-    (row).coach_first_name::varchar AS coach_first_name,
-    (row).coach_patronymic AS coach_patronymic,
-    (row).coach_activity_status::root.coach_activity_status AS coach_activity_status,
+    (row).coach_ids::bigint[] AS coach_ids,
+    (row).coach_last_names::text[] AS coach_last_names,
+    (row).coach_first_names::text[] AS coach_first_names,
+    (row).coach_patronymics::text[] AS coach_patronymics,
+    (row).coach_activity_statuses::root.coach_activity_status[] AS coach_activity_statuses,
     (row).hall_name::varchar AS hall_name,
     (row).hall_activity_status::root.hall_activity_status AS hall_activity_status,
     (row).branch_id AS branch_id,
@@ -43,6 +43,7 @@ FROM (
         sqlc.narg('p_hall_id'),
         sqlc.narg('p_specialization_id'),
         sqlc.narg('p_activity_status'),
+        sqlc.narg('p_sort'),
         sqlc.narg('p_limit'),
         sqlc.narg('p_offset')
     ) AS unnest
@@ -61,7 +62,6 @@ SELECT root.count_groups_v1(
 SELECT
     (row).id::bigint AS id,
     (row).name::varchar AS name,
-    (row).coach_id::bigint AS coach_id,
     (row).hall_id::bigint AS hall_id,
     (row).specialization_id::bigint AS specialization_id,
     (row).specialization_name AS specialization_name,
@@ -74,10 +74,11 @@ SELECT
     (row).updated_at::timestamptz AS updated_at,
     (row).members_count::bigint AS members_count,
     (row).schedule_summary AS schedule_summary,
-    (row).coach_last_name::varchar AS coach_last_name,
-    (row).coach_first_name::varchar AS coach_first_name,
-    (row).coach_patronymic AS coach_patronymic,
-    (row).coach_activity_status::root.coach_activity_status AS coach_activity_status,
+    (row).coach_ids::bigint[] AS coach_ids,
+    (row).coach_last_names::text[] AS coach_last_names,
+    (row).coach_first_names::text[] AS coach_first_names,
+    (row).coach_patronymics::text[] AS coach_patronymics,
+    (row).coach_activity_statuses::root.coach_activity_status[] AS coach_activity_statuses,
     (row).hall_name::varchar AS hall_name,
     (row).hall_activity_status::root.hall_activity_status AS hall_activity_status,
     (row).branch_id AS branch_id,
@@ -91,7 +92,7 @@ SELECT *
 FROM root.update_group_v1(
     sqlc.arg('p_id'),
     sqlc.arg('p_name'),
-    sqlc.arg('p_coach_id'),
+    sqlc.arg('p_coach_ids')::bigint[],
     sqlc.arg('p_specialization_id'),
     sqlc.narg('p_age_label'),
     sqlc.narg('p_note'),
@@ -104,7 +105,7 @@ SELECT
     (row).last_name::varchar AS last_name,
     (row).first_name::varchar AS first_name,
     (row).patronymic AS patronymic,
-    (row).phone::varchar AS phone,
+    COALESCE((row).phone::varchar, '')::varchar AS phone,
     (row).activity_status::root.athlete_activity_status AS activity_status,
     (row).birth_date::date AS birth_date,
     (row).member_created_at::timestamptz AS member_created_at
@@ -125,6 +126,21 @@ FROM root.add_group_member_v1(
 SELECT root.remove_group_member_v1(
     sqlc.arg('p_group_id'),
     sqlc.arg('p_athlete_id')
+);
+
+-- name: GetGroupMemberCandidatesV1 :many
+SELECT *
+FROM root.get_group_member_candidates_v1(
+    sqlc.arg('p_group_id'),
+    sqlc.narg('p_q'),
+    sqlc.narg('p_limit'),
+    sqlc.narg('p_offset')
+);
+
+-- name: CountGroupMemberCandidatesV1 :one
+SELECT root.count_group_member_candidates_v1(
+    sqlc.arg('p_group_id'),
+    sqlc.narg('p_q')
 );
 
 -- name: CreateGroupScheduleRuleV1 :one

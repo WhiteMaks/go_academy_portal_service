@@ -13,6 +13,14 @@ func TestRegisterGroupBindingValidators(t *testing.T) {
 	require.NoError(t, RegisterGroupBindingValidators(v))
 }
 
+func TestValidateGetGroupMemberCandidatesV1Query(t *testing.T) {
+	require.NoError(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{}))
+	require.NoError(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Limit: AthletesListMaxLimit, Offset: 0}))
+	require.Error(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Limit: -1}))
+	require.Error(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Limit: AthletesListMaxLimit + 1}))
+	require.Error(t, ValidateGetGroupMemberCandidatesV1Query(GetGroupMemberCandidatesV1Query{Offset: -1}))
+}
+
 func TestValidateGetGroupsV1Query(t *testing.T) {
 	require.NoError(t, ValidateGetGroupsV1Query(GetGroupsV1Query{}))
 	require.Error(t, ValidateGetGroupsV1Query(GetGroupsV1Query{Limit: GroupsListMaxLimit + 1}))
@@ -25,12 +33,12 @@ func TestValidateScheduleRuleDays(t *testing.T) {
 }
 
 func TestValidateGroupCreateFieldLengths(t *testing.T) {
-	require.NoError(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", SpecializationID: 1}))
-	require.Error(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", SpecializationID: 0}))
+	require.NoError(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", CoachIDs: []int64{1}, SpecializationID: 1}))
+	require.Error(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", CoachIDs: []int64{1}, SpecializationID: 0}))
 
 	long := strings.Repeat("а", GroupAgeLabelMaxLen+1)
 	label := long
-	require.Error(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", SpecializationID: 1, AgeLabel: &label}))
+	require.Error(t, ValidateGroupCreateFieldLengths(PostGroupV1Request{Name: "G", CoachIDs: []int64{1}, SpecializationID: 1, AgeLabel: &label}))
 }
 
 func TestRegisterGroupBindingValidatorsFromGin(t *testing.T) {

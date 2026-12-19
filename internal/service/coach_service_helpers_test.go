@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -45,10 +47,13 @@ func TestNormalizeBranchesPagination(t *testing.T) {
 func TestParsePostgresStringArrayBytes_Empty(t *testing.T) {
 	require.Nil(t, parsePostgresStringArrayBytes(nil))
 	require.Nil(t, parsePostgresStringArrayBytes([]byte{}))
+	require.Nil(t, parsePostgresStringArrayBytes([]byte("not-array")))
 }
 
 func TestClassifyCoachError(t *testing.T) {
-	require.ErrorIs(t, classifyCoachError(&pq.Error{Code: database.PgErrNoDataFound, Message: "coach"}), ErrCoachNotFound)
-	require.ErrorIs(t, classifyCoachError(&pq.Error{Code: database.PgErrUniqueViolation}), ErrCoachPhoneConflict)
-	require.ErrorIs(t, classifyCoachError(&pq.Error{Code: database.PgErrInvalidParameterValue, Message: "phone invalid"}), ErrCoachValidation)
+	require.ErrorIs(t, classifyCoachError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound, Message: "coach"}), ErrCoachNotFound)
+	require.ErrorIs(t, classifyCoachError(context.Background(), &pq.Error{Code: database.PgErrUniqueViolation}), ErrCoachPhoneConflict)
+	require.ErrorIs(t, classifyCoachError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "phone invalid"}), ErrCoachValidation)
+	plain := errors.New("io")
+	require.Equal(t, plain, classifyCoachError(context.Background(), plain))
 }

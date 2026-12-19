@@ -11,54 +11,49 @@ import (
 )
 
 func TestPaymentMappers_RichOverviewRow(t *testing.T) {
-	validUntil := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
 	svc := NewPaymentService(&mockPaymentRepository{overviewRows: []database.GetPaymentsOverviewV1Row{{
-		Segment: "negative_balance", AthleteID: 1,
+		Segment: "sessions_low", AthleteID: 1,
 		LastName: "A", FirstName: "B", Patronymic: "C",
 		PricingGroupID: 5, PricingGroupName: "Judo",
-		BillingMode:  database.RootBillingModeMonthly,
-		BalanceCents: -100, MonthlyValidUntil: validUntil,
+		BillingMode:              database.RootBillingModeMonthly,
+		SessionsRemaining:        2,
+		ActiveBatchesCount:       1,
 		TrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebtDeny,
-		DaysUntilMonthlyEnd:      3,
 	}}})
 	resp, err := svc.GetPaymentsOverviewV1(context.Background(), model.GetPaymentsOverviewV1Query{})
 	require.NoError(t, err)
-	item := resp.NegativeBalance[0]
+	item := resp.SessionsLow[0]
 	require.NotNil(t, item.Patronymic)
 	require.NotNil(t, item.PricingGroupID)
-	require.NotNil(t, item.MonthlyValidUntil)
-	require.NotNil(t, item.DaysUntilMonthlyEnd)
+	require.Equal(t, int32(2), item.SessionsRemaining)
 }
 
-func TestPaymentMappers_WalletLedgerAndSubscription(t *testing.T) {
+func TestPaymentMappers_BillingSubscriptions(t *testing.T) {
 	now := time.Now().UTC()
 	validFrom := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	validUntil := time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
 	svc := NewPaymentService(&mockPaymentRepository{
-		getAthleteWalletV1Func: func(ctx context.Context, params database.GetAthleteWalletV1Params) (database.GetAthleteWalletV1Row, error) {
-			return database.GetAthleteWalletV1Row{AthleteID: 1, BalanceCents: 500}, nil
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+			return database.GetAthleteBillingV1Row{AthleteID: 1, SessionsRemaining: 4}, nil
 		},
-		getWalletLedgerTailV1Func: func(ctx context.Context, params database.GetWalletLedgerTailV1Params) ([]database.GetWalletLedgerTailV1Row, error) {
-			return []database.GetWalletLedgerTailV1Row{{
-				ID: 10, EntryKind: "payment", AmountCents: 500, BalanceAfterCents: 500,
-				PaymentRecordID: 7, PaymentMethod: "cash", PaymentRecordKind: "monthly", Note: "paid",
-				CreatedAt: now,
+		listAthletePaymentRecordsTailV1Func: func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+			return []database.ListAthletePaymentRecordsTailV1Row{{
+				ID: 10, Kind: database.RootPaymentKindMonthly, AmountCents: 500,
+				PaidAt: now, Method: database.RootPaymentMethodCash, Note: "paid", CreatedAt: now,
 			}}, nil
 		},
-		countWalletLedgerEntriesV1Func: func(ctx context.Context, athleteID int64) (int64, error) { return 1, nil },
 		listActiveAthleteSubscriptionsFunc: func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
 			return []database.ListActiveAthleteSubscriptionsV1Row{{
 				ID: 2, SubscriptionType: database.RootAthleteSubscriptionTypeMonthly,
-				Status:    database.RootAthleteSubscriptionStatusActive,
-				ValidFrom: validFrom, ValidUntil: validUntil,
+				Status:        database.RootAthleteSubscriptionStatusActive,
+				ValidFrom:     validFrom,
 				SessionsTotal: 10, SessionsRemaining: 4, PaymentRecordID: 7,
 				CreatedAt: now, UpdatedAt: now,
 			}}, nil
 		},
 	})
-	resp, err := svc.GetAthleteWalletV1(context.Background(), 1, model.GetAthleteWalletV1Query{LedgerLimit: 5})
+	resp, err := svc.GetAthleteBillingV1(context.Background(), 1, model.GetAthleteBillingV1Query{PaymentLimit: 5})
 	require.NoError(t, err)
-	require.NotNil(t, resp.Ledger[0].PaymentRecordID)
+	require.Len(t, resp.PaymentRecords, 1)
 	require.NotNil(t, resp.Subscriptions[0].SessionsRemaining)
 }
 
@@ -71,7 +66,7 @@ func TestPaymentMappers_RecordPaymentAndBillingProfile(t *testing.T) {
 			return database.RecordPaymentV1Row{
 				ID: 1, AthleteID: 1, Kind: database.RootPaymentKindMonthly, AmountCents: 1000,
 				PaidAt: paidAt.Time, Method: database.RootPaymentMethodCard, MonthsCount: 2, Note: "n",
-				BalanceCentsAfter: 1000, SubscriptionID: 9, CreatedAt: time.Now().UTC(),
+				SessionsRemainingAfter: 24, SubscriptionID: 9, CreatedAt: time.Now().UTC(),
 			}, nil
 		},
 	})
@@ -95,4 +90,117 @@ func TestPaymentMappers_RecordPaymentAndBillingProfile(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, prof.PricingGroupID)
 	require.NotNil(t, prof.GroupPriceMultiplier)
+}
+
+func TestPaymentMappers_BillingActivityPaymentAndSessionDebit(t *testing.T) {
+	now := time.Now().UTC()
+	paidAt := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	sessionDate := time.Date(2026, 6, 10, 0, 0, 0, 0, time.UTC)
+	svc := NewPaymentService(&mockPaymentRepository{
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+			return database.GetAthleteBillingV1Row{AthleteID: 7, SessionsRemaining: 3}, nil
+		},
+		listAthletePaymentRecordsTailV1Func: func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+			return nil, nil
+		},
+		listActiveAthleteSubscriptionsFunc: func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
+			return nil, nil
+		},
+		listAthleteBillingTimelineV1Func: func(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error) {
+			return []database.ListAthleteBillingTimelineV1Row{
+				{
+					OccurredAt: now, EntryType: "payment",
+					PaymentID: 100, PaymentKind: "monthly", AmountCents: 50000,
+					PaidAt: paidAt, Method: "cash", MonthsCount: 1, SessionsCount: 12,
+					Note: "oplata",
+				},
+				{
+					OccurredAt: now.Add(time.Minute), EntryType: "session_debit",
+					ChargeID: 200, GroupID: 30, GroupName: "Judo Kids",
+					SessionDate: sessionDate, SessionsDelta: -1,
+				},
+			}, nil
+		},
+	})
+	resp, err := svc.GetAthleteBillingV1(context.Background(), 7, model.GetAthleteBillingV1Query{PaymentLimit: 10})
+	require.NoError(t, err)
+	require.Len(t, resp.Activity, 2)
+
+	pay := resp.Activity[0]
+	require.Equal(t, "payment", pay.Type)
+	require.NotNil(t, pay.PaymentID)
+	require.Equal(t, int64(100), *pay.PaymentID)
+	require.NotNil(t, pay.AmountCents)
+	require.NotNil(t, pay.PaidAt)
+	require.NotNil(t, pay.MonthsCount)
+	require.NotNil(t, pay.SessionsCount)
+	require.NotNil(t, pay.Note)
+
+	debit := resp.Activity[1]
+	require.Equal(t, "session_debit", debit.Type)
+	require.NotNil(t, debit.ChargeID)
+	require.NotNil(t, debit.GroupID)
+	require.NotNil(t, debit.GroupName)
+	require.NotNil(t, debit.SessionDate)
+	require.NotNil(t, debit.SessionsDelta)
+	require.Equal(t, int32(-1), *debit.SessionsDelta)
+}
+
+func TestPaymentMappers_PaymentRecordSessionsAndAdjustment(t *testing.T) {
+	now := time.Now().UTC()
+	paidAt := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)
+	sessions := int32(8)
+	svc := NewPaymentService(&mockPaymentRepository{
+		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {
+			return database.GetAthleteBillingV1Row{AthleteID: athleteID, SessionsRemaining: 8}, nil
+		},
+		listAthletePaymentRecordsTailV1Func: func(ctx context.Context, params database.ListAthletePaymentRecordsTailV1Params) ([]database.ListAthletePaymentRecordsTailV1Row, error) {
+			return []database.ListAthletePaymentRecordsTailV1Row{
+				{
+					ID: 1, Kind: database.RootPaymentKindSessionsPurchase, AmountCents: 400000,
+					PaidAt: paidAt, Method: database.RootPaymentMethodCash, SessionsCount: sessions,
+					CreatedAt: now,
+				},
+				{
+					ID: 2, Kind: database.RootPaymentKindAdjustment, AmountCents: 0,
+					PaidAt: paidAt, Method: database.RootPaymentMethodCash, SessionsCount: -2,
+					Note: "  ", CreatedAt: now,
+				},
+			}, nil
+		},
+		listActiveAthleteSubscriptionsFunc: func(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error) {
+			return nil, nil
+		},
+		listAthleteBillingTimelineV1Func: func(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error) {
+			return nil, nil
+		},
+	})
+	resp, err := svc.GetAthleteBillingV1(context.Background(), 1, model.GetAthleteBillingV1Query{PaymentLimit: 5})
+	require.NoError(t, err)
+	require.Len(t, resp.PaymentRecords, 2)
+	require.NotNil(t, resp.PaymentRecords[0].SessionsCount)
+	require.Equal(t, sessions, *resp.PaymentRecords[0].SessionsCount)
+	require.NotNil(t, resp.PaymentRecords[1].SessionsCount)
+	require.Equal(t, int32(-2), *resp.PaymentRecords[1].SessionsCount)
+	require.Nil(t, resp.PaymentRecords[1].Note)
+}
+
+func TestPaymentMappers_OverviewHeadSubscriptionFields(t *testing.T) {
+	svc := NewPaymentService(&mockPaymentRepository{overviewRows: []database.GetPaymentsOverviewV1Row{{
+		Segment: "sessions_low", AthleteID: 2,
+		LastName: "X", FirstName: "Y",
+		BillingMode:       database.RootBillingModeMonthly,
+		SessionsRemaining: 1, ActiveBatchesCount: 1,
+		HeadSubscriptionType:     database.RootAthleteSubscriptionTypeSessionsPurchase,
+		HeadSessionsRemaining:    1,
+		HeadSessionsTotal:        5,
+		TrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebtAllow,
+		ActivityStatus:           database.RootAthleteActivityStatusActive,
+	}}})
+	resp, err := svc.GetPaymentsOverviewV1(context.Background(), model.GetPaymentsOverviewV1Query{})
+	require.NoError(t, err)
+	item := resp.SessionsLow[0]
+	require.NotNil(t, item.HeadSubscriptionType)
+	require.NotNil(t, item.HeadSessionsRemaining)
+	require.Equal(t, int32(5), *item.HeadSessionsTotal)
 }

@@ -21,6 +21,18 @@ func TestGroupController_InvalidIDs(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
+	t.Run("candidates invalid group", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodGet, "/api/groups/v1/x/members/candidates/v1", nil, gin.Params{{Key: "id", Value: "x"}})
+		gc.GetGroupMemberCandidatesV1(ctx)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
+	t.Run("candidates invalid limit query", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodGet, "/api/groups/v1/1/members/candidates/v1?limit=-1", nil, gin.Params{{Key: "id", Value: "1"}})
+		gc.GetGroupMemberCandidatesV1(ctx)
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+
 	t.Run("add member invalid body", func(t *testing.T) {
 		ctx, rec := testGinAdminContext(http.MethodPost, "/api/groups/v1/1/members/v1", tJSONBody(map[string]any{}), gin.Params{{Key: "id", Value: "1"}})
 		gc.AddGroupMemberV1(ctx)

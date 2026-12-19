@@ -169,6 +169,7 @@ func writeHallServiceError(ctx *gin.Context, err error) {
 	case errors.Is(err, service.ErrHallNameConflict):
 		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(service.ErrHallNameConflict))
 	default:
+		logUnhandledServiceError(ctx, "hall", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))
 	}
 }

@@ -53,24 +53,24 @@ func TestListCountsV1_CoachesBranchesHalls(t *testing.T) {
 	require.NoError(t, err)
 
 	activeGroup, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "G1 " + suffix, PCoachID: coach.ID, PHallID: activeHall.ID,
+		PName: "G1 " + suffix, PCoachIds: []int64{coach.ID}, PHallID: activeHall.ID,
 		PSpecializationID: specID,
 	})
 	require.NoError(t, err)
 	inactiveGroup, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "G2 " + suffix, PCoachID: coach.ID, PHallID: activeHall.ID,
+		PName: "G2 " + suffix, PCoachIds: []int64{coach.ID}, PHallID: activeHall.ID,
 		PSpecializationID: specID,
 	})
 	require.NoError(t, err)
 	_, err = testQueries.UpdateGroupV1(ctx, UpdateGroupV1Params{
 		PID: inactiveGroup.ID, PName: inactiveGroup.Name,
-		PCoachID: coach.ID, PSpecializationID: specID,
+		PCoachIds: []int64{coach.ID}, PSpecializationID: specID,
 		PAgeLabel: inactiveGroup.AgeLabel, PNote: inactiveGroup.Note,
 		PActivityStatus: "inactive",
 	})
 	require.NoError(t, err)
 	archivedGroup, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "G3 " + suffix, PCoachID: coach.ID, PHallID: activeHall.ID,
+		PName: "G3 " + suffix, PCoachIds: []int64{coach.ID}, PHallID: activeHall.ID,
 		PSpecializationID: specID,
 	})
 	require.NoError(t, err)

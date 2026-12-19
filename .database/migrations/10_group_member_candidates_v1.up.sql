@@ -1,0 +1,2 @@
+-- EPIC-GMAR-001: кандидаты в состав группы (root.get_group_member_candidates_v1).
+-- Тела функций: .database/functions/get_group_member_candidates_v1.sql (cmd/migration после golang-migrate).

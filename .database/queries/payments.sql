@@ -8,11 +8,13 @@ SELECT
     COALESCE((row).pricing_group_id, 0)::bigint AS pricing_group_id,
     COALESCE((row).pricing_group_name, '')::varchar AS pricing_group_name,
     (row).billing_mode::root.billing_mode AS billing_mode,
-    (row).balance_cents::bigint AS balance_cents,
-    COALESCE((row).monthly_valid_until, DATE '1970-01-01')::date AS monthly_valid_until,
-    COALESCE((row).package_sessions_remaining, 0)::integer AS package_sessions_remaining,
+    COALESCE((row).sessions_remaining, 0)::integer AS sessions_remaining,
     (row).training_access_when_in_debt::root.training_access_when_in_debt AS training_access_when_in_debt,
-    COALESCE((row).days_until_monthly_end, 0)::integer AS days_until_monthly_end
+    COALESCE((row).active_batches_count, 0)::integer AS active_batches_count,
+    (row).activity_status::root.athlete_activity_status AS activity_status,
+    COALESCE((row).head_subscription_type, 'monthly'::root.athlete_subscription_type)::root.athlete_subscription_type AS head_subscription_type,
+    COALESCE((row).head_sessions_remaining, 0)::integer AS head_sessions_remaining,
+    COALESCE((row).head_sessions_total, 0)::integer AS head_sessions_total
 FROM (
     SELECT
         unnest
@@ -35,7 +37,7 @@ SELECT
     COALESCE((row).sessions_count, 0)::integer AS sessions_count,
     COALESCE((row).note, '')::text AS note,
     (row).created_at::timestamptz AS created_at,
-    (row).balance_cents_after::bigint AS balance_cents_after,
+    COALESCE((row).sessions_remaining_after, 0)::integer AS sessions_remaining_after,
     COALESCE((row).subscription_id, 0)::bigint AS subscription_id
 FROM (
     SELECT

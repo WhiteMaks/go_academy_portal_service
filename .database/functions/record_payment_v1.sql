@@ -14,14 +14,16 @@ CREATE OR REPLACE FUNCTION root.record_payment_v1(
 )
 RETURNS root.record_payment_result_v1 AS $$
 DECLARE
-	v_athlete         root.athletes%ROWTYPE;
-	v_record          root.payment_records%ROWTYPE;
-	v_months          INTEGER;
-	v_sessions        INTEGER;
-	v_expected        BIGINT;
-	v_wallet          root.athlete_wallet_row_v1;
-	v_sub             root.athlete_subscription_row_v1;
-	v_subscription_id BIGINT;
+	v_athlete                root.athletes%ROWTYPE;
+	v_record                 root.payment_records%ROWTYPE;
+	v_months                 INTEGER;
+	v_sessions               INTEGER;
+	v_expected               BIGINT;
+	v_sub                    root.athlete_subscription_row_v1;
+	v_subscription_id        BIGINT;
+	v_sessions_after         INTEGER;
+	v_profile                root.athlete_billing_profiles%ROWTYPE;
+	v_is_exempt              BOOLEAN;
 BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 THEN
 		RAISE EXCEPTION 'invalid athlete_id' USING ERRCODE = '22023';
@@ -29,8 +31,8 @@ BEGIN
 	IF p_kind IS NULL THEN
 		RAISE EXCEPTION 'kind is required' USING ERRCODE = '22023';
 	END IF;
-	IF p_amount_cents IS NULL OR p_amount_cents <= 0 THEN
-		RAISE EXCEPTION 'amount_cents must be positive' USING ERRCODE = '22023';
+	IF p_amount_cents IS NULL OR p_amount_cents < 0 THEN
+		RAISE EXCEPTION 'amount_cents must be non-negative' USING ERRCODE = '22023';
 	END IF;
 	IF p_paid_at IS NULL THEN
 		RAISE EXCEPTION 'paid_at is required' USING ERRCODE = '22023';
@@ -47,35 +49,53 @@ BEGIN
 		RAISE EXCEPTION 'athlete not found' USING ERRCODE = 'P0002';
 	END IF;
 
+	SELECT * INTO v_profile FROM root.athlete_billing_profiles abp WHERE abp.athlete_id = p_athlete_id;
+	v_is_exempt := COALESCE(v_profile.is_exempt, false) OR COALESCE(v_profile.tariff_override = 'exempt', false);
+
 	v_months := COALESCE(p_months_count, 1);
+	v_subscription_id := NULL;
 
 	IF p_kind = 'monthly' AND v_months <= 0 THEN
 		RAISE EXCEPTION 'months_count must be positive for monthly' USING ERRCODE = '22023';
 	END IF;
-	IF p_kind = 'balance_top_up' AND p_sessions_count IS NOT NULL AND p_sessions_count <= 0 THEN
-		RAISE EXCEPTION 'sessions_count must be positive when set' USING ERRCODE = '22023';
+	IF p_kind = 'sessions_purchase' AND (p_sessions_count IS NULL OR p_sessions_count <= 0) THEN
+		RAISE EXCEPTION 'sessions_count must be positive for sessions_purchase' USING ERRCODE = '22023';
 	END IF;
-	IF p_kind NOT IN ('monthly', 'balance_top_up') THEN
+	IF p_kind = 'adjustment' AND (p_sessions_count IS NULL OR p_sessions_count = 0) THEN
+		RAISE EXCEPTION 'sessions_count delta is required for adjustment' USING ERRCODE = '22023';
+	END IF;
+	IF p_kind NOT IN ('monthly', 'sessions_purchase', 'adjustment') THEN
 		RAISE EXCEPTION 'unsupported payment kind' USING ERRCODE = '22023';
 	END IF;
 
-	v_wallet := root.ensure_athlete_wallet_v1(p_athlete_id);
-
 	IF p_kind = 'monthly' THEN
 		v_expected := root.compute_monthly_due_cents_v1(p_athlete_id, v_months);
-	ELSIF p_kind = 'balance_top_up' AND p_sessions_count IS NOT NULL THEN
+		IF v_expected > 0 OR NOT v_is_exempt THEN
+			v_sessions := root.resolve_group_sessions_per_month_v1(
+				root.resolve_athlete_pricing_group_id_v1(p_athlete_id)
+			) * v_months;
+		ELSE
+			v_sessions := NULL;
+		END IF;
+	ELSIF p_kind = 'sessions_purchase' THEN
 		v_sessions := p_sessions_count;
 		v_expected := root.compute_sessions_due_cents_v1(p_athlete_id, v_sessions);
-		IF v_expected <= 0 THEN
+		IF v_expected <= 0 AND NOT v_is_exempt THEN
 			v_expected := p_amount_cents;
 		END IF;
-	ELSIF p_kind = 'balance_top_up' THEN
-		v_expected := p_amount_cents;
+	ELSIF p_kind = 'adjustment' THEN
+		v_expected := 0;
+		IF p_amount_cents <> 0 THEN
+			RAISE EXCEPTION 'amount_cents must be 0 for adjustment' USING ERRCODE = '22023';
+		END IF;
 	ELSE
 		v_expected := p_amount_cents;
 	END IF;
 
-	IF v_expected > 0 AND p_amount_cents <> v_expected THEN
+	IF p_kind <> 'adjustment' AND v_expected > 0 AND p_amount_cents <> v_expected THEN
+		RAISE EXCEPTION 'amount_cents must match tariff for this kind' USING ERRCODE = '22023';
+	END IF;
+	IF p_kind <> 'adjustment' AND v_expected <= 0 AND p_amount_cents <> 0 AND NOT v_is_exempt THEN
 		RAISE EXCEPTION 'amount_cents must match tariff for this kind' USING ERRCODE = '22023';
 	END IF;
 
@@ -83,39 +103,67 @@ BEGIN
 		athlete_id, kind, amount_cents, paid_at, method, months_count, sessions_count, note
 	)
 	VALUES (
-		p_athlete_id, p_kind, p_amount_cents, p_paid_at, p_method,
+		p_athlete_id,
+		p_kind,
+		p_amount_cents,
+		p_paid_at,
+		p_method,
 		CASE WHEN p_kind = 'monthly' THEN v_months ELSE NULL END,
 		CASE
-			WHEN p_kind = 'balance_top_up' AND p_sessions_count IS NOT NULL THEN p_sessions_count
+			WHEN p_kind = 'monthly' THEN v_sessions
+			WHEN p_kind = 'sessions_purchase' THEN p_sessions_count
+			WHEN p_kind = 'adjustment' THEN p_sessions_count
 			ELSE NULL
 		END,
 		NULLIF(btrim(p_note), '')
 	)
 	RETURNING * INTO v_record;
 
-	v_subscription_id := NULL;
-
-	IF p_kind = 'balance_top_up' THEN
-		PERFORM root.append_wallet_ledger_v1(
-			p_athlete_id, 'balance_top_up', p_amount_cents, v_record.id, p_note
-		);
-		v_wallet := root.ensure_athlete_wallet_v1(p_athlete_id);
-
+	IF p_kind = 'monthly' AND v_expected = 0 AND v_is_exempt THEN
+		v_subscription_id := NULL;
 	ELSIF p_kind = 'monthly' THEN
-		PERFORM root.append_wallet_ledger_v1(
-			p_athlete_id, 'payment_income', p_amount_cents, v_record.id, p_note
-		);
-
 		v_sub := root.create_athlete_subscription_v1(
 			p_athlete_id,
 			'monthly'::root.athlete_subscription_type,
 			v_record.id,
 			v_months,
-			v_sessions,
+			NULL,
 			p_paid_at
 		);
 		v_subscription_id := v_sub.id;
+
+	ELSIF p_kind = 'sessions_purchase' AND v_expected = 0 AND v_is_exempt THEN
+		v_subscription_id := NULL;
+	ELSIF p_kind = 'sessions_purchase' THEN
+		v_sub := root.create_athlete_subscription_v1(
+			p_athlete_id,
+			'sessions_purchase'::root.athlete_subscription_type,
+			v_record.id,
+			NULL,
+			p_sessions_count,
+			p_paid_at
+		);
+		v_subscription_id := v_sub.id;
+
+	ELSIF p_kind = 'adjustment' THEN
+		IF p_sessions_count > 0 THEN
+			v_sub := root.grant_athlete_sessions_pack_v1(
+				p_athlete_id,
+				'sessions_purchase'::root.athlete_subscription_type,
+				v_record.id,
+				p_sessions_count,
+				p_paid_at
+			);
+			v_subscription_id := v_sub.id;
+		ELSE
+			PERFORM root.drain_athlete_sessions_v1(p_athlete_id, ABS(p_sessions_count));
+			v_subscription_id := NULL;
+		END IF;
 	END IF;
+
+	SELECT a.sessions_remaining INTO v_sessions_after
+	FROM root.athletes a
+	WHERE a.id = p_athlete_id;
 
 	RETURN (
 		v_record.id,
@@ -128,7 +176,7 @@ BEGIN
 		v_record.sessions_count,
 		v_record.note,
 		v_record.created_at,
-		v_wallet.balance_cents,
+		v_sessions_after,
 		v_subscription_id
 	)::root.record_payment_result_v1;
 END;

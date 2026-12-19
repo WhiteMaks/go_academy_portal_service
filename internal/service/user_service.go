@@ -40,6 +40,7 @@ func NewUserService(userRepository repository.UserRepository, tokenMaker util.To
 }
 
 func (s *userService) GetUserV1(ctx context.Context, username string) (model.GetUserV1Response, error) {
+	ctx = WithOperation(ctx, "user", "GetUserV1")
 	userRecord, err := s.userRepository.GetUserByUsernameV1(ctx, username)
 	if err != nil {
 		var pqErr *pq.Error
@@ -59,6 +60,7 @@ func (s *userService) GetUserV1(ctx context.Context, username string) (model.Get
 }
 
 func (s *userService) CreateUserV1(ctx context.Context, request model.PostUserV1Request) (model.PostUserV1Response, error) {
+	ctx = WithOperation(ctx, "user", "CreateUserV1")
 	userRecordParams, err := PrepareCreateUserV1RecordParams(request, database.RootUserRoleAthlete, true)
 	if err != nil {
 		return model.PostUserV1Response{}, err
@@ -77,6 +79,7 @@ func (s *userService) CreateUserV1(ctx context.Context, request model.PostUserV1
 }
 
 func (s *userService) CreateAdminV1(ctx context.Context, request model.PostUserV1Request) (model.PostUserV1Response, error) {
+	ctx = WithOperation(ctx, "user", "CreateAdminV1")
 	passwordHash, err := util.HashPassword(request.Password)
 	if err != nil {
 		return model.PostUserV1Response{}, err
@@ -99,6 +102,7 @@ func (s *userService) CreateAdminV1(ctx context.Context, request model.PostUserV
 }
 
 func (s *userService) GenerateUserTokenV1(ctx context.Context, request model.PostUserTokenV1Request) (model.PostUserTokenV1Response, error) {
+	ctx = WithOperation(ctx, "user", "GenerateUserTokenV1")
 	userRecord, err := s.userRepository.GetUserByUsernameV1(ctx, request.Username)
 	if err != nil {
 		var pqErr *pq.Error
@@ -129,6 +133,7 @@ func (s *userService) GenerateUserTokenV1(ctx context.Context, request model.Pos
 }
 
 func (s *userService) HasAccess(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+	ctx = WithOperation(ctx, "user", "HasAccess")
 	userRecord, err := s.userRepository.GetUserByUsernameV1(ctx, payload.Username)
 	if err != nil {
 		return false

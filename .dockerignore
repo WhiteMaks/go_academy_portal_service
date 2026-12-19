@@ -1,5 +1,6 @@
 .bin
 .database/.postgresql
+.logging/
 .git
 .github
 **/*_test.go

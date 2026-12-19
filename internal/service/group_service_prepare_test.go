@@ -9,11 +9,46 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPrepareUpdateGroupV1Params_InvalidActivity(t *testing.T) {
-	_, err := prepareUpdateGroupV1Params(1, model.PutGroupV1Request{
-		Name: "G", CoachID: 1, SpecializationID: 1, ActivityStatus: "paused",
+func TestPrepareCreateGroupV1Params_Validation(t *testing.T) {
+	_, err := prepareCreateGroupV1Params(model.PostGroupV1Request{
+		Name: "", CoachIDs: []int64{1}, HallID: 1, SpecializationID: 1,
 	})
 	require.ErrorIs(t, err, ErrGroupValidation)
+
+	_, err = prepareCreateGroupV1Params(model.PostGroupV1Request{
+		Name: "G", CoachIDs: []int64{}, HallID: 1, SpecializationID: 1,
+	})
+	require.ErrorIs(t, err, ErrGroupValidation)
+
+	_, err = prepareCreateGroupV1Params(model.PostGroupV1Request{
+		Name: "G", CoachIDs: []int64{1, 1}, HallID: 1, SpecializationID: 1,
+	})
+	require.ErrorIs(t, err, ErrGroupValidation)
+
+	params, err := prepareCreateGroupV1Params(model.PostGroupV1Request{
+		Name: "G", CoachIDs: []int64{2}, HallID: 3, SpecializationID: 4,
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(3), params.PHallID)
+}
+
+func TestPrepareUpdateGroupV1Params_InvalidActivity(t *testing.T) {
+	_, err := prepareUpdateGroupV1Params(1, model.PutGroupV1Request{
+		Name: "G", CoachIDs: []int64{1}, SpecializationID: 1, ActivityStatus: "paused",
+	})
+	require.ErrorIs(t, err, ErrGroupValidation)
+
+	_, err = prepareUpdateGroupV1Params(1, model.PutGroupV1Request{
+		Name: "G", CoachIDs: []int64{1, 1}, SpecializationID: 1, ActivityStatus: "active",
+	})
+	require.ErrorIs(t, err, ErrGroupValidation)
+
+	params, err := prepareUpdateGroupV1Params(9, model.PutGroupV1Request{
+		Name: "G2", CoachIDs: []int64{1}, SpecializationID: 2, ActivityStatus: "inactive",
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(9), params.PID)
+	require.Equal(t, "inactive", params.PActivityStatus)
 }
 
 func TestPrepareScheduleRuleParams_DailyAndOnce(t *testing.T) {

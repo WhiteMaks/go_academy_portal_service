@@ -20,7 +20,7 @@ func TestAthleteNameMaxValidator_usesAthleteNameMaxLen(t *testing.T) {
 		LastName:  tooLong,
 		FirstName: "Иван",
 		BirthDate: DateOnly{},
-		Phone:     "+79001234567",
+		Phone:     AthletePhone("+79001234567"),
 	})
 	require.Error(t, err)
 
@@ -29,7 +29,7 @@ func TestAthleteNameMaxValidator_usesAthleteNameMaxLen(t *testing.T) {
 		LastName:  okLen,
 		FirstName: "Иван",
 		BirthDate: DateOnly{},
-		Phone:     "+79001234567",
+		Phone:     AthletePhone("+79001234567"),
 	})
 	require.NoError(t, err)
 }

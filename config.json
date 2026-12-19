@@ -7,5 +7,12 @@
   },
   "database": {
     "connection_string": "postgres://user:password@localhost:15432/academy_portal_service?sslmode=disable"
+  },
+  "logging": {
+    "level": "trace",
+    "service_name": "academy-portal-api",
+    "gelf_host": "localhost",
+    "gelf_port": 12201,
+    "gelf_compression": false
   }
 }

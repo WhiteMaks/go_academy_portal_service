@@ -40,10 +40,10 @@ func TestAthleteController_ListUpdate_Edges(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
-	t.Run("wallet bind error", func(t *testing.T) {
-		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteWalletV1, nil, gin.Params{{Key: "id", Value: "1"}})
-		ctx.Request.URL.RawQuery = "ledger_limit=-1"
-		NewAthleteController(&mockAthleteService{}, &mockPaymentService{}, admin).GetAthleteWalletV1(ctx)
+	t.Run("billing bind error", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteBillingV1, nil, gin.Params{{Key: "id", Value: "1"}})
+		ctx.Request.URL.RawQuery = "payment_limit=-1"
+		NewAthleteController(&mockAthleteService{}, &mockPaymentService{}, admin).GetAthleteBillingV1(ctx)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
@@ -60,7 +60,7 @@ func TestAthleteController_ListUpdate_Edges(t *testing.T) {
 			},
 		}
 		body := model.PutAthleteV1Request{
-			LastName: "A", FirstName: "B", Phone: "+79001234567", ActivityStatus: "active",
+			LastName: "A", FirstName: "B", Phone: model.AthletePhone("+79001234567"), ActivityStatus: "active",
 			BirthDate: model.DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
 		}
 		ctx, rec := testGinAdminContext(http.MethodPut, route.ApiAthleteByIDV1, tJSONBody(body), gin.Params{{Key: "id", Value: "1"}})

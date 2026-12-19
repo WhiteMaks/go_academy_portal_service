@@ -32,9 +32,9 @@ func TestAthleteController_BillingAndWallet_Edges(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 
-	t.Run("wallet invalid athlete id", func(t *testing.T) {
-		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteWalletV1, nil, gin.Params{{Key: "id", Value: "x"}})
-		NewAthleteController(&mockAthleteService{}, &mockPaymentService{}, admin).GetAthleteWalletV1(ctx)
+	t.Run("billing invalid athlete id", func(t *testing.T) {
+		ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteBillingV1, nil, gin.Params{{Key: "id", Value: "x"}})
+		NewAthleteController(&mockAthleteService{}, &mockPaymentService{}, admin).GetAthleteBillingV1(ctx)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})
 

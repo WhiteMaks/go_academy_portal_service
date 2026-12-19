@@ -13,6 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func dbAthletePhone(s string) sql.NullString {
+	return sql.NullString{String: s, Valid: true}
+}
+
 func TestAthleteService_CreateAthleteV1_Success(t *testing.T) {
 	athleteID := int64(42)
 	record := database.RootAthlete{
@@ -20,7 +24,7 @@ func TestAthleteService_CreateAthleteV1_Success(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
-		Phone:          "+79001234567",
+		Phone:          dbAthletePhone("+79001234567"),
 		ActivityStatus: database.RootAthleteActivityStatusActive,
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
@@ -29,7 +33,8 @@ func TestAthleteService_CreateAthleteV1_Success(t *testing.T) {
 	mock := &mockAthleteRepository{
 		createAthleteV1Func: func(ctx context.Context, params database.CreateAthleteV1Params) (database.RootAthlete, error) {
 			require.Equal(t, "Ivanov", params.PLastName)
-			require.Equal(t, "+79001234567", params.PPhone)
+			require.True(t, params.PPhone.Valid)
+			require.Equal(t, "+79001234567", params.PPhone.String)
 			return record, nil
 		},
 	}
@@ -39,7 +44,7 @@ func TestAthleteService_CreateAthleteV1_Success(t *testing.T) {
 		LastName:  "Ivanov",
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+7 900 123-45-67",
+		Phone:     model.AthletePhone("+7 900 123-45-67"),
 	})
 
 	require.NoError(t, err)
@@ -59,7 +64,7 @@ func TestAthleteService_CreateAthleteV1_PhoneConflict(t *testing.T) {
 		LastName:  "Petrov",
 		FirstName: "Petr",
 		BirthDate: model.DateOnly{Time: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001112233",
+		Phone:     model.AthletePhone("+79001112233"),
 	})
 
 	require.ErrorIs(t, err, ErrAthletePhoneConflict)
@@ -72,7 +77,7 @@ func TestAthleteService_CreateAthleteV1_ParentPartial(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ParentLastName: &parentLast,
 	})
 
@@ -86,7 +91,7 @@ func TestAthleteService_CreateAthleteV1_Parent2Partial(t *testing.T) {
 		LastName:        "Ivanov",
 		FirstName:       "Ivan",
 		BirthDate:       model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:           "+79001234567",
+		Phone:           model.AthletePhone("+79001234567"),
 		Parent2LastName: &parent2Last,
 	})
 
@@ -110,7 +115,7 @@ func TestAthleteService_CreateAthleteV1_Parent2OnlyMapsParams(t *testing.T) {
 				LastName:       "Ivanov",
 				FirstName:      "Ivan",
 				BirthDate:      time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
-				Phone:          "+79001234567",
+				Phone:          dbAthletePhone("+79001234567"),
 				ActivityStatus: database.RootAthleteActivityStatusActive,
 				CreatedAt:      time.Now().UTC(),
 				UpdatedAt:      time.Now().UTC(),
@@ -122,7 +127,7 @@ func TestAthleteService_CreateAthleteV1_Parent2OnlyMapsParams(t *testing.T) {
 		LastName:         "Ivanov",
 		FirstName:        "Ivan",
 		BirthDate:        model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:            "+79001234567",
+		Phone:            model.AthletePhone("+79001234567"),
 		Parent2LastName:  &parent2Last,
 		Parent2FirstName: &parent2First,
 		Parent2BirthDate: &parent2Birth,
@@ -137,7 +142,7 @@ func TestAthleteService_GetAthletesV1_WithQuery(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
-		Phone:          "+79001234567",
+		Phone:          dbAthletePhone("+79001234567"),
 		ActivityStatus: database.RootAthleteActivityStatusActive,
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
@@ -172,7 +177,7 @@ func TestAthleteService_CreateAthleteV1_FutureBirthDate(t *testing.T) {
 		LastName:  "Ivanov",
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: future},
-		Phone:     "+79001234567",
+		Phone:     model.AthletePhone("+79001234567"),
 	})
 	require.ErrorIs(t, err, ErrAthleteValidation)
 }
@@ -184,7 +189,7 @@ func TestAthleteService_CreateAthleteV1_FieldTooLong(t *testing.T) {
 		LastName:  long,
 		FirstName: "Ivan",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001234567",
+		Phone:     model.AthletePhone("+79001234567"),
 	})
 	require.ErrorIs(t, err, ErrAthleteValidation)
 }
@@ -202,7 +207,7 @@ func TestAthleteService_UpdateAthleteV1_Success(t *testing.T) {
 		LastName:       "Petrov",
 		FirstName:      "Petr",
 		BirthDate:      time.Date(2012, 6, 1, 0, 0, 0, 0, time.UTC),
-		Phone:          "+79001234567",
+		Phone:          dbAthletePhone("+79001234567"),
 		ActivityStatus: database.RootAthleteActivityStatusActive,
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
@@ -222,7 +227,7 @@ func TestAthleteService_UpdateAthleteV1_Success(t *testing.T) {
 		LastName:       "Petrov",
 		FirstName:      "Petr",
 		BirthDate:      model.DateOnly{Time: time.Date(2012, 6, 1, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "active",
 	})
 
@@ -238,7 +243,7 @@ func TestAthleteService_UpdateAthleteV1_ActivityStatusInactive(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
-		Phone:          "+79001234567",
+		Phone:          dbAthletePhone("+79001234567"),
 		ActivityStatus: database.RootAthleteActivityStatusInactive,
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
@@ -256,7 +261,7 @@ func TestAthleteService_UpdateAthleteV1_ActivityStatusInactive(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "inactive",
 	})
 
@@ -276,7 +281,7 @@ func TestAthleteService_UpdateAthleteV1_NotFound(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ActivityStatus: "active",
 	})
 
@@ -295,7 +300,7 @@ func TestAthleteService_UpdateAthleteV1_PhoneConflict(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79005554433",
+		Phone:          model.AthletePhone("+79005554433"),
 		ActivityStatus: "active",
 	})
 
@@ -309,7 +314,7 @@ func TestAthleteService_UpdateAthleteV1_ParentPartial(t *testing.T) {
 		LastName:       "Ivanov",
 		FirstName:      "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ParentLastName: &parentLast,
 		ActivityStatus: "active",
 	})
@@ -324,7 +329,7 @@ func TestAthleteService_UpdateAthleteV1_Parent2Partial(t *testing.T) {
 		LastName:        "Ivanov",
 		FirstName:       "Ivan",
 		BirthDate:       model.DateOnly{Time: time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC)},
-		Phone:           "+79001234567",
+		Phone:           model.AthletePhone("+79001234567"),
 		Parent2LastName: &parent2Last,
 		ActivityStatus:  "active",
 	})
@@ -357,7 +362,7 @@ func TestAthleteService_CreateAthleteV1_KyokushinQualification(t *testing.T) {
 			return database.RootAthlete{
 				ID: 1, LastName: "A", FirstName: "B",
 				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
-				Phone:     "+79001234567", ActivityStatus: database.RootAthleteActivityStatusActive,
+				Phone:     dbAthletePhone("+79001234567"), ActivityStatus: database.RootAthleteActivityStatusActive,
 				KyokushinQualificationCode: params.PKyokushinQualificationCode,
 				CreatedAt:                  time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 			}, nil
@@ -367,7 +372,7 @@ func TestAthleteService_CreateAthleteV1_KyokushinQualification(t *testing.T) {
 	resp, err := svc.CreateAthleteV1(context.Background(), model.PostAthleteV1Request{
 		LastName: "A", FirstName: "B",
 		BirthDate: model.DateOnly{Time: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC)},
-		Phone:     "+79001234567", KyokushinQualificationCode: &code,
+		Phone:     model.AthletePhone("+79001234567"), KyokushinQualificationCode: &code,
 	})
 	require.NoError(t, err)
 	require.NotNil(t, resp.KyokushinQualificationCode)
@@ -380,7 +385,7 @@ func TestAthleteService_GetAthletesV1_IncludesKyokushinInList(t *testing.T) {
 			return []database.RootAthlete{{
 				ID: 1, LastName: "A", FirstName: "B",
 				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
-				Phone:     "+79001112233", ActivityStatus: database.RootAthleteActivityStatusActive,
+				Phone:     dbAthletePhone("+79001112233"), ActivityStatus: database.RootAthleteActivityStatusActive,
 				KyokushinQualificationCode: sql.NullString{String: "dan_3", Valid: true},
 				CreatedAt:                  time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 			}}, nil
@@ -414,7 +419,7 @@ func TestAthleteService_CreateAthleteV1_Parent1AndPassportIdentity(t *testing.T)
 			require.True(t, params.PIdentityUnitCode.Valid)
 			return database.RootAthlete{
 				ID: 2, LastName: "Ivanov", FirstName: "Ivan",
-				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC), Phone: "+79001234567",
+				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC), Phone: dbAthletePhone("+79001234567"),
 				ActivityStatus: database.RootAthleteActivityStatusActive,
 				CreatedAt:      time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 			}, nil
@@ -424,7 +429,7 @@ func TestAthleteService_CreateAthleteV1_Parent1AndPassportIdentity(t *testing.T)
 	_, err := svc.CreateAthleteV1(context.Background(), model.PostAthleteV1Request{
 		LastName: "Ivanov", FirstName: "Ivan",
 		BirthDate:      model.DateOnly{Time: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC)},
-		Phone:          "+79001234567",
+		Phone:          model.AthletePhone("+79001234567"),
 		ParentLastName: &parentLast, ParentFirstName: &parentFirst, ParentBirthDate: &parentBirth, ParentPhone: &parentPhone,
 		IdentityDocumentKind: &kind, IdentitySeries: &series, IdentityNumber: &number,
 		IdentityIssuedOn: &issued, IdentityIssuedBy: &issuedBy, IdentityUnitCode: &unit,
@@ -442,7 +447,7 @@ func TestAthleteService_GetAthleteV1_MapsOptionalFields(t *testing.T) {
 				ID: id, LastName: "Ivanov", FirstName: "Ivan",
 				Patronymic: sql.NullString{String: patronymic, Valid: true},
 				BirthDate:  time.Date(2014, 6, 1, 0, 0, 0, 0, time.UTC),
-				Phone:      "+79001234567", ActivityStatus: database.RootAthleteActivityStatusActive,
+				Phone:      dbAthletePhone("+79001234567"), ActivityStatus: database.RootAthleteActivityStatusActive,
 				ParentLastName:             sql.NullString{String: "Sidorov", Valid: true},
 				ParentFirstName:            sql.NullString{String: "Sergey", Valid: true},
 				ParentPhone:                sql.NullString{String: parentPhone, Valid: true},

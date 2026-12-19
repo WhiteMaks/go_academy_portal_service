@@ -9,65 +9,55 @@ type GetPaymentsOverviewV1Query struct {
 }
 
 type PaymentOverviewAthleteV1 struct {
-	AthleteID                int64     `json:"athlete_id"`
-	LastName                 string    `json:"last_name"`
-	FirstName                string    `json:"first_name"`
-	Patronymic               *string   `json:"patronymic,omitempty"`
-	PricingGroupID           *int64    `json:"pricing_group_id,omitempty"`
-	PricingGroupName         *string   `json:"pricing_group_name,omitempty"`
-	BillingMode              string    `json:"billing_mode"`
-	BalanceCents             int64     `json:"balance_cents"`
-	MonthlyValidUntil        *DateOnly `json:"monthly_valid_until,omitempty"`
-	TrainingAccessWhenInDebt string    `json:"training_access_when_in_debt"`
-	DaysUntilMonthlyEnd      *int32    `json:"days_until_monthly_end,omitempty"`
+	AthleteID                int64   `json:"athlete_id"`
+	LastName                 string  `json:"last_name"`
+	FirstName                string  `json:"first_name"`
+	Patronymic               *string `json:"patronymic,omitempty"`
+	PricingGroupID           *int64  `json:"pricing_group_id,omitempty"`
+	PricingGroupName         *string `json:"pricing_group_name,omitempty"`
+	BillingMode              string  `json:"billing_mode"`
+	SessionsRemaining        int32   `json:"sessions_remaining"`
+	TrainingAccessWhenInDebt string  `json:"training_access_when_in_debt"`
+	ActiveBatchesCount       int32   `json:"active_batches_count"`
+	ActivityStatus           string  `json:"activity_status"`
+	HeadSubscriptionType     *string `json:"head_subscription_type,omitempty"`
+	HeadSessionsRemaining    *int32  `json:"head_sessions_remaining,omitempty"`
+	HeadSessionsTotal        *int32  `json:"head_sessions_total,omitempty"`
 }
 
 type GetPaymentsOverviewV1Response struct {
-	NegativeBalance      []PaymentOverviewAthleteV1 `json:"negative_balance"`
-	SubscriptionExpiring []PaymentOverviewAthleteV1 `json:"subscription_expiring"`
-	NoCoverage           []PaymentOverviewAthleteV1 `json:"no_coverage"`
+	SessionsLow []PaymentOverviewAthleteV1 `json:"sessions_low"`
+	NoSessions  []PaymentOverviewAthleteV1 `json:"no_sessions"`
 }
 
 type PostPaymentRecordV1Request struct {
 	AthleteID     int64    `json:"athlete_id" binding:"required,gt=0"`
-	Kind          string   `json:"kind" binding:"required,oneof=monthly balance_top_up"`
+	Kind          string   `json:"kind" binding:"required,oneof=monthly sessions_purchase adjustment"`
 	MonthsCount   *int32   `json:"months_count" binding:"omitempty,gt=0"`
-	SessionsCount *int32   `json:"sessions_count" binding:"omitempty,gt=0"`
-	AmountCents   int64    `json:"amount_cents" binding:"required,gt=0"`
+	SessionsCount *int32   `json:"sessions_count" binding:"omitempty"`
+	AmountCents   int64    `json:"amount_cents" binding:"gte=0"`
 	PaidAt        DateOnly `json:"paid_at" binding:"required"`
 	Method        string   `json:"method" binding:"required,oneof=cash card transfer"`
 	Note          *string  `json:"note"`
 }
 
 type PaymentRecordV1Response struct {
-	ID                int64     `json:"id"`
-	AthleteID         int64     `json:"athlete_id"`
-	Kind              string    `json:"kind"`
-	AmountCents       int64     `json:"amount_cents"`
-	PaidAt            DateOnly  `json:"paid_at"`
-	Method            string    `json:"method"`
-	MonthsCount       *int32    `json:"months_count,omitempty"`
-	SessionsCount     *int32    `json:"sessions_count,omitempty"`
-	Note              *string   `json:"note,omitempty"`
-	CreatedAt         time.Time `json:"created_at"`
-	BalanceCentsAfter int64     `json:"balance_cents_after"`
-	SubscriptionID    *int64    `json:"subscription_id,omitempty"`
+	ID                     int64     `json:"id"`
+	AthleteID              int64     `json:"athlete_id"`
+	Kind                   string    `json:"kind"`
+	AmountCents            int64     `json:"amount_cents"`
+	PaidAt                 DateOnly  `json:"paid_at"`
+	Method                 string    `json:"method"`
+	MonthsCount            *int32    `json:"months_count,omitempty"`
+	SessionsCount          *int32    `json:"sessions_count,omitempty"`
+	Note                   *string   `json:"note,omitempty"`
+	CreatedAt              time.Time `json:"created_at"`
+	SessionsRemainingAfter int32     `json:"sessions_remaining_after"`
+	SubscriptionID         *int64    `json:"subscription_id,omitempty"`
 }
 
-type GetAthleteWalletV1Query struct {
-	LedgerLimit int32 `form:"ledger_limit" binding:"omitempty,gte=1,lte=100"`
-}
-
-type WalletLedgerEntryV1 struct {
-	ID                int64     `json:"id"`
-	EntryKind         string    `json:"entry_kind"`
-	AmountCents       int64     `json:"amount_cents"`
-	BalanceAfterCents int64     `json:"balance_after_cents"`
-	PaymentRecordID   *int64    `json:"payment_record_id,omitempty"`
-	PaymentMethod     *string   `json:"payment_method,omitempty"`
-	PaymentRecordKind *string   `json:"payment_record_kind,omitempty"`
-	Note              *string   `json:"note,omitempty"`
-	CreatedAt         time.Time `json:"created_at"`
+type GetAthleteBillingV1Query struct {
+	PaymentLimit int32 `form:"payment_limit" binding:"omitempty,gte=1,lte=100"`
 }
 
 type AthleteSubscriptionV1 struct {
@@ -83,12 +73,42 @@ type AthleteSubscriptionV1 struct {
 	UpdatedAt         time.Time `json:"updated_at"`
 }
 
-type GetAthleteWalletV1Response struct {
-	AthleteID        int64                   `json:"athlete_id"`
-	BalanceCents     int64                   `json:"balance_cents"`
-	LedgerTotalCount int64                   `json:"ledger_total_count"`
-	Subscriptions    []AthleteSubscriptionV1 `json:"subscriptions"`
-	Ledger           []WalletLedgerEntryV1   `json:"ledger"`
+type AthletePaymentRecordV1 struct {
+	ID            int64     `json:"id"`
+	Kind          string    `json:"kind"`
+	AmountCents   int64     `json:"amount_cents"`
+	PaidAt        DateOnly  `json:"paid_at"`
+	Method        string    `json:"method"`
+	MonthsCount   *int32    `json:"months_count,omitempty"`
+	SessionsCount *int32    `json:"sessions_count,omitempty"`
+	Note          *string   `json:"note,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type AthleteBillingActivityV1 struct {
+	OccurredAt    time.Time `json:"occurred_at"`
+	Type          string    `json:"type"`
+	PaymentID     *int64    `json:"payment_id,omitempty"`
+	Kind          string    `json:"kind,omitempty"`
+	AmountCents   *int64    `json:"amount_cents,omitempty"`
+	PaidAt        *DateOnly `json:"paid_at,omitempty"`
+	Method        string    `json:"method,omitempty"`
+	MonthsCount   *int32    `json:"months_count,omitempty"`
+	SessionsCount *int32    `json:"sessions_count,omitempty"`
+	Note          *string   `json:"note,omitempty"`
+	ChargeID      *int64    `json:"charge_id,omitempty"`
+	GroupID       *int64    `json:"group_id,omitempty"`
+	GroupName     *string   `json:"group_name,omitempty"`
+	SessionDate   *DateOnly `json:"session_date,omitempty"`
+	SessionsDelta *int32    `json:"sessions_delta,omitempty"`
+}
+
+type GetAthleteBillingV1Response struct {
+	AthleteID         int64                      `json:"athlete_id"`
+	SessionsRemaining int32                      `json:"sessions_remaining"`
+	Subscriptions     []AthleteSubscriptionV1    `json:"subscriptions"`
+	PaymentRecords    []AthletePaymentRecordV1   `json:"payment_records"`
+	Activity          []AthleteBillingActivityV1 `json:"activity"`
 }
 
 type AthletePricingGroupOptionV1 struct {
@@ -125,6 +145,7 @@ type GroupPricingV1Response struct {
 	GroupID             int64     `json:"group_id"`
 	MonthlyDefaultCents int64     `json:"monthly_default_cents"`
 	SessionDefaultCents int64     `json:"session_default_cents"`
+	SessionsPerMonth    int32     `json:"sessions_per_month"`
 	EffectiveFrom       DateOnly  `json:"effective_from"`
 	UpdatedAt           time.Time `json:"updated_at"`
 }
@@ -132,6 +153,7 @@ type GroupPricingV1Response struct {
 type PutGroupPricingV1Request struct {
 	MonthlyDefaultCents int64     `json:"monthly_default_cents" binding:"gte=0"`
 	SessionDefaultCents int64     `json:"session_default_cents" binding:"gte=0"`
+	SessionsPerMonth    int32     `json:"sessions_per_month" binding:"required,gt=0"`
 	EffectiveFrom       *DateOnly `json:"effective_from"`
 }
 

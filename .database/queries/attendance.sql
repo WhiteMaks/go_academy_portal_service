@@ -65,7 +65,8 @@ SELECT
     (row).absent::bigint AS absent,
     (row).sick::bigint AS sick,
     (row).unmarked::bigint AS unmarked,
-    (row).session_phase::text AS session_phase
+    (row).session_phase::text AS session_phase,
+    COALESCE((row).cancelled::boolean, FALSE) AS cancelled
 FROM (
     SELECT
         unnest

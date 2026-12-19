@@ -1,7 +1,10 @@
+DROP FUNCTION IF EXISTS root.update_group_v1(BIGINT, TEXT, BIGINT, BIGINT, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS root.update_group_v1(BIGINT, TEXT, BIGINT[], BIGINT, TEXT, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION root.update_group_v1(
 	p_id BIGINT,
 	p_name TEXT,
-	p_coach_id BIGINT,
+	p_coach_ids BIGINT[],
 	p_specialization_id BIGINT,
 	p_age_label TEXT,
 	p_note TEXT,
@@ -27,7 +30,6 @@ BEGIN
 	END IF;
 
 	current_hall := root.assert_group_hall_v1(current_group.hall_id, FALSE);
-	PERFORM root.assert_group_coach_v1(p_coach_id, TRUE);
 	PERFORM root.assert_specialization_assignable_v1(
 		p_specialization_id,
 		current_group.specialization_id,
@@ -65,7 +67,6 @@ BEGIN
 		UPDATE root.groups
 		SET
 			name = v_name,
-			coach_id = p_coach_id,
 			specialization_id = p_specialization_id,
 			age_label = v_age_label,
 			note = v_note,
@@ -77,6 +78,8 @@ BEGIN
 		WHEN unique_violation THEN
 			RAISE EXCEPTION 'group with the same name already exists' USING ERRCODE = '23505';
 	END;
+
+	PERFORM root.replace_group_coaches_v1(p_id, p_coach_ids);
 
 	RETURN updated_group;
 END;

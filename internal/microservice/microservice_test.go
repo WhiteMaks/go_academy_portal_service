@@ -33,7 +33,7 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		"PUT /api/athletes/v1/:id",
 		"GET /api/athletes/v1/:id/billing-profile",
 		"PATCH /api/athletes/v1/:id/billing-profile",
-		"GET /api/athletes/v1/:id/wallet",
+		"GET /api/athletes/v1/:id/billing",
 		"POST /api/specialization/v1",
 		"GET /api/specializations/v1",
 		"GET /api/specializations/v1/:id",
@@ -55,6 +55,7 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		"GET /api/groups/v1/:id",
 		"PUT /api/groups/v1/:id",
 		"GET /api/groups/v1/:id/members/v1",
+		"GET /api/groups/v1/:id/members/candidates/v1",
 		"POST /api/groups/v1/:id/members/v1",
 		"DELETE /api/groups/v1/:id/members/v1/:athlete_id",
 		"GET /api/groups/v1/:id/attendance/v1",
@@ -70,6 +71,7 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		"DELETE /api/groups/v1/:id/schedule-rules/v1/:rule_id",
 		"GET /api/schedule/v1/events",
 		"GET /api/schedule/v1/filter-options",
+		"GET /api/dashboard/v1/birthdays",
 	}
 	for _, route := range expected {
 		if !registeredRoutes[route] {

@@ -102,5 +102,12 @@ BEGIN
 	IF v_deleted = 0 THEN
 		RAISE EXCEPTION 'athlete is not in group' USING ERRCODE = 'P0002';
 	END IF;
+
+	-- Без групп тарификация не нужна (иначе спортсмен остаётся в «должниках» в обзоре оплат).
+	IF NOT EXISTS (
+		SELECT 1 FROM root.group_members gm WHERE gm.athlete_id = p_athlete_id
+	) THEN
+		DELETE FROM root.athlete_billing_profiles abp WHERE abp.athlete_id = p_athlete_id;
+	END IF;
 END;
 $$ LANGUAGE plpgsql;

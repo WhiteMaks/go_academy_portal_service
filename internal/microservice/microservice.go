@@ -62,6 +62,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	groupRepository := repository.NewGroupRepository(ms.store)
 	attendanceRepository := repository.NewAttendanceRepository(ms.store)
 	scheduleRepository := repository.NewScheduleRepository(ms.store)
+	dashboardRepository := repository.NewDashboardRepository(ms.store)
 	paymentRepository := repository.NewPaymentRepository(ms.store)
 	specializationRepository := repository.NewSpecializationRepository(ms.store)
 
@@ -74,6 +75,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	groupService := service.NewGroupService(groupRepository, paymentRepository)
 	attendanceService := service.NewAttendanceService(attendanceRepository)
 	scheduleService := service.NewScheduleService(scheduleRepository)
+	dashboardService := service.NewDashboardService(dashboardRepository)
 	paymentService := service.NewPaymentService(paymentRepository)
 	specializationService := service.NewSpecializationService(specializationRepository)
 
@@ -87,9 +89,12 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	paymentController := controller.NewPaymentController(paymentService, userService)
 	attendanceController := controller.NewAttendanceController(attendanceService, userService)
 	scheduleController := controller.NewScheduleController(scheduleService, userService)
+	dashboardController := controller.NewDashboardController(dashboardService, userService)
 	specializationController := controller.NewSpecializationController(specializationService, userService)
 
-	router := gin.Default()
+	router := gin.New()
+	router.Use(gin.Recovery())
+	router.Use(middleware.RequestLogging())
 
 	allowOrigins := util.ParseAllowOrigins(config.CorsAllowOrigins)
 	if len(allowOrigins) == 0 {
@@ -125,7 +130,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.PUT(route.ApiAthleteByIDV1, athleteController.UpdateAthleteV1)
 	authRoutes.GET(route.ApiAthleteBillingProfileV1, athleteController.GetAthleteBillingProfileV1)
 	authRoutes.PATCH(route.ApiAthleteBillingProfileV1, athleteController.PatchAthleteBillingProfileV1)
-	authRoutes.GET(route.ApiAthleteWalletV1, athleteController.GetAthleteWalletV1)
+	authRoutes.GET(route.ApiAthleteBillingV1, athleteController.GetAthleteBillingV1)
 
 	authRoutes.POST(route.ApiSpecializationV1, specializationController.CreateSpecializationV1)
 	authRoutes.GET(route.ApiSpecializationsV1, specializationController.GetSpecializationsV1)
@@ -153,11 +158,15 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.PUT(route.ApiGroupByIDV1, groupController.UpdateGroupV1)
 
 	authRoutes.GET(route.ApiGroupMembersV1, groupController.GetGroupMembersV1)
+	authRoutes.GET(route.ApiGroupMemberCandidatesV1, groupController.GetGroupMemberCandidatesV1)
 	authRoutes.POST(route.ApiGroupMembersV1, groupController.AddGroupMemberV1)
 	authRoutes.DELETE(route.ApiGroupMemberByAthleteV1, groupController.RemoveGroupMemberV1)
 
 	authRoutes.GET(route.ApiGroupAttendanceV1, groupController.GetGroupAttendanceV1)
 	authRoutes.PUT(route.ApiGroupAttendanceV1, groupController.PutGroupAttendanceV1)
+	authRoutes.GET(route.ApiGroupSessionsV1, groupController.GetGroupTrainingSessionsV1)
+	authRoutes.POST(route.ApiGroupSessionsCancelV1, groupController.CancelGroupTrainingSessionsV1)
+	authRoutes.POST(route.ApiGroupSessionsRestoreV1, groupController.RestoreGroupTrainingSessionsV1)
 	authRoutes.GET(route.ApiGroupPricingV1, groupController.GetGroupPricingV1)
 	authRoutes.PUT(route.ApiGroupPricingV1, groupController.PutGroupPricingV1)
 
@@ -173,6 +182,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 
 	authRoutes.GET(route.ApiScheduleEventsV1, scheduleController.GetScheduleEventsV1)
 	authRoutes.GET(route.ApiScheduleFilterOptionsV1, scheduleController.GetScheduleFilterOptionsV1)
+	authRoutes.GET(route.ApiDashboardBirthdaysV1, dashboardController.GetDashboardBirthdaysV1)
 
 	ms.Router = router
 

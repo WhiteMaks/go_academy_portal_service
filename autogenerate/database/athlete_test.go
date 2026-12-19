@@ -13,7 +13,7 @@ import (
 func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()
-	phone := uniqueTestPhoneE164("+7909")
+	phone := uniqueTestAthletePhoneE164("+7909")
 	birthDate := time.Date(2017, 3, 15, 0, 0, 0, 0, time.UTC)
 	lastName := "Searchov" + suffix
 	firstName := "Sergey" + suffix
@@ -83,7 +83,7 @@ func TestCreateAthleteV1_AndSearchByBirthDateFragment(t *testing.T) {
 		PLastName:   lastName,
 		PFirstName:  "Other" + suffix,
 		PBirthDate:  time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC),
-		PPhone:      uniqueTestPhoneE164("+7904"),
+		PPhone:      uniqueTestAthletePhoneE164("+7904"),
 		PPatronymic: sql.NullString{String: patronymic, Valid: true},
 	})
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestCreateAthleteV1_IdentityPassportAndGet(t *testing.T) {
 		PLastName:             "Passportov",
 		PFirstName:            "Petr",
 		PBirthDate:            birthDate,
-		PPhone:                uniqueTestPhoneE164("+7910"),
+		PPhone:                uniqueTestAthletePhoneE164("+7910"),
 		PIdentityDocumentKind: sql.NullString{String: kind, Valid: true},
 		PIdentitySeries:       sql.NullString{String: series, Valid: true},
 		PIdentityNumber:       sql.NullString{String: number, Valid: true},
@@ -144,7 +144,7 @@ func TestCreateAthleteV1_IdentityPassportAndGet(t *testing.T) {
 		PLastName:       "Partial",
 		PFirstName:      "Doc",
 		PBirthDate:      birthDate,
-		PPhone:          uniqueTestPhoneE164("+7911"),
+		PPhone:          uniqueTestAthletePhoneE164("+7911"),
 		PIdentitySeries: sql.NullString{String: "1234", Valid: true},
 	})
 	require.Error(t, err)
@@ -162,7 +162,7 @@ func TestCreateAthleteV1_Parent2OnlyAndBothParents(t *testing.T) {
 		PLastName:         "Kidov",
 		PFirstName:        "Petr",
 		PBirthDate:        birthDate,
-		PPhone:            uniqueTestPhoneE164("+7920"),
+		PPhone:            uniqueTestAthletePhoneE164("+7920"),
 		PParent2LastName:  sql.NullString{String: "Ivanova", Valid: true},
 		PParent2FirstName: sql.NullString{String: "Maria", Valid: true},
 		PParent2BirthDate: sql.NullTime{Time: parent2Birth, Valid: true},
@@ -176,7 +176,7 @@ func TestCreateAthleteV1_Parent2OnlyAndBothParents(t *testing.T) {
 		PLastName:         "Bothov",
 		PFirstName:        "Denis",
 		PBirthDate:        birthDate,
-		PPhone:            uniqueTestPhoneE164("+7921"),
+		PPhone:            uniqueTestAthletePhoneE164("+7921"),
 		PParentLastName:   sql.NullString{String: "Bothov", Valid: true},
 		PParentFirstName:  sql.NullString{String: "Oleg", Valid: true},
 		PParentBirthDate:  sql.NullTime{Time: parent2Birth, Valid: true},
@@ -198,7 +198,7 @@ func TestCreateAthleteV1_Parent2OnlyAndBothParents(t *testing.T) {
 		PLastName:        "Partial",
 		PFirstName:       "Two",
 		PBirthDate:       birthDate,
-		PPhone:           uniqueTestPhoneE164("+7922"),
+		PPhone:           uniqueTestAthletePhoneE164("+7922"),
 		PParent2LastName: sql.NullString{String: "OnlyLast", Valid: true},
 	})
 	require.Error(t, err)
@@ -216,7 +216,7 @@ func TestUpdateAthleteV1_Parent2ClearPreservesParent1(t *testing.T) {
 		PLastName:         "Keepov",
 		PFirstName:        "Alex",
 		PBirthDate:        birthDate,
-		PPhone:            uniqueTestPhoneE164("+7923"),
+		PPhone:            uniqueTestAthletePhoneE164("+7923"),
 		PParentLastName:   sql.NullString{String: "Keepov", Valid: true},
 		PParentFirstName:  sql.NullString{String: "Igor", Valid: true},
 		PParentBirthDate:  sql.NullTime{Time: parentBirth, Valid: true},
@@ -253,7 +253,7 @@ func TestUpdateAthleteV1_IdentityClearAndBirthCertificate(t *testing.T) {
 		PLastName:  "Certov",
 		PFirstName: "Anna",
 		PBirthDate: birthDate,
-		PPhone:     uniqueTestPhoneE164("+7912"),
+		PPhone:     uniqueTestAthletePhoneE164("+7912"),
 	})
 	require.NoError(t, err)
 
@@ -295,7 +295,7 @@ func TestCreateAthleteV1_KyokushinQualificationGetUpdateClear(t *testing.T) {
 		PLastName:                   "Rankov",
 		PFirstName:                  "Oleg",
 		PBirthDate:                  birthDate,
-		PPhone:                      uniqueTestPhoneE164("+7931"),
+		PPhone:                      uniqueTestAthletePhoneE164("+7931"),
 		PKyokushinQualificationCode: sql.NullString{String: "kyu_6", Valid: true},
 	})
 	require.NoError(t, err)
@@ -310,7 +310,7 @@ func TestCreateAthleteV1_KyokushinQualificationGetUpdateClear(t *testing.T) {
 		PLastName:                   "Bad",
 		PFirstName:                  "Code",
 		PBirthDate:                  birthDate,
-		PPhone:                      uniqueTestPhoneE164("+7932"),
+		PPhone:                      uniqueTestAthletePhoneE164("+7932"),
 		PKyokushinQualificationCode: sql.NullString{String: "invalid_code", Valid: true},
 	})
 	require.Error(t, err)
@@ -349,8 +349,80 @@ func TestCreateAthleteV1_KyokushinQualificationOmittedNull(t *testing.T) {
 		PLastName:  "Empty",
 		PFirstName: "Rank",
 		PBirthDate: birthDate,
-		PPhone:     uniqueTestPhoneE164("+7933"),
+		PPhone:     uniqueTestAthletePhoneE164("+7933"),
 	})
 	require.NoError(t, err)
 	require.False(t, created.KyokushinQualificationCode.Valid)
+}
+
+func TestCreateAthleteV1_WithoutPhone(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2016, 7, 7, 0, 0, 0, 0, time.UTC)
+
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:  "EmptyPhone",
+		PFirstName: "Kid",
+		PBirthDate: birthDate,
+		PPhone:     sql.NullString{},
+	})
+	require.NoError(t, err)
+	require.False(t, created.Phone.Valid)
+
+	second, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:  "AlsoEmpty",
+		PFirstName: "Kid",
+		PBirthDate: birthDate,
+		PPhone:     sql.NullString{},
+	})
+	require.NoError(t, err)
+	require.False(t, second.Phone.Valid)
+
+	_, err = testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:  "Bad",
+		PFirstName: "Phone",
+		PBirthDate: birthDate,
+		PPhone:     testAthletePhone("not-e164"),
+	})
+	require.Error(t, err)
+	var pqErr *pq.Error
+	require.ErrorAs(t, err, &pqErr)
+	require.Equal(t, PgErrInvalidParameterValue, pqErr.Code)
+}
+
+func TestUpdateAthleteV1_ClearAndSetPhone(t *testing.T) {
+	ctx := context.Background()
+	birthDate := time.Date(2014, 4, 4, 0, 0, 0, 0, time.UTC)
+	phone := uniqueTestAthletePhoneE164("+7955")
+
+	created, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+		PLastName:  "Phoneov",
+		PFirstName: "Pavel",
+		PBirthDate: birthDate,
+		PPhone:     phone,
+	})
+	require.NoError(t, err)
+	require.True(t, created.Phone.Valid)
+
+	cleared, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:             created.ID,
+		PLastName:       created.LastName,
+		PFirstName:      created.FirstName,
+		PBirthDate:      birthDate,
+		PPhone:          sql.NullString{},
+		PActivityStatus: string(RootAthleteActivityStatusActive),
+	})
+	require.NoError(t, err)
+	require.False(t, cleared.Phone.Valid)
+
+	reassigned := uniqueTestAthletePhoneE164("+7956")
+	updated, err := testQueries.UpdateAthleteV1(ctx, UpdateAthleteV1Params{
+		PID:             created.ID,
+		PLastName:       created.LastName,
+		PFirstName:      created.FirstName,
+		PBirthDate:      birthDate,
+		PPhone:          reassigned,
+		PActivityStatus: string(RootAthleteActivityStatusActive),
+	})
+	require.NoError(t, err)
+	require.Equal(t, reassigned.String, updated.Phone.String)
 }
