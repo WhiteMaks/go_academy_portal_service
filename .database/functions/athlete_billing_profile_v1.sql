@@ -2,6 +2,9 @@ DROP FUNCTION IF EXISTS root.get_athlete_billing_profile_v1(BIGINT);
 DROP FUNCTION IF EXISTS root.upsert_athlete_billing_profile_v1(
 	BIGINT, root.billing_mode, BIGINT, root.tariff_override, BIGINT, BIGINT, BOOLEAN, NUMERIC, root.training_access_when_in_debt
 );
+DROP FUNCTION IF EXISTS root.upsert_athlete_billing_profile_v1(
+	BIGINT, root.billing_mode, BIGINT, root.tariff_override, BIGINT, BIGINT, BOOLEAN, NUMERIC, root.training_access_when_in_debt, BOOLEAN
+);
 
 CREATE OR REPLACE FUNCTION root.get_athlete_billing_profile_v1(p_athlete_id BIGINT)
 RETURNS root.athlete_billing_profile_row_v1 AS $$
@@ -32,7 +35,8 @@ BEGIN
 			false,
 			NULL::NUMERIC(8, 4),
 			'allow'::root.training_access_when_in_debt,
-			now()
+			now(),
+			false
 		)::root.athlete_billing_profile_row_v1;
 	END IF;
 
@@ -50,7 +54,8 @@ BEGIN
 		v_row.is_exempt,
 		v_row.group_price_multiplier,
 		v_row.training_access_when_in_debt,
-		v_row.updated_at
+		v_row.updated_at,
+		v_row.round_tariff_to_hundreds
 	)::root.athlete_billing_profile_row_v1;
 END;
 $$ LANGUAGE plpgsql STABLE;
@@ -64,7 +69,8 @@ CREATE OR REPLACE FUNCTION root.upsert_athlete_billing_profile_v1(
 	p_session_amount_cents         BIGINT,
 	p_is_exempt                    BOOLEAN,
 	p_group_price_multiplier       NUMERIC,
-	p_training_access_when_in_debt root.training_access_when_in_debt
+	p_training_access_when_in_debt root.training_access_when_in_debt,
+	p_round_tariff_to_hundreds     BOOLEAN
 )
 RETURNS root.athlete_billing_profile_row_v1 AS $$
 DECLARE
@@ -115,6 +121,7 @@ BEGIN
 		is_exempt,
 		group_price_multiplier,
 		training_access_when_in_debt,
+		round_tariff_to_hundreds,
 		updated_at
 	)
 	VALUES (
@@ -127,6 +134,7 @@ BEGIN
 		COALESCE(p_is_exempt, false),
 		p_group_price_multiplier,
 		p_training_access_when_in_debt,
+		COALESCE(p_round_tariff_to_hundreds, false),
 		now()
 	)
 	ON CONFLICT (athlete_id) DO UPDATE SET
@@ -138,6 +146,7 @@ BEGIN
 		is_exempt = EXCLUDED.is_exempt,
 		group_price_multiplier = EXCLUDED.group_price_multiplier,
 		training_access_when_in_debt = EXCLUDED.training_access_when_in_debt,
+		round_tariff_to_hundreds = EXCLUDED.round_tariff_to_hundreds,
 		updated_at = now()
 	RETURNING * INTO v_row;
 
@@ -151,7 +160,8 @@ BEGIN
 		v_row.is_exempt,
 		v_row.group_price_multiplier,
 		v_row.training_access_when_in_debt,
-		v_row.updated_at
+		v_row.updated_at,
+		v_row.round_tariff_to_hundreds
 	)::root.athlete_billing_profile_row_v1;
 END;
 $$ LANGUAGE plpgsql;

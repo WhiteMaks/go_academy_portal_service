@@ -197,6 +197,7 @@ func (s *paymentService) PatchAthleteBillingProfileV1(ctx context.Context, athle
 		PTariffOverride:           database.RootTariffOverride(request.TariffOverride),
 		PIsExempt:                 request.IsExempt,
 		PTrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebt(request.TrainingAccessWhenInDebt),
+		PRoundTariffToHundreds:    request.RoundTariffToHundreds,
 	}
 	if request.PricingGroupID != nil {
 		params.PPricingGroupID = sql.NullInt64{Int64: *request.PricingGroupID, Valid: true}
@@ -470,6 +471,7 @@ func mapAthleteBillingProfileRow(row database.GetAthleteBillingProfileV1Row) mod
 		row.IsExempt,
 		nullStringFromEmpty(row.GroupPriceMultiplier),
 		string(row.TrainingAccessWhenInDebt),
+		row.RoundTariffToHundreds,
 		row.UpdatedAt,
 	)
 }
@@ -485,6 +487,7 @@ func mapUpsertAthleteBillingProfileRow(row database.UpsertAthleteBillingProfileV
 		row.IsExempt,
 		nullStringFromEmpty(row.GroupPriceMultiplier),
 		string(row.TrainingAccessWhenInDebt),
+		row.RoundTariffToHundreds,
 		row.UpdatedAt,
 	)
 }
@@ -514,6 +517,7 @@ func mapBillingProfileCommon(
 	isExempt bool,
 	multiplier sql.NullString,
 	access string,
+	roundTariffToHundreds bool,
 	updatedAt time.Time,
 ) model.AthleteBillingProfileV1Response {
 	resp := model.AthleteBillingProfileV1Response{
@@ -522,6 +526,7 @@ func mapBillingProfileCommon(
 		TariffOverride:           tariffOverride,
 		IsExempt:                 isExempt,
 		TrainingAccessWhenInDebt: access,
+		RoundTariffToHundreds:    roundTariffToHundreds,
 		UpdatedAt:                updatedAt,
 	}
 	if pricingGroupID.Valid && pricingGroupID.Int64 > 0 {

@@ -32,13 +32,15 @@ func TestAthleteController_PatchAthleteBillingProfileV1_200(t *testing.T) {
 	paymentMock := &mockPaymentService{
 		patchAthleteBillingProfileFunc: func(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error) {
 			require.Equal(t, "monthly", request.BillingMode)
-			return model.AthleteBillingProfileV1Response{AthleteID: athleteID}, nil
+			require.True(t, request.RoundTariffToHundreds)
+			return model.AthleteBillingProfileV1Response{AthleteID: athleteID, RoundTariffToHundreds: true}, nil
 		},
 	}
 	body := model.PatchAthleteBillingProfileV1Request{
 		BillingMode:              "monthly",
 		TariffOverride:           "inherit_group",
 		TrainingAccessWhenInDebt: "allow",
+		RoundTariffToHundreds:    true,
 	}
 	ctx, rec := testGinAdminContext(http.MethodPatch, "/api/athletes/v1/7/billing-profile", tPreparePatchRequest("/api/athletes/v1/7/billing-profile", body).Body, gin.Params{{Key: "id", Value: "7"}})
 	NewAthleteController(&mockAthleteService{}, paymentMock, testAdminUserService()).PatchAthleteBillingProfileV1(ctx)

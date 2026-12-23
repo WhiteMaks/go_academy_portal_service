@@ -126,6 +126,7 @@ type AthleteBillingProfileV1Response struct {
 	IsExempt                 bool                          `json:"is_exempt"`
 	GroupPriceMultiplier     *float64                      `json:"group_price_multiplier,omitempty"`
 	TrainingAccessWhenInDebt string                        `json:"training_access_when_in_debt"`
+	RoundTariffToHundreds    bool                          `json:"round_tariff_to_hundreds"`
 	PricingGroupOptions      []AthletePricingGroupOptionV1 `json:"pricing_group_options"`
 	UpdatedAt                time.Time                     `json:"updated_at"`
 }
@@ -139,6 +140,7 @@ type PatchAthleteBillingProfileV1Request struct {
 	IsExempt                 bool     `json:"is_exempt"`
 	GroupPriceMultiplier     *float64 `json:"group_price_multiplier" binding:"omitempty,gt=0"`
 	TrainingAccessWhenInDebt string   `json:"training_access_when_in_debt" binding:"required,oneof=allow deny"`
+	RoundTariffToHundreds    bool     `json:"round_tariff_to_hundreds"`
 }
 
 type GroupPricingV1Response struct {

@@ -62,17 +62,52 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE;
 
+CREATE OR REPLACE FUNCTION root.round_scaled_tariff_unit_cents_v1(
+	p_unit_cents         BIGINT,
+	p_round_to_hundreds  BOOLEAN
+)
+RETURNS BIGINT AS $$
+DECLARE
+	v_unit BIGINT;
+	v_step BIGINT := 10000;
+	v_rem  BIGINT;
+BEGIN
+	IF NOT COALESCE(p_round_to_hundreds, false) THEN
+		RETURN COALESCE(p_unit_cents, 0);
+	END IF;
+	IF p_unit_cents IS NULL OR p_unit_cents <= 0 THEN
+		RETURN 0;
+	END IF;
+
+	v_unit := p_unit_cents;
+	v_rem := v_unit % v_step;
+	IF v_rem <= 5000 THEN
+		v_unit := v_unit - v_rem;
+	ELSE
+		v_unit := v_unit + (v_step - v_rem);
+	END IF;
+
+	IF v_unit < v_step THEN
+		RETURN v_step;
+	END IF;
+
+	RETURN v_unit;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
 CREATE OR REPLACE FUNCTION root.compute_monthly_due_cents_v1(
 	p_athlete_id BIGINT,
 	p_months     INTEGER
 )
 RETURNS BIGINT AS $$
 DECLARE
-	v_profile   root.athlete_billing_profiles%ROWTYPE;
-	v_group_id  BIGINT;
-	v_pricing   root.group_pricing%ROWTYPE;
-	v_base      BIGINT;
-	v_mult      NUMERIC(8, 4);
+	v_profile     root.athlete_billing_profiles%ROWTYPE;
+	v_has_profile BOOLEAN;
+	v_group_id    BIGINT;
+	v_pricing     root.group_pricing%ROWTYPE;
+	v_base        BIGINT;
+	v_mult        NUMERIC(8, 4);
+	v_unit        BIGINT;
 BEGIN
 	IF p_months IS NULL OR p_months <= 0 THEN
 		RAISE EXCEPTION 'months_count must be positive' USING ERRCODE = '22023';
@@ -81,6 +116,7 @@ BEGIN
 	SELECT * INTO v_profile
 	FROM root.athlete_billing_profiles abp
 	WHERE abp.athlete_id = p_athlete_id;
+	v_has_profile := FOUND;
 
 	v_group_id := root.resolve_athlete_pricing_group_id_v1(p_athlete_id);
 	IF v_group_id IS NULL THEN
@@ -108,7 +144,15 @@ BEGIN
 	END IF;
 
 	v_base := COALESCE(v_pricing.monthly_default_cents, 0);
-	RETURN (ROUND(v_base * v_mult) * p_months)::BIGINT;
+	v_unit := (ROUND(v_base * v_mult))::BIGINT;
+	IF v_has_profile
+		AND v_profile.tariff_override = 'multiplier'
+		AND v_profile.group_price_multiplier IS NOT NULL
+		AND v_profile.round_tariff_to_hundreds
+	THEN
+		v_unit := root.round_scaled_tariff_unit_cents_v1(v_unit, true);
+	END IF;
+	RETURN (v_unit * p_months)::BIGINT;
 END;
 $$ LANGUAGE plpgsql STABLE;
 
@@ -118,17 +162,20 @@ CREATE OR REPLACE FUNCTION root.compute_session_unit_cents_v1(
 )
 RETURNS BIGINT AS $$
 DECLARE
-	v_profile  root.athlete_billing_profiles%ROWTYPE;
-	v_group_id BIGINT;
-	v_pricing  root.group_pricing%ROWTYPE;
-	v_base     BIGINT;
-	v_mult     NUMERIC(8, 4);
+	v_profile     root.athlete_billing_profiles%ROWTYPE;
+	v_has_profile BOOLEAN;
+	v_group_id    BIGINT;
+	v_pricing     root.group_pricing%ROWTYPE;
+	v_base        BIGINT;
+	v_mult        NUMERIC(8, 4);
+	v_unit        BIGINT;
 BEGIN
 	SELECT * INTO v_profile
 	FROM root.athlete_billing_profiles abp
 	WHERE abp.athlete_id = p_athlete_id;
+	v_has_profile := FOUND;
 
-	IF FOUND AND (v_profile.is_exempt OR v_profile.tariff_override = 'exempt') THEN
+	IF v_has_profile AND (v_profile.is_exempt OR v_profile.tariff_override = 'exempt') THEN
 		RETURN 0;
 	END IF;
 
@@ -155,7 +202,15 @@ BEGIN
 	END IF;
 
 	v_base := COALESCE(v_pricing.session_default_cents, 0);
-	RETURN (ROUND(v_base * v_mult))::BIGINT;
+	v_unit := (ROUND(v_base * v_mult))::BIGINT;
+	IF v_has_profile
+		AND v_profile.tariff_override = 'multiplier'
+		AND v_profile.group_price_multiplier IS NOT NULL
+		AND v_profile.round_tariff_to_hundreds
+	THEN
+		v_unit := root.round_scaled_tariff_unit_cents_v1(v_unit, true);
+	END IF;
+	RETURN v_unit;
 END;
 $$ LANGUAGE plpgsql STABLE;
 
