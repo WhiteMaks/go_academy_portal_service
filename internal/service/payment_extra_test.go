@@ -30,8 +30,10 @@ func TestPaymentService_PutGroupPricingV1_WithEffectiveFrom(t *testing.T) {
 			return database.SetGroupPricingV1Row{GroupID: 2, MonthlyDefaultCents: 100}, nil
 		},
 	})
+	familyDiscount := int64(80_000)
 	resp, err := svc.PutGroupPricingV1(context.Background(), 2, model.PutGroupPricingV1Request{
-		MonthlyDefaultCents: 100, SessionDefaultCents: 50, SessionsPerMonth: 12, EffectiveFrom: &effective,
+		MonthlyDefaultCents: 100, SessionDefaultCents: 50, SessionsPerMonth: 12,
+		FamilyDiscountCents: &familyDiscount, EffectiveFrom: &effective,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(100), resp.MonthlyDefaultCents)

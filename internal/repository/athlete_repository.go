@@ -12,6 +12,9 @@ type AthleteRepository interface {
 	CountAthletesV1(ctx context.Context, params database.CountAthletesV1Params) (int64, error)
 	GetAthleteV1(ctx context.Context, id int64) (database.RootAthlete, error)
 	UpdateAthleteV1(ctx context.Context, params database.UpdateAthleteV1Params) (database.RootAthlete, error)
+	GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) ([]database.GetAthleteLinkedPeersV1Row, error)
+	LinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
+	UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
 }
 
 type athleteRepository struct {
@@ -40,4 +43,22 @@ func (r *athleteRepository) GetAthleteV1(ctx context.Context, id int64) (databas
 
 func (r *athleteRepository) UpdateAthleteV1(ctx context.Context, params database.UpdateAthleteV1Params) (database.RootAthlete, error) {
 	return r.store.UpdateAthleteV1(ctx, params)
+}
+
+func (r *athleteRepository) GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) ([]database.GetAthleteLinkedPeersV1Row, error) {
+	return r.store.GetAthleteLinkedPeersV1(ctx, athleteID)
+}
+
+func (r *athleteRepository) LinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {
+	return r.store.LinkAthletePeerV1(ctx, database.LinkAthletePeerV1Params{
+		PAthleteID:       athleteID,
+		PLinkedAthleteID: linkedAthleteID,
+	})
+}
+
+func (r *athleteRepository) UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {
+	return r.store.UnlinkAthletePeerV1(ctx, database.UnlinkAthletePeerV1Params{
+		PAthleteID:       athleteID,
+		PLinkedAthleteID: linkedAthleteID,
+	})
 }

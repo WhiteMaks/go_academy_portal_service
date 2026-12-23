@@ -33,7 +33,11 @@ func TestGroupController_PricingAndSchedule_Edges(t *testing.T) {
 				return model.GroupPricingV1Response{}, service.ErrGroupNotFound
 			},
 		}
-		body := model.PutGroupPricingV1Request{MonthlyDefaultCents: 100, SessionDefaultCents: 50, SessionsPerMonth: 12}
+		familyDiscount := int64(100_000)
+		body := model.PutGroupPricingV1Request{
+			MonthlyDefaultCents: 100, SessionDefaultCents: 50, SessionsPerMonth: 12,
+			FamilyDiscountCents: &familyDiscount,
+		}
 		ctx, rec := testGinAdminContext(http.MethodPut, "/api/groups/v1/1/pricing/v1", tJSONBody(body), gin.Params{{Key: "id", Value: "1"}})
 		NewGroupController(&mockGroupService{}, pm, admin).PutGroupPricingV1(ctx)
 		require.Equal(t, http.StatusNotFound, rec.Code)

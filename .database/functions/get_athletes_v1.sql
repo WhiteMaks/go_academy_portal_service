@@ -111,6 +111,11 @@ BEGIN
 					a.id,
 					COALESCE(abp.pricing_group_id, root.resolve_athlete_pricing_group_id_v1(a.id))
 				)
+			WHEN COALESCE(abp.tariff_override, 'inherit_group'::root.tariff_override) = 'family'::root.tariff_override
+				AND (root.resolve_family_member_ids_v1(a.id)).member_count >= 2
+				THEN root.compute_family_monthly_due_cents_v1(a.id, 1)
+			WHEN COALESCE(abp.tariff_override, 'inherit_group'::root.tariff_override) = 'family'::root.tariff_override
+				THEN root.compute_monthly_due_cents_v1(a.id, 1)
 			ELSE root.compute_monthly_due_cents_v1(a.id, 1)
 		END AS unit_amount_cents,
 		CASE

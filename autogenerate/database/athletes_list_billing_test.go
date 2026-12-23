@@ -70,6 +70,72 @@ func TestGetAthletesV1_BillingSummaryAndTariffOverrideFilter(t *testing.T) {
 	require.Equal(t, int64(len(filtered)), countFiltered)
 }
 
+func TestGetAthletesV1_FamilyTariffFilterAndBillingSummary(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+
+	group := testCreateGroupForMemberBilling(t, ctx, suffix+"FamList")
+	_, err := testQueries.SetGroupPricingV1(ctx, SetGroupPricingV1Params{
+		PGroupID: group.ID, PMonthlyDefaultCents: 500_000, PSessionDefaultCents: 0,
+		PSessionsPerMonth: 12,
+	})
+	require.NoError(t, err)
+	_, err = testDatabase.ExecContext(ctx,
+		`UPDATE root.group_pricing SET family_discount_cents = $1 WHERE group_id = $2`,
+		int64(100_000), group.ID,
+	)
+	require.NoError(t, err)
+
+	uniqueLast := "FamListBill" + suffix
+	uniqueFirst := "Twin" + suffix
+	makeAthlete := func(phonePrefix string) int64 {
+		a, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
+			PLastName: uniqueLast, PFirstName: uniqueFirst,
+			PBirthDate: mustTestDate(2012, 2, 1),
+			PPhone:     uniqueTestAthletePhoneE164(phonePrefix),
+		})
+		require.NoError(t, err)
+		_, err = testQueries.AddGroupMemberV1(ctx, AddGroupMemberV1Params{PGroupID: group.ID, PAthleteID: a.ID})
+		require.NoError(t, err)
+		return a.ID
+	}
+	a1 := makeAthlete("+7911")
+	a2 := makeAthlete("+7912")
+	testLinkAthletePeers(t, ctx, a1, a2)
+	testUpsertFamilyBillingProfile(t, ctx, a1, group.ID)
+
+	expectedDue, err := testQueries.ComputeFamilyMonthlyDueCentsV1(ctx, ComputeFamilyMonthlyDueCentsV1Params{
+		PAthleteID: a1,
+		PMonths:    1,
+	})
+	require.NoError(t, err)
+
+	searchQ := sql.NullString{String: uniqueLast + " " + uniqueFirst, Valid: true}
+	tariffFilter := NullRootTariffOverride{
+		RootTariffOverride: RootTariffOverrideFamily,
+		Valid:              true,
+	}
+	filtered, err := testQueries.GetAthletesV1(ctx, GetAthletesV1Params{
+		PQ:              searchQ,
+		PLimit:          sql.NullInt32{Int32: 20, Valid: true},
+		PTariffOverride: tariffFilter,
+	})
+	require.NoError(t, err)
+	require.Len(t, filtered, 2)
+	for _, row := range filtered {
+		require.Equal(t, RootTariffOverrideFamily, row.TariffOverride)
+		require.Equal(t, "per_month", row.AmountLabel)
+		require.Equal(t, expectedDue, row.UnitAmountCents)
+	}
+
+	countFiltered, err := testQueries.CountAthletesV1(ctx, CountAthletesV1Params{
+		PQ:              searchQ,
+		PTariffOverride: tariffFilter,
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(2), countFiltered)
+}
+
 func mustTestDate(y int, m int, d int) time.Time {
 	return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC)
 }

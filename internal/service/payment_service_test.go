@@ -245,8 +245,10 @@ func TestPaymentService_PutGroupPricingV1_Success(t *testing.T) {
 		},
 	})
 
+	familyDiscount := int64(100_000)
 	resp, err := svc.PutGroupPricingV1(context.Background(), 3, model.PutGroupPricingV1Request{
 		MonthlyDefaultCents: 1000, SessionDefaultCents: 200, SessionsPerMonth: 12,
+		FamilyDiscountCents: &familyDiscount,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(1000), resp.MonthlyDefaultCents)

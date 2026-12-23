@@ -182,7 +182,7 @@ type GetAthletesV1Query struct {
 	Q              string `form:"q" binding:"omitempty,athletes_search_q_max"`
 	Limit          int    `form:"limit" binding:"omitempty,athletes_page_limit"`
 	Offset         int    `form:"offset" binding:"omitempty,gte=0"`
-	TariffOverride string `form:"tariff_override" binding:"omitempty,oneof=inherit_group custom multiplier exempt"`
+	TariffOverride string `form:"tariff_override" binding:"omitempty,oneof=inherit_group custom multiplier exempt family"`
 }
 
 type GetAthletesV1Response struct {
@@ -190,4 +190,29 @@ type GetAthletesV1Response struct {
 	Total    int64               `json:"total"`
 	Limit    int                 `json:"limit"`
 	Offset   int                 `json:"offset"`
+}
+
+type PostAthleteLinkedPeerV1Request struct {
+	LinkedAthleteID int64 `json:"linked_athlete_id" binding:"required,gt=0"`
+}
+
+type LinkedAthleteV1Response struct {
+	ID             int64  `json:"id"`
+	FullName       string `json:"full_name"`
+	ActivityStatus string `json:"activity_status"`
+}
+
+type GetAthleteLinkedPeersV1Response struct {
+	LinkedAthletes []LinkedAthleteV1Response `json:"linked_athletes"`
+}
+
+// AthleteFullName formats last, first, patronymic for list/detail display.
+func AthleteFullName(lastName, firstName string, patronymic *string) string {
+	parts := []string{strings.TrimSpace(lastName), strings.TrimSpace(firstName)}
+	if patronymic != nil {
+		if p := strings.TrimSpace(*patronymic); p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " ")
 }

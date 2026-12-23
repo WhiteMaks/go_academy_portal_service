@@ -76,6 +76,12 @@ RETURNS root.athlete_billing_profile_row_v1 AS $$
 DECLARE
 	v_athlete root.athletes%ROWTYPE;
 	v_row     root.athlete_billing_profiles%ROWTYPE;
+	v_resolve root.family_resolve_row_v1;
+	v_members BIGINT[];
+	v_monthly BIGINT;
+	v_session BIGINT;
+	v_multiplier NUMERIC;
+	v_exempt    BOOLEAN;
 BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 THEN
 		RAISE EXCEPTION 'invalid athlete_id' USING ERRCODE = '22023';
@@ -111,6 +117,26 @@ BEGIN
 		RAISE EXCEPTION 'multiplier override requires group_price_multiplier' USING ERRCODE = '22023';
 	END IF;
 
+	v_monthly := p_monthly_amount_cents;
+	v_session := p_session_amount_cents;
+	v_multiplier := p_group_price_multiplier;
+	v_exempt := COALESCE(p_is_exempt, false);
+
+	IF p_tariff_override = 'family'::root.tariff_override THEN
+		IF p_billing_mode IS DISTINCT FROM 'monthly'::root.billing_mode THEN
+			RAISE EXCEPTION 'family tariff requires billing_mode monthly' USING ERRCODE = '22023';
+		END IF;
+		v_resolve := root.resolve_family_member_ids_v1(p_athlete_id);
+		IF v_resolve.member_count < 2 THEN
+			RAISE EXCEPTION 'family tariff requires at least two linked athletes' USING ERRCODE = '22023';
+		END IF;
+		v_members := v_resolve.member_ids;
+		v_monthly := NULL;
+		v_session := NULL;
+		v_multiplier := NULL;
+		v_exempt := false;
+	END IF;
+
 	INSERT INTO root.athlete_billing_profiles AS abp (
 		athlete_id,
 		billing_mode,
@@ -129,10 +155,10 @@ BEGIN
 		p_billing_mode,
 		p_pricing_group_id,
 		p_tariff_override,
-		p_monthly_amount_cents,
-		p_session_amount_cents,
-		COALESCE(p_is_exempt, false),
-		p_group_price_multiplier,
+		v_monthly,
+		v_session,
+		v_exempt,
+		v_multiplier,
 		p_training_access_when_in_debt,
 		COALESCE(p_round_tariff_to_hundreds, false),
 		now()
@@ -149,6 +175,11 @@ BEGIN
 		round_tariff_to_hundreds = EXCLUDED.round_tariff_to_hundreds,
 		updated_at = now()
 	RETURNING * INTO v_row;
+
+	IF p_tariff_override = 'family'::root.tariff_override THEN
+		PERFORM root.propagate_family_tariff_v1(v_members);
+		SELECT * INTO v_row FROM root.athlete_billing_profiles abp WHERE abp.athlete_id = p_athlete_id;
+	END IF;
 
 	RETURN (
 		v_row.athlete_id,

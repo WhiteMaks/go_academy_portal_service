@@ -69,6 +69,7 @@ type AthleteSubscriptionV1 struct {
 	SessionsTotal     *int32    `json:"sessions_total,omitempty"`
 	SessionsRemaining *int32    `json:"sessions_remaining,omitempty"`
 	PaymentRecordID   *int64    `json:"payment_record_id,omitempty"`
+	IsFamilyPool      bool      `json:"is_family_pool"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 }
@@ -86,21 +87,23 @@ type AthletePaymentRecordV1 struct {
 }
 
 type AthleteBillingActivityV1 struct {
-	OccurredAt    time.Time `json:"occurred_at"`
-	Type          string    `json:"type"`
-	PaymentID     *int64    `json:"payment_id,omitempty"`
-	Kind          string    `json:"kind,omitempty"`
-	AmountCents   *int64    `json:"amount_cents,omitempty"`
-	PaidAt        *DateOnly `json:"paid_at,omitempty"`
-	Method        string    `json:"method,omitempty"`
-	MonthsCount   *int32    `json:"months_count,omitempty"`
-	SessionsCount *int32    `json:"sessions_count,omitempty"`
-	Note          *string   `json:"note,omitempty"`
-	ChargeID      *int64    `json:"charge_id,omitempty"`
-	GroupID       *int64    `json:"group_id,omitempty"`
-	GroupName     *string   `json:"group_name,omitempty"`
-	SessionDate   *DateOnly `json:"session_date,omitempty"`
-	SessionsDelta *int32    `json:"sessions_delta,omitempty"`
+	OccurredAt            time.Time `json:"occurred_at"`
+	Type                  string    `json:"type"`
+	PaymentID             *int64    `json:"payment_id,omitempty"`
+	Kind                  string    `json:"kind,omitempty"`
+	AmountCents           *int64    `json:"amount_cents,omitempty"`
+	PaidAt                *DateOnly `json:"paid_at,omitempty"`
+	Method                string    `json:"method,omitempty"`
+	MonthsCount           *int32    `json:"months_count,omitempty"`
+	SessionsCount         *int32    `json:"sessions_count,omitempty"`
+	Note                  *string   `json:"note,omitempty"`
+	ChargeID              *int64    `json:"charge_id,omitempty"`
+	GroupID               *int64    `json:"group_id,omitempty"`
+	GroupName             *string   `json:"group_name,omitempty"`
+	SessionDate           *DateOnly `json:"session_date,omitempty"`
+	SessionsDelta         *int32    `json:"sessions_delta,omitempty"`
+	ChargeAthleteID       *int64    `json:"charge_athlete_id,omitempty"`
+	ChargeAthleteFullName *string   `json:"charge_athlete_full_name,omitempty"`
 }
 
 type GetAthleteBillingV1Response struct {
@@ -131,10 +134,23 @@ type AthleteBillingProfileV1Response struct {
 	UpdatedAt                time.Time                     `json:"updated_at"`
 }
 
+type AthleteFamilyContextV1Response struct {
+	MemberIDs           []int64 `json:"member_ids"`
+	MemberCount         int32   `json:"member_count"`
+	FamilyTariffActive  bool    `json:"family_tariff_active"`
+	MonthlyPreviewCents int64   `json:"monthly_preview_cents"`
+	MonthsCount         int32   `json:"months_count"`
+	MonthlyDueCents     int64   `json:"monthly_due_cents"`
+	MonthlyDefaultCents int64   `json:"monthly_default_cents"`
+	FamilyDiscountCents int64   `json:"family_discount_cents"`
+	SessionsPerMonth    int32   `json:"sessions_per_month"`
+	SessionsEachMember  int32   `json:"sessions_each_member"`
+}
+
 type PatchAthleteBillingProfileV1Request struct {
 	BillingMode              string   `json:"billing_mode" binding:"required,oneof=monthly single_session"`
 	PricingGroupID           *int64   `json:"pricing_group_id" binding:"omitempty,gt=0"`
-	TariffOverride           string   `json:"tariff_override" binding:"required,oneof=inherit_group exempt custom multiplier"`
+	TariffOverride           string   `json:"tariff_override" binding:"required,oneof=inherit_group exempt custom multiplier family"`
 	MonthlyAmountCents       *int64   `json:"monthly_amount_cents" binding:"omitempty,gte=0"`
 	SessionAmountCents       *int64   `json:"session_amount_cents" binding:"omitempty,gte=0"`
 	IsExempt                 bool     `json:"is_exempt"`
@@ -148,6 +164,7 @@ type GroupPricingV1Response struct {
 	MonthlyDefaultCents int64     `json:"monthly_default_cents"`
 	SessionDefaultCents int64     `json:"session_default_cents"`
 	SessionsPerMonth    int32     `json:"sessions_per_month"`
+	FamilyDiscountCents int64     `json:"family_discount_cents"`
 	EffectiveFrom       DateOnly  `json:"effective_from"`
 	UpdatedAt           time.Time `json:"updated_at"`
 }
@@ -156,6 +173,7 @@ type PutGroupPricingV1Request struct {
 	MonthlyDefaultCents int64     `json:"monthly_default_cents" binding:"gte=0"`
 	SessionDefaultCents int64     `json:"session_default_cents" binding:"gte=0"`
 	SessionsPerMonth    int32     `json:"sessions_per_month" binding:"required,gt=0"`
+	FamilyDiscountCents *int64    `json:"family_discount_cents" binding:"required,gte=0"`
 	EffectiveFrom       *DateOnly `json:"effective_from"`
 }
 

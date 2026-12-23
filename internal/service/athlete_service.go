@@ -15,12 +15,16 @@ import (
 )
 
 var (
-	ErrAthleteValidation      = errors.New("athlete validation failed")
-	ErrAthleteNotFound        = errors.New("athlete not found")
-	ErrAthletePhoneConflict   = errors.New("athlete with the same phone already exists")
-	ErrAthleteParentPartial   = errors.New("fill all parent fields or leave the parent block empty")
-	ErrAthleteIdentityPartial = errors.New("fill all identity document fields or leave the identity block empty")
-	ErrAthleteListQuery       = errors.New("invalid athletes list query")
+	ErrAthleteValidation          = errors.New("athlete validation failed")
+	ErrAthleteNotFound            = errors.New("athlete not found")
+	ErrAthletePhoneConflict       = errors.New("athlete with the same phone already exists")
+	ErrAthleteParentPartial       = errors.New("fill all parent fields or leave the parent block empty")
+	ErrAthleteIdentityPartial     = errors.New("fill all identity document fields or leave the identity block empty")
+	ErrAthleteListQuery           = errors.New("invalid athletes list query")
+	ErrAthleteLinkedSelf          = errors.New("cannot link athlete to self")
+	ErrAthleteLinkedInactive      = errors.New("linked athlete must be active")
+	ErrAthleteLinkedAlreadyExists = errors.New("athletes already linked")
+	ErrAthleteLinkedPeerNotFound  = errors.New("linked peer not found")
 )
 
 type AthleteService interface {
@@ -28,6 +32,9 @@ type AthleteService interface {
 	GetAthletesV1(ctx context.Context, query model.GetAthletesV1Query) (model.GetAthletesV1Response, error)
 	GetAthleteV1(ctx context.Context, id int64) (model.AthleteV1Response, error)
 	UpdateAthleteV1(ctx context.Context, id int64, request model.PutAthleteV1Request) (model.AthleteV1Response, error)
+	GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) (model.GetAthleteLinkedPeersV1Response, error)
+	LinkAthletePeerV1(ctx context.Context, athleteID int64, request model.PostAthleteLinkedPeerV1Request) error
+	UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
 }
 
 type athleteService struct {
@@ -122,6 +129,43 @@ func (s *athleteService) UpdateAthleteV1(ctx context.Context, id int64, request 
 	}
 
 	return mapAthleteRecordToResponse(record), nil
+}
+
+func (s *athleteService) GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) (model.GetAthleteLinkedPeersV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthleteLinkedPeersV1")
+	rows, err := s.athleteRepository.GetAthleteLinkedPeersV1(ctx, athleteID)
+	if err != nil {
+		return model.GetAthleteLinkedPeersV1Response{}, classifyAthleteError(ctx, err)
+	}
+	linked := make([]model.LinkedAthleteV1Response, 0, len(rows))
+	for _, row := range rows {
+		linked = append(linked, mapAthleteLinkedPeerRow(row))
+	}
+	return model.GetAthleteLinkedPeersV1Response{LinkedAthletes: linked}, nil
+}
+
+func (s *athleteService) LinkAthletePeerV1(ctx context.Context, athleteID int64, request model.PostAthleteLinkedPeerV1Request) error {
+	ctx = WithOperation(ctx, "athlete", "LinkAthletePeerV1")
+	err := s.athleteRepository.LinkAthletePeerV1(ctx, athleteID, request.LinkedAthleteID)
+	return classifyAthleteError(ctx, err)
+}
+
+func (s *athleteService) UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {
+	ctx = WithOperation(ctx, "athlete", "UnlinkAthletePeerV1")
+	err := s.athleteRepository.UnlinkAthletePeerV1(ctx, athleteID, linkedAthleteID)
+	return classifyAthleteError(ctx, err)
+}
+
+func mapAthleteLinkedPeerRow(row database.GetAthleteLinkedPeersV1Row) model.LinkedAthleteV1Response {
+	var patronymic *string
+	if p := strings.TrimSpace(row.Patronymic); p != "" {
+		patronymic = &p
+	}
+	return model.LinkedAthleteV1Response{
+		ID:             row.ID,
+		FullName:       model.AthleteFullName(row.LastName, row.FirstName, patronymic),
+		ActivityStatus: string(row.ActivityStatus),
+	}
 }
 
 func prepareUpdateAthleteV1Params(id int64, request model.PutAthleteV1Request) (database.UpdateAthleteV1Params, error) {
@@ -468,8 +512,18 @@ func classifyAthleteError(ctx context.Context, err error) error {
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
 		case database.PgErrNoDataFound:
+			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "linked peer not found") {
+				return ErrAthleteLinkedPeerNotFound
+			}
+			if strings.Contains(lower, "linked athlete not found") {
+				return ErrAthleteNotFound
+			}
 			return ErrAthleteNotFound
 		case database.PgErrUniqueViolation:
+			if strings.Contains(strings.ToLower(pqErr.Message), "already linked") {
+				return ErrAthleteLinkedAlreadyExists
+			}
 			return ErrAthletePhoneConflict
 		case database.PgErrInvalidParameterValue:
 			return mapAthleteValidationMessage(pqErr.Message)
@@ -484,6 +538,12 @@ func classifyAthleteError(ctx context.Context, err error) error {
 func mapAthleteValidationMessage(message string) error {
 	lower := strings.ToLower(message)
 	switch {
+	case strings.Contains(lower, "cannot link athlete to self"):
+		return ErrAthleteLinkedSelf
+	case strings.Contains(lower, "linked athlete must be active"):
+		return ErrAthleteLinkedInactive
+	case strings.Contains(lower, "athlete must be active"):
+		return ErrAthleteValidation
 	case strings.Contains(lower, "parent"):
 		return ErrAthleteParentPartial
 	case strings.Contains(lower, "identity"):

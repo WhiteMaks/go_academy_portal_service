@@ -118,6 +118,19 @@ BEGIN
 	WHERE abp.athlete_id = p_athlete_id;
 	v_has_profile := FOUND;
 
+	IF v_has_profile THEN
+		IF v_profile.is_exempt OR v_profile.tariff_override = 'exempt' THEN
+			RETURN 0;
+		END IF;
+		-- Family due uses resolve_family_member_ids_v1 (max_g), not payer pricing_group_id / group membership.
+		IF v_profile.tariff_override = 'family' THEN
+			RETURN root.compute_family_monthly_due_cents_v1(p_athlete_id, p_months);
+		END IF;
+		IF v_profile.tariff_override = 'custom' AND v_profile.monthly_amount_cents IS NOT NULL THEN
+			RETURN v_profile.monthly_amount_cents * p_months;
+		END IF;
+	END IF;
+
 	v_group_id := root.resolve_athlete_pricing_group_id_v1(p_athlete_id);
 	IF v_group_id IS NULL THEN
 		RETURN 0;
@@ -128,13 +141,7 @@ BEGIN
 		v_pricing.monthly_default_cents := 0;
 	END IF;
 
-	IF FOUND THEN
-		IF v_profile.is_exempt OR v_profile.tariff_override = 'exempt' THEN
-			RETURN 0;
-		END IF;
-		IF v_profile.tariff_override = 'custom' AND v_profile.monthly_amount_cents IS NOT NULL THEN
-			RETURN v_profile.monthly_amount_cents * p_months;
-		END IF;
+	IF v_has_profile THEN
 		v_mult := COALESCE(v_profile.group_price_multiplier, 1);
 		IF v_profile.tariff_override = 'multiplier' AND v_profile.group_price_multiplier IS NOT NULL THEN
 			v_mult := v_profile.group_price_multiplier;

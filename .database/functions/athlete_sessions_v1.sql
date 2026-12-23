@@ -3,6 +3,7 @@ DROP FUNCTION IF EXISTS root.grant_athlete_sessions_pack_v1(
 	BIGINT, root.athlete_subscription_type, BIGINT, INTEGER, DATE
 );
 DROP FUNCTION IF EXISTS root.resolve_group_sessions_per_month_v1(BIGINT);
+DROP FUNCTION IF EXISTS root.debit_athlete_session_by_payment_record_v1(BIGINT, BIGINT);
 DROP FUNCTION IF EXISTS root.debit_athlete_session_fifo_v1(BIGINT);
 DROP FUNCTION IF EXISTS root.credit_athlete_session_v1(BIGINT, BIGINT, INTEGER);
 DROP FUNCTION IF EXISTS root.drain_athlete_sessions_v1(BIGINT, INTEGER);
@@ -106,18 +107,63 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+CREATE OR REPLACE FUNCTION root.debit_athlete_session_by_payment_record_v1(
+	p_athlete_id         BIGINT,
+	p_payment_record_id  BIGINT
+)
+RETURNS BIGINT AS $$
+DECLARE
+	v_sub root.athlete_subscriptions%ROWTYPE;
+BEGIN
+	IF p_payment_record_id IS NULL OR p_payment_record_id <= 0 THEN
+		RETURN NULL;
+	END IF;
+
+	SELECT *
+	INTO v_sub
+	FROM root.athlete_subscriptions s
+	WHERE s.athlete_id = p_athlete_id
+		AND s.payment_record_id = p_payment_record_id
+		AND s.status = 'active'
+		AND s.sessions_remaining > 0
+	ORDER BY s.created_at ASC, s.id ASC
+	LIMIT 1
+	FOR UPDATE;
+
+	IF NOT FOUND THEN
+		RETURN NULL;
+	END IF;
+
+	UPDATE root.athlete_subscriptions
+	SET
+		sessions_remaining = sessions_remaining - 1,
+		status = CASE WHEN sessions_remaining - 1 <= 0 THEN 'expired'::root.athlete_subscription_status ELSE status END,
+		updated_at = now()
+	WHERE id = v_sub.id;
+
+	UPDATE root.athletes
+	SET sessions_remaining = GREATEST(sessions_remaining - 1, 0)
+	WHERE id = p_athlete_id;
+
+	RETURN v_sub.id;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE OR REPLACE FUNCTION root.debit_athlete_session_fifo_v1(p_athlete_id BIGINT)
 RETURNS BIGINT AS $$
 DECLARE
 	v_sub root.athlete_subscriptions%ROWTYPE;
 BEGIN
-	SELECT *
+	SELECT s.*
 	INTO v_sub
 	FROM root.athlete_subscriptions s
 	WHERE s.athlete_id = p_athlete_id
 		AND s.status = 'active'
 		AND s.sessions_remaining > 0
-	ORDER BY s.created_at ASC, s.id ASC
+	ORDER BY
+		CASE WHEN root.is_family_pool_payment_record_v1(s.payment_record_id) THEN 1 ELSE 0 END,
+		s.created_at ASC,
+		s.id ASC
 	LIMIT 1
 	FOR UPDATE;
 

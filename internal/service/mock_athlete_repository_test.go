@@ -42,3 +42,15 @@ func (m *mockAthleteRepository) UpdateAthleteV1(ctx context.Context, params data
 	}
 	return m.updateAthleteV1Func(ctx, params)
 }
+
+func (m *mockAthleteRepository) GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) ([]database.GetAthleteLinkedPeersV1Row, error) {
+	return nil, nil
+}
+
+func (m *mockAthleteRepository) LinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {
+	return nil
+}
+
+func (m *mockAthleteRepository) UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {
+	return nil
+}

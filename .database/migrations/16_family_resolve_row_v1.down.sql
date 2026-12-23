@@ -1,0 +1,1 @@
+DROP TYPE IF EXISTS root.family_resolve_row_v1 CASCADE;
