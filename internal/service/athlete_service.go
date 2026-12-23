@@ -62,9 +62,12 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 	limit, offset := normalizeAthletesPagination(query.Limit, query.Offset)
 	searchQuery := strings.TrimSpace(query.Q)
 
+	tariffOverride := athletesTariffOverrideParam(query.TariffOverride)
+
 	listParams := database.GetAthletesV1Params{
-		PLimit:  sqlNullInt32(limit),
-		POffset: sqlNullInt32(offset),
+		PLimit:          sqlNullInt32(limit),
+		POffset:         sqlNullInt32(offset),
+		PTariffOverride: tariffOverride,
 	}
 	if searchQuery != "" {
 		listParams.PQ = sql.NullString{String: searchQuery, Valid: true}
@@ -75,18 +78,18 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 		return model.GetAthletesV1Response{}, err
 	}
 
-	countQ := sql.NullString{}
+	countParams := database.CountAthletesV1Params{PTariffOverride: tariffOverride}
 	if searchQuery != "" {
-		countQ = sql.NullString{String: searchQuery, Valid: true}
+		countParams.PQ = sql.NullString{String: searchQuery, Valid: true}
 	}
-	total, err := s.athleteRepository.CountAthletesV1(ctx, countQ)
+	total, err := s.athleteRepository.CountAthletesV1(ctx, countParams)
 	if err != nil {
 		return model.GetAthletesV1Response{}, err
 	}
 
 	athletes := make([]model.AthleteV1Response, 0, len(records))
 	for _, record := range records {
-		athletes = append(athletes, mapAthleteRecordToListResponse(record))
+		athletes = append(athletes, mapAthleteListRowToListResponse(record))
 	}
 
 	return model.GetAthletesV1Response{
@@ -323,6 +326,86 @@ func mapAthleteRecordToListResponse(record database.RootAthlete) model.AthleteV1
 	response.Parent2BirthDate = nil
 	response.Parent2Phone = nil
 	return response
+}
+
+func mapAthleteListRowToListResponse(row database.GetAthletesV1Row) model.AthleteV1Response {
+	response := mapAthleteRecordToListResponse(athleteListRowToRootAthlete(row))
+	response.BillingSummary = &model.AthleteBillingSummaryV1{
+		BillingMode:           string(row.BillingMode),
+		BillingModeNormalized: string(row.BillingModeNormalized),
+		PricingGroupID:        row.PricingGroupID,
+		PricingGroupName:      row.PricingGroupName,
+		TariffOverride:        string(row.TariffOverride),
+		UnitAmountCents:       row.UnitAmountCents,
+		AmountLabel:           row.AmountLabel,
+	}
+	return response
+}
+
+func athleteListRowToRootAthlete(row database.GetAthletesV1Row) database.RootAthlete {
+	return database.RootAthlete{
+		ID:                         row.ID,
+		LastName:                   row.LastName,
+		FirstName:                  row.FirstName,
+		Patronymic:                 athletesCoalescedStringToNull(row.Patronymic),
+		BirthDate:                  row.BirthDate,
+		Phone:                      athletesCoalescedStringToNull(row.Phone),
+		ParentLastName:             athletesCoalescedStringToNull(row.ParentLastName),
+		ParentFirstName:            athletesCoalescedStringToNull(row.ParentFirstName),
+		ParentPatronymic:           athletesCoalescedStringToNull(row.ParentPatronymic),
+		ParentBirthDate:            athletesSentinelDateToNull(row.ParentBirthDate),
+		ParentPhone:                athletesCoalescedStringToNull(row.ParentPhone),
+		Note:                       athletesCoalescedStringToNull(row.Note),
+		ActivityStatus:             row.ActivityStatus,
+		ArchivedAt:                 athletesSentinelTimeToNull(row.ArchivedAt),
+		CreatedAt:                  row.CreatedAt,
+		UpdatedAt:                  row.UpdatedAt,
+		IdentityDocumentKind:       athletesCoalescedStringToNull(row.IdentityDocumentKind),
+		IdentitySeries:             athletesCoalescedStringToNull(row.IdentitySeries),
+		IdentityNumber:             athletesCoalescedStringToNull(row.IdentityNumber),
+		IdentityIssuedOn:           athletesSentinelDateToNull(row.IdentityIssuedOn),
+		IdentityIssuedBy:           athletesCoalescedStringToNull(row.IdentityIssuedBy),
+		IdentityUnitCode:           athletesCoalescedStringToNull(row.IdentityUnitCode),
+		Parent2LastName:            athletesCoalescedStringToNull(row.Parent2LastName),
+		Parent2FirstName:           athletesCoalescedStringToNull(row.Parent2FirstName),
+		Parent2Patronymic:          athletesCoalescedStringToNull(row.Parent2Patronymic),
+		Parent2BirthDate:           athletesSentinelDateToNull(row.Parent2BirthDate),
+		Parent2Phone:               athletesCoalescedStringToNull(row.Parent2Phone),
+		KyokushinQualificationCode: athletesCoalescedStringToNull(row.KyokushinQualificationCode),
+		SessionsRemaining:          row.SessionsRemaining,
+	}
+}
+
+func athletesTariffOverrideParam(raw string) database.NullRootTariffOverride {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return database.NullRootTariffOverride{}
+	}
+	return database.NullRootTariffOverride{
+		RootTariffOverride: database.RootTariffOverride(trimmed),
+		Valid:              true,
+	}
+}
+
+func athletesCoalescedStringToNull(value string) sql.NullString {
+	if strings.TrimSpace(value) == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: value, Valid: true}
+}
+
+func athletesSentinelDateToNull(value time.Time) sql.NullTime {
+	if value.IsZero() || value.Year() <= 1 {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: value, Valid: true}
+}
+
+func athletesSentinelTimeToNull(value time.Time) sql.NullTime {
+	if value.IsZero() || value.Year() <= 1 {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: value, Valid: true}
 }
 
 func mapAthleteIdentityRecordToResponse(record database.RootAthlete, response *model.AthleteV1Response) {

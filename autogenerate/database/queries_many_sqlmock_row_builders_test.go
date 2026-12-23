@@ -64,7 +64,9 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 	case "GetGroupScheduleRulesV1":
 		return sqlmock.NewRows([]string{"id", "group_id", "recurrence", "once_date", "days_of_week", "start_time", "end_time", "until_date", "note", "created_at", "updated_at"}).
 			AddRow(int64(1), int64(2), "weekly", sql.NullTime{}, pq.Array([]int32{1}), now, now, sql.NullTime{}, sql.NullString{}, now, now)
-	case "GetAthletesV1", "GetGroupMemberCandidatesV1":
+	case "GetAthletesV1":
+		return sqlmock.NewRows(athleteListSelectCols()).AddRow(athleteListSelectDriverValues(now)...)
+	case "GetGroupMemberCandidatesV1":
 		return sqlmock.NewRows(athleteSelectCols()).AddRow(athleteSelectDriverValues(now)...)
 	case "GetCoachesV1":
 		return sqlmock.NewRows([]string{"id", "last_name", "first_name", "patronymic", "phone", "note", "birth_date", "activity_status", "archived_at", "created_at", "updated_at", "specialization_ids", "specialization_names", "groups_count", "kyokushin_qualification_code"}).
@@ -105,5 +107,27 @@ func athleteSelectDriverValues(now time.Time) []driver.Value {
 		sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullTime{}, sql.NullString{}, sql.NullString{},
 		sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullTime{}, sql.NullString{},
 		sql.NullString{}, int32(0),
+	}
+}
+
+func athleteListSelectCols() []string {
+	cols := athleteSelectCols()
+	return append(cols,
+		"billing_mode", "billing_mode_normalized", "tariff_override",
+		"pricing_group_id", "pricing_group_name", "unit_amount_cents", "amount_label",
+	)
+}
+
+func athleteListSelectDriverValues(now time.Time) []driver.Value {
+	sentinelDate := time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)
+	return []driver.Value{
+		int64(1), "ln", "fn", "", now, "",
+		"", "", "", sentinelDate, "",
+		"", "active", sentinelDate, now, now,
+		"", "", "", sentinelDate, "", "",
+		"", "", "", sentinelDate, "",
+		"", int32(0),
+		"monthly", "monthly", "inherit_group",
+		int64(1), "Kids", int64(450000), "per_month",
 	}
 }

@@ -107,7 +107,9 @@ func TestQueriesCoverage_CountAthletesAndMemberGroups(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	cnt, err := testQueries.CountAthletesV1(ctx, sql.NullString{String: suffix, Valid: true})
+	cnt, err := testQueries.CountAthletesV1(ctx, CountAthletesV1Params{
+		PQ: sql.NullString{String: suffix, Valid: true},
+	})
 	require.NoError(t, err)
 	require.GreaterOrEqual(t, cnt, int64(1))
 

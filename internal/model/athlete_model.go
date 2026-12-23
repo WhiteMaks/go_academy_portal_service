@@ -137,40 +137,52 @@ func (r PutAthleteV1Request) AsCreateShape() PostAthleteV1Request {
 }
 
 type AthleteV1Response struct {
-	ID                         int64      `json:"id"`
-	LastName                   string     `json:"last_name"`
-	FirstName                  string     `json:"first_name"`
-	Patronymic                 *string    `json:"patronymic,omitempty"`
-	BirthDate                  DateOnly   `json:"birth_date"`
-	Phone                      *string    `json:"phone,omitempty"`
-	ParentLastName             *string    `json:"parent_last_name,omitempty"`
-	ParentFirstName            *string    `json:"parent_first_name,omitempty"`
-	ParentPatronymic           *string    `json:"parent_patronymic,omitempty"`
-	ParentBirthDate            *DateOnly  `json:"parent_birth_date,omitempty"`
-	ParentPhone                *string    `json:"parent_phone,omitempty"`
-	Parent2LastName            *string    `json:"parent2_last_name,omitempty"`
-	Parent2FirstName           *string    `json:"parent2_first_name,omitempty"`
-	Parent2Patronymic          *string    `json:"parent2_patronymic,omitempty"`
-	Parent2BirthDate           *DateOnly  `json:"parent2_birth_date,omitempty"`
-	Parent2Phone               *string    `json:"parent2_phone,omitempty"`
-	Note                       *string    `json:"note,omitempty"`
-	KyokushinQualificationCode *string    `json:"kyokushin_qualification_code,omitempty"`
-	ActivityStatus             string     `json:"activity_status"`
-	ArchivedAt                 *time.Time `json:"archived_at,omitempty"`
-	CreatedAt                  time.Time  `json:"created_at"`
-	UpdatedAt                  time.Time  `json:"updated_at"`
-	IdentityDocumentKind       *string    `json:"identity_document_kind,omitempty"`
-	IdentitySeries             *string    `json:"identity_series,omitempty"`
-	IdentityNumber             *string    `json:"identity_number,omitempty"`
-	IdentityIssuedOn           *DateOnly  `json:"identity_issued_on,omitempty"`
-	IdentityIssuedBy           *string    `json:"identity_issued_by,omitempty"`
-	IdentityUnitCode           *string    `json:"identity_unit_code,omitempty"`
+	ID                         int64                    `json:"id"`
+	LastName                   string                   `json:"last_name"`
+	FirstName                  string                   `json:"first_name"`
+	Patronymic                 *string                  `json:"patronymic,omitempty"`
+	BirthDate                  DateOnly                 `json:"birth_date"`
+	Phone                      *string                  `json:"phone,omitempty"`
+	ParentLastName             *string                  `json:"parent_last_name,omitempty"`
+	ParentFirstName            *string                  `json:"parent_first_name,omitempty"`
+	ParentPatronymic           *string                  `json:"parent_patronymic,omitempty"`
+	ParentBirthDate            *DateOnly                `json:"parent_birth_date,omitempty"`
+	ParentPhone                *string                  `json:"parent_phone,omitempty"`
+	Parent2LastName            *string                  `json:"parent2_last_name,omitempty"`
+	Parent2FirstName           *string                  `json:"parent2_first_name,omitempty"`
+	Parent2Patronymic          *string                  `json:"parent2_patronymic,omitempty"`
+	Parent2BirthDate           *DateOnly                `json:"parent2_birth_date,omitempty"`
+	Parent2Phone               *string                  `json:"parent2_phone,omitempty"`
+	Note                       *string                  `json:"note,omitempty"`
+	KyokushinQualificationCode *string                  `json:"kyokushin_qualification_code,omitempty"`
+	ActivityStatus             string                   `json:"activity_status"`
+	ArchivedAt                 *time.Time               `json:"archived_at,omitempty"`
+	CreatedAt                  time.Time                `json:"created_at"`
+	UpdatedAt                  time.Time                `json:"updated_at"`
+	IdentityDocumentKind       *string                  `json:"identity_document_kind,omitempty"`
+	IdentitySeries             *string                  `json:"identity_series,omitempty"`
+	IdentityNumber             *string                  `json:"identity_number,omitempty"`
+	IdentityIssuedOn           *DateOnly                `json:"identity_issued_on,omitempty"`
+	IdentityIssuedBy           *string                  `json:"identity_issued_by,omitempty"`
+	IdentityUnitCode           *string                  `json:"identity_unit_code,omitempty"`
+	BillingSummary             *AthleteBillingSummaryV1 `json:"billing_summary,omitempty"`
+}
+
+type AthleteBillingSummaryV1 struct {
+	BillingMode           string `json:"billing_mode"`
+	BillingModeNormalized string `json:"billing_mode_normalized"`
+	PricingGroupID        int64  `json:"pricing_group_id"`
+	PricingGroupName      string `json:"pricing_group_name"`
+	TariffOverride        string `json:"tariff_override"`
+	UnitAmountCents       int64  `json:"unit_amount_cents"`
+	AmountLabel           string `json:"amount_label"`
 }
 
 type GetAthletesV1Query struct {
-	Q      string `form:"q" binding:"omitempty,athletes_search_q_max"`
-	Limit  int    `form:"limit" binding:"omitempty,athletes_page_limit"`
-	Offset int    `form:"offset" binding:"omitempty,gte=0"`
+	Q              string `form:"q" binding:"omitempty,athletes_search_q_max"`
+	Limit          int    `form:"limit" binding:"omitempty,athletes_page_limit"`
+	Offset         int    `form:"offset" binding:"omitempty,gte=0"`
+	TariffOverride string `form:"tariff_override" binding:"omitempty,oneof=inherit_group custom multiplier exempt"`
 }
 
 type GetAthletesV1Response struct {
