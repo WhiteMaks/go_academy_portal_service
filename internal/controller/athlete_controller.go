@@ -25,6 +25,7 @@ type AthleteController interface {
 	GetAthleteFamilyContextV1(ctx *gin.Context)
 	GetAthleteBillingV1(ctx *gin.Context)
 	GetAthleteLinkedPeersV1(ctx *gin.Context)
+	GetAthleteLinkedPeerCandidatesV1(ctx *gin.Context)
 	LinkAthletePeerV1(ctx *gin.Context)
 	UnlinkAthletePeerV1(ctx *gin.Context)
 }
@@ -139,6 +140,28 @@ func (c *athleteController) GetAthleteLinkedPeersV1(ctx *gin.Context) {
 		return
 	}
 	response, err := c.athleteService.GetAthleteLinkedPeersV1(ctx.Request.Context(), id)
+	if err != nil {
+		writeAthleteServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) GetAthleteLinkedPeerCandidatesV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	var query model.GetAthleteLinkedPeerCandidatesV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapAthleteListBindError(err)))
+		return
+	}
+	response, err := c.athleteService.GetAthleteLinkedPeerCandidatesV1(ctx.Request.Context(), id, query)
 	if err != nil {
 		writeAthleteServiceError(ctx, err)
 		return

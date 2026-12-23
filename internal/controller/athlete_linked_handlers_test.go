@@ -13,6 +13,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestAthleteController_GetAthleteLinkedPeerCandidatesV1_200(t *testing.T) {
+	athleteMock := &mockAthleteService{
+		getAthleteLinkedPeerCandidatesV1Func: func(ctx context.Context, athleteID int64, query model.GetAthleteLinkedPeerCandidatesV1Query) (model.GetAthletesV1Response, error) {
+			require.Equal(t, int64(3), athleteID)
+			return model.GetAthletesV1Response{Athletes: []model.AthleteV1Response{{ID: 9}}, Total: 1, Limit: 5, Offset: 0}, nil
+		},
+	}
+	ctx, rec := testGinAdminContext(http.MethodGet, route.ApiAthleteLinkedPeerCandidatesV1, nil, gin.Params{{Key: "id", Value: "3"}})
+	NewAthleteController(athleteMock, &mockPaymentService{}, testAdminUserService()).GetAthleteLinkedPeerCandidatesV1(ctx)
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
 func TestAthleteController_GetAthleteLinkedPeersV1_200(t *testing.T) {
 	athleteMock := &mockAthleteService{
 		getAthleteLinkedPeersV1Func: func(ctx context.Context, athleteID int64) (model.GetAthleteLinkedPeersV1Response, error) {

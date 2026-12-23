@@ -132,6 +132,7 @@ func NewMicroservice(config util.Microservice, store database.Store) *Microservi
 	authRoutes.PATCH(route.ApiAthleteBillingProfileV1, athleteController.PatchAthleteBillingProfileV1)
 	authRoutes.GET(route.ApiAthleteFamilyContextV1, athleteController.GetAthleteFamilyContextV1)
 	authRoutes.GET(route.ApiAthleteBillingV1, athleteController.GetAthleteBillingV1)
+	authRoutes.GET(route.ApiAthleteLinkedPeerCandidatesV1, athleteController.GetAthleteLinkedPeerCandidatesV1)
 	authRoutes.GET(route.ApiAthleteLinkedAthletesV1, athleteController.GetAthleteLinkedPeersV1)
 	authRoutes.POST(route.ApiAthleteLinkedAthletesV1, athleteController.LinkAthletePeerV1)
 	authRoutes.DELETE(route.ApiAthleteLinkedAthleteByPeerV1, athleteController.UnlinkAthletePeerV1)

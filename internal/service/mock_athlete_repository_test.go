@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
 )
@@ -45,6 +46,17 @@ func (m *mockAthleteRepository) UpdateAthleteV1(ctx context.Context, params data
 
 func (m *mockAthleteRepository) GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) ([]database.GetAthleteLinkedPeersV1Row, error) {
 	return nil, nil
+}
+
+func (m *mockAthleteRepository) GetAthleteLinkedPeerCandidatesV1(
+	ctx context.Context,
+	params database.GetAthleteLinkedPeerCandidatesV1Params,
+) ([]database.RootAthlete, error) {
+	return nil, nil
+}
+
+func (m *mockAthleteRepository) CountAthleteLinkedPeerCandidatesV1(ctx context.Context, athleteID int64, q sql.NullString) (int64, error) {
+	return 0, nil
 }
 
 func (m *mockAthleteRepository) LinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {

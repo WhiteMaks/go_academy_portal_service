@@ -33,6 +33,7 @@ type AthleteService interface {
 	GetAthleteV1(ctx context.Context, id int64) (model.AthleteV1Response, error)
 	UpdateAthleteV1(ctx context.Context, id int64, request model.PutAthleteV1Request) (model.AthleteV1Response, error)
 	GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) (model.GetAthleteLinkedPeersV1Response, error)
+	GetAthleteLinkedPeerCandidatesV1(ctx context.Context, athleteID int64, query model.GetAthleteLinkedPeerCandidatesV1Query) (model.GetAthletesV1Response, error)
 	LinkAthletePeerV1(ctx context.Context, athleteID int64, request model.PostAthleteLinkedPeerV1Request) error
 	UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
 }
@@ -142,6 +143,69 @@ func (s *athleteService) GetAthleteLinkedPeersV1(ctx context.Context, athleteID 
 		linked = append(linked, mapAthleteLinkedPeerRow(row))
 	}
 	return model.GetAthleteLinkedPeersV1Response{LinkedAthletes: linked}, nil
+}
+
+func (s *athleteService) GetAthleteLinkedPeerCandidatesV1(
+	ctx context.Context,
+	athleteID int64,
+	query model.GetAthleteLinkedPeerCandidatesV1Query,
+) (model.GetAthletesV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthleteLinkedPeerCandidatesV1")
+	if err := model.ValidateGetAthleteLinkedPeerCandidatesV1Query(query); err != nil {
+		return model.GetAthletesV1Response{}, ErrAthleteListQuery
+	}
+
+	searchQuery := strings.TrimSpace(query.Q)
+	limit, offset := normalizeLinkedPeerCandidatesPagination(searchQuery, query.Limit, query.Offset)
+
+	listParams := database.GetAthleteLinkedPeerCandidatesV1Params{
+		PAthleteID: athleteID,
+		PLimit:     sqlNullInt32(limit),
+		POffset:    sqlNullInt32(offset),
+	}
+	if searchQuery != "" {
+		listParams.PQ = sql.NullString{String: searchQuery, Valid: true}
+	}
+
+	records, err := s.athleteRepository.GetAthleteLinkedPeerCandidatesV1(ctx, listParams)
+	if err != nil {
+		return model.GetAthletesV1Response{}, classifyAthleteError(ctx, err)
+	}
+
+	countQ := sql.NullString{}
+	if searchQuery != "" {
+		countQ = sql.NullString{String: searchQuery, Valid: true}
+	}
+	total, err := s.athleteRepository.CountAthleteLinkedPeerCandidatesV1(ctx, athleteID, countQ)
+	if err != nil {
+		return model.GetAthletesV1Response{}, classifyAthleteError(ctx, err)
+	}
+
+	athletes := make([]model.AthleteV1Response, 0, len(records))
+	for _, record := range records {
+		athletes = append(athletes, mapAthleteRecordToListResponse(record))
+	}
+
+	return model.GetAthletesV1Response{
+		Athletes: athletes,
+		Total:    total,
+		Limit:    limit,
+		Offset:   offset,
+	}, nil
+}
+
+func normalizeLinkedPeerCandidatesPagination(searchQuery string, limit, offset int) (int, int) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		if searchQuery == "" {
+			limit = model.GroupMemberCandidatesRecentDefaultLimit
+		} else {
+			limit = model.AthletesListDefaultLimit
+		}
+	}
+	return limit, offset
 }
 
 func (s *athleteService) LinkAthletePeerV1(ctx context.Context, athleteID int64, request model.PostAthleteLinkedPeerV1Request) error {

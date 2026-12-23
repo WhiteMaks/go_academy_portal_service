@@ -1,0 +1,2 @@
+-- EPIC-FAMILY-001: кандидаты для связи спортсменов (root.get_athlete_linked_peer_candidates_v1).
+-- Тела функций: .database/functions/get_athlete_linked_peer_candidates_v1.sql (cmd/migration после golang-migrate).

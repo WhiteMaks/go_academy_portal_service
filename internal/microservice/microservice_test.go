@@ -34,6 +34,7 @@ func TestNewMicroserviceRegistersAuthRoutes(t *testing.T) {
 		"GET /api/athletes/v1/:id/billing-profile",
 		"PATCH /api/athletes/v1/:id/billing-profile",
 		"GET /api/athletes/v1/:id/family-context",
+		"GET /api/athletes/v1/:id/linked-athletes/candidates/v1",
 		"GET /api/athletes/v1/:id/linked-athletes",
 		"POST /api/athletes/v1/:id/linked-athletes",
 		"DELETE /api/athletes/v1/:id/linked-athletes/:linkedId",

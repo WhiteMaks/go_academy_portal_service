@@ -66,8 +66,10 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 			AddRow(int64(1), int64(2), "weekly", sql.NullTime{}, pq.Array([]int32{1}), now, now, sql.NullTime{}, sql.NullString{}, now, now)
 	case "GetAthletesV1":
 		return sqlmock.NewRows(athleteListSelectCols()).AddRow(athleteListSelectDriverValues(now)...)
-	case "GetGroupMemberCandidatesV1":
+	case "GetGroupMemberCandidatesV1", "GetAthleteLinkedPeerCandidatesV1":
 		return sqlmock.NewRows(athleteSelectCols()).AddRow(athleteSelectDriverValues(now)...)
+	case "CountAthleteLinkedPeerCandidatesV1":
+		return sqlmock.NewRows([]string{"count"}).AddRow(int64(1))
 	case "GetCoachesV1":
 		return sqlmock.NewRows([]string{"id", "last_name", "first_name", "patronymic", "phone", "note", "birth_date", "activity_status", "archived_at", "created_at", "updated_at", "specialization_ids", "specialization_names", "groups_count", "kyokushin_qualification_code"}).
 			AddRow(int64(1), "L", "F", sql.NullString{}, "+79001234567", sql.NullString{}, date, "active", sql.NullTime{}, now, now, pq.Array([]int64{1}), pq.Array([]string{"s"}), int32(0), sql.NullString{})

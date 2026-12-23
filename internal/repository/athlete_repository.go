@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
 )
@@ -13,6 +14,8 @@ type AthleteRepository interface {
 	GetAthleteV1(ctx context.Context, id int64) (database.RootAthlete, error)
 	UpdateAthleteV1(ctx context.Context, params database.UpdateAthleteV1Params) (database.RootAthlete, error)
 	GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) ([]database.GetAthleteLinkedPeersV1Row, error)
+	GetAthleteLinkedPeerCandidatesV1(ctx context.Context, params database.GetAthleteLinkedPeerCandidatesV1Params) ([]database.RootAthlete, error)
+	CountAthleteLinkedPeerCandidatesV1(ctx context.Context, athleteID int64, q sql.NullString) (int64, error)
 	LinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
 	UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
 }
@@ -47,6 +50,20 @@ func (r *athleteRepository) UpdateAthleteV1(ctx context.Context, params database
 
 func (r *athleteRepository) GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) ([]database.GetAthleteLinkedPeersV1Row, error) {
 	return r.store.GetAthleteLinkedPeersV1(ctx, athleteID)
+}
+
+func (r *athleteRepository) GetAthleteLinkedPeerCandidatesV1(
+	ctx context.Context,
+	params database.GetAthleteLinkedPeerCandidatesV1Params,
+) ([]database.RootAthlete, error) {
+	return r.store.GetAthleteLinkedPeerCandidatesV1(ctx, params)
+}
+
+func (r *athleteRepository) CountAthleteLinkedPeerCandidatesV1(ctx context.Context, athleteID int64, q sql.NullString) (int64, error) {
+	return r.store.CountAthleteLinkedPeerCandidatesV1(ctx, database.CountAthleteLinkedPeerCandidatesV1Params{
+		PAthleteID: athleteID,
+		PQ:         q,
+	})
 }
 
 func (r *athleteRepository) LinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {

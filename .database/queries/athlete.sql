@@ -124,3 +124,18 @@ WHERE gm.athlete_id = sqlc.arg('p_athlete_id')
     AND g.archived_at IS NULL
     AND g.activity_status = 'active'
 ORDER BY g.name ASC, g.id ASC;
+
+-- name: GetAthleteLinkedPeerCandidatesV1 :many
+SELECT *
+FROM root.get_athlete_linked_peer_candidates_v1(
+    sqlc.arg('p_athlete_id'),
+    sqlc.narg('p_q'),
+    sqlc.narg('p_limit'),
+    sqlc.narg('p_offset')
+);
+
+-- name: CountAthleteLinkedPeerCandidatesV1 :one
+SELECT root.count_athlete_linked_peer_candidates_v1(
+    sqlc.arg('p_athlete_id'),
+    sqlc.narg('p_q')
+);

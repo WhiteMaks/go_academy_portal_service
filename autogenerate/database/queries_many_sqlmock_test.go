@@ -76,6 +76,14 @@ func manyQueryCases() []struct {
 			_, err := q.GetGroupMemberCandidatesV1(ctx, GetGroupMemberCandidatesV1Params{PGroupID: 1})
 			return err
 		}},
+		{"GetAthleteLinkedPeerCandidatesV1", func(ctx context.Context, q *Queries) error {
+			_, err := q.GetAthleteLinkedPeerCandidatesV1(ctx, GetAthleteLinkedPeerCandidatesV1Params{PAthleteID: 1})
+			return err
+		}},
+		{"CountAthleteLinkedPeerCandidatesV1", func(ctx context.Context, q *Queries) error {
+			_, err := q.CountAthleteLinkedPeerCandidatesV1(ctx, CountAthleteLinkedPeerCandidatesV1Params{PAthleteID: 1})
+			return err
+		}},
 		{"GetGroupMembersV1", func(ctx context.Context, q *Queries) error {
 			_, err := q.GetGroupMembersV1(ctx, 1)
 			return err

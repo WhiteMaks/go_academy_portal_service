@@ -206,6 +206,13 @@ type GetAthleteLinkedPeersV1Response struct {
 	LinkedAthletes []LinkedAthleteV1Response `json:"linked_athletes"`
 }
 
+// GetAthleteLinkedPeerCandidatesV1Query — parity with group member candidates (recent + search pagination).
+type GetAthleteLinkedPeerCandidatesV1Query struct {
+	Q      string `form:"q" binding:"omitempty,athletes_search_q_max"`
+	Limit  int    `form:"limit" binding:"omitempty,athletes_page_limit"`
+	Offset int    `form:"offset" binding:"omitempty,gte=0"`
+}
+
 // AthleteFullName formats last, first, patronymic for list/detail display.
 func AthleteFullName(lastName, firstName string, patronymic *string) string {
 	parts := []string{strings.TrimSpace(lastName), strings.TrimSpace(firstName)}
