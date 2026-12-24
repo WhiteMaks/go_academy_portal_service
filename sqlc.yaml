@@ -49,6 +49,86 @@ sql:
                       go_type:
                           import: database/sql
                           type: NullString
+                    - column: "*.patronymic"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.phone"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent_last_name"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent_first_name"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent_patronymic"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent_birth_date"
+                      go_type:
+                          import: database/sql
+                          type: NullTime
+                    - column: "*.parent_phone"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent2_last_name"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent2_first_name"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent2_patronymic"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.parent2_birth_date"
+                      go_type:
+                          import: database/sql
+                          type: NullTime
+                    - column: "*.parent2_phone"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.note"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.archived_at"
+                      go_type:
+                          import: database/sql
+                          type: NullTime
+                    - column: "*.identity_document_kind"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.identity_series"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.identity_number"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.identity_issued_on"
+                      go_type:
+                          import: database/sql
+                          type: NullTime
+                    - column: "*.identity_issued_by"
+                      go_type:
+                          import: database/sql
+                          type: NullString
+                    - column: "*.identity_unit_code"
+                      go_type:
+                          import: database/sql
+                          type: NullString
                     - column: "*.p_coach_ids"
                       go_type:
                           type: "[]int64"

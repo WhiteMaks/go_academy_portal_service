@@ -132,6 +132,32 @@ func TestTrainingSessionCancellationsV1_PastDateRejected(t *testing.T) {
 	require.True(t, errors.As(err, &pqErr))
 }
 
+func TestAttendanceSessionsSummaryV1_CancelledWithoutPriorSessionHasSessionID(t *testing.T) {
+	ctx := context.Background()
+	suffix := randomTestSuffix()
+	group, rule, start, _ := createCancellationTestGroupWithDailyRule(t, ctx, suffix)
+	occurrence := futureClubDate(t, 14)
+
+	err := testQueries.CancelTrainingSessionsV1(ctx, CancelTrainingSessionsV1Params{
+		PGroupID: group.ID,
+		PSlots:   []string{formatTrainingSessionSlotComposite(rule.ID, occurrence, start)},
+	})
+	require.NoError(t, err)
+
+	summary, err := testQueries.GetAttendanceSessionsSummaryV1(ctx, occurrence)
+	require.NoError(t, err)
+	var cancelledRow *GetAttendanceSessionsSummaryV1Row
+	for i := range summary {
+		if summary[i].GroupID == group.ID {
+			cancelledRow = &summary[i]
+			break
+		}
+	}
+	require.NotNil(t, cancelledRow, "cancelled slot must appear in sessions summary")
+	require.True(t, interfaceToBoolTest(cancelledRow.Cancelled))
+	require.Greater(t, cancelledRow.SessionID, int64(0))
+}
+
 func TestTrainingSessionCancellationsV1_AttendanceBlockedAndSummary(t *testing.T) {
 	ctx := context.Background()
 	suffix := randomTestSuffix()

@@ -1,0 +1,1 @@
+DROP TYPE IF EXISTS root.athlete_family_context_row_v1 CASCADE;

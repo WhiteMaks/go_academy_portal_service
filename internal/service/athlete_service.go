@@ -15,12 +15,16 @@ import (
 )
 
 var (
-	ErrAthleteValidation      = errors.New("athlete validation failed")
-	ErrAthleteNotFound        = errors.New("athlete not found")
-	ErrAthletePhoneConflict   = errors.New("athlete with the same phone already exists")
-	ErrAthleteParentPartial   = errors.New("fill all parent fields or leave the parent block empty")
-	ErrAthleteIdentityPartial = errors.New("fill all identity document fields or leave the identity block empty")
-	ErrAthleteListQuery       = errors.New("invalid athletes list query")
+	ErrAthleteValidation          = errors.New("athlete validation failed")
+	ErrAthleteNotFound            = errors.New("athlete not found")
+	ErrAthletePhoneConflict       = errors.New("athlete with the same phone already exists")
+	ErrAthleteParentPartial       = errors.New("fill all parent fields or leave the parent block empty")
+	ErrAthleteIdentityPartial     = errors.New("fill all identity document fields or leave the identity block empty")
+	ErrAthleteListQuery           = errors.New("invalid athletes list query")
+	ErrAthleteLinkedSelf          = errors.New("cannot link athlete to self")
+	ErrAthleteLinkedInactive      = errors.New("linked athlete must be active")
+	ErrAthleteLinkedAlreadyExists = errors.New("athletes already linked")
+	ErrAthleteLinkedPeerNotFound  = errors.New("linked peer not found")
 )
 
 type AthleteService interface {
@@ -28,6 +32,10 @@ type AthleteService interface {
 	GetAthletesV1(ctx context.Context, query model.GetAthletesV1Query) (model.GetAthletesV1Response, error)
 	GetAthleteV1(ctx context.Context, id int64) (model.AthleteV1Response, error)
 	UpdateAthleteV1(ctx context.Context, id int64, request model.PutAthleteV1Request) (model.AthleteV1Response, error)
+	GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) (model.GetAthleteLinkedPeersV1Response, error)
+	GetAthleteLinkedPeerCandidatesV1(ctx context.Context, athleteID int64, query model.GetAthleteLinkedPeerCandidatesV1Query) (model.GetAthletesV1Response, error)
+	LinkAthletePeerV1(ctx context.Context, athleteID int64, request model.PostAthleteLinkedPeerV1Request) error
+	UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error
 }
 
 type athleteService struct {
@@ -62,9 +70,12 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 	limit, offset := normalizeAthletesPagination(query.Limit, query.Offset)
 	searchQuery := strings.TrimSpace(query.Q)
 
+	tariffOverride := athletesTariffOverrideParam(query.TariffOverride)
+
 	listParams := database.GetAthletesV1Params{
-		PLimit:  sqlNullInt32(limit),
-		POffset: sqlNullInt32(offset),
+		PLimit:          sqlNullInt32(limit),
+		POffset:         sqlNullInt32(offset),
+		PTariffOverride: tariffOverride,
 	}
 	if searchQuery != "" {
 		listParams.PQ = sql.NullString{String: searchQuery, Valid: true}
@@ -75,18 +86,18 @@ func (s *athleteService) GetAthletesV1(ctx context.Context, query model.GetAthle
 		return model.GetAthletesV1Response{}, err
 	}
 
-	countQ := sql.NullString{}
+	countParams := database.CountAthletesV1Params{PTariffOverride: tariffOverride}
 	if searchQuery != "" {
-		countQ = sql.NullString{String: searchQuery, Valid: true}
+		countParams.PQ = sql.NullString{String: searchQuery, Valid: true}
 	}
-	total, err := s.athleteRepository.CountAthletesV1(ctx, countQ)
+	total, err := s.athleteRepository.CountAthletesV1(ctx, countParams)
 	if err != nil {
 		return model.GetAthletesV1Response{}, err
 	}
 
 	athletes := make([]model.AthleteV1Response, 0, len(records))
 	for _, record := range records {
-		athletes = append(athletes, mapAthleteRecordToListResponse(record))
+		athletes = append(athletes, mapAthleteListRowToListResponse(record))
 	}
 
 	return model.GetAthletesV1Response{
@@ -119,6 +130,106 @@ func (s *athleteService) UpdateAthleteV1(ctx context.Context, id int64, request 
 	}
 
 	return mapAthleteRecordToResponse(record), nil
+}
+
+func (s *athleteService) GetAthleteLinkedPeersV1(ctx context.Context, athleteID int64) (model.GetAthleteLinkedPeersV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthleteLinkedPeersV1")
+	rows, err := s.athleteRepository.GetAthleteLinkedPeersV1(ctx, athleteID)
+	if err != nil {
+		return model.GetAthleteLinkedPeersV1Response{}, classifyAthleteError(ctx, err)
+	}
+	linked := make([]model.LinkedAthleteV1Response, 0, len(rows))
+	for _, row := range rows {
+		linked = append(linked, mapAthleteLinkedPeerRow(row))
+	}
+	return model.GetAthleteLinkedPeersV1Response{LinkedAthletes: linked}, nil
+}
+
+func (s *athleteService) GetAthleteLinkedPeerCandidatesV1(
+	ctx context.Context,
+	athleteID int64,
+	query model.GetAthleteLinkedPeerCandidatesV1Query,
+) (model.GetAthletesV1Response, error) {
+	ctx = WithOperation(ctx, "athlete", "GetAthleteLinkedPeerCandidatesV1")
+	if err := model.ValidateGetAthleteLinkedPeerCandidatesV1Query(query); err != nil {
+		return model.GetAthletesV1Response{}, ErrAthleteListQuery
+	}
+
+	searchQuery := strings.TrimSpace(query.Q)
+	limit, offset := normalizeLinkedPeerCandidatesPagination(searchQuery, query.Limit, query.Offset)
+
+	listParams := database.GetAthleteLinkedPeerCandidatesV1Params{
+		PAthleteID: athleteID,
+		PLimit:     sqlNullInt32(limit),
+		POffset:    sqlNullInt32(offset),
+	}
+	if searchQuery != "" {
+		listParams.PQ = sql.NullString{String: searchQuery, Valid: true}
+	}
+
+	records, err := s.athleteRepository.GetAthleteLinkedPeerCandidatesV1(ctx, listParams)
+	if err != nil {
+		return model.GetAthletesV1Response{}, classifyAthleteError(ctx, err)
+	}
+
+	countQ := sql.NullString{}
+	if searchQuery != "" {
+		countQ = sql.NullString{String: searchQuery, Valid: true}
+	}
+	total, err := s.athleteRepository.CountAthleteLinkedPeerCandidatesV1(ctx, athleteID, countQ)
+	if err != nil {
+		return model.GetAthletesV1Response{}, classifyAthleteError(ctx, err)
+	}
+
+	athletes := make([]model.AthleteV1Response, 0, len(records))
+	for _, record := range records {
+		athletes = append(athletes, mapAthleteRecordToListResponse(record))
+	}
+
+	return model.GetAthletesV1Response{
+		Athletes: athletes,
+		Total:    total,
+		Limit:    limit,
+		Offset:   offset,
+	}, nil
+}
+
+func normalizeLinkedPeerCandidatesPagination(searchQuery string, limit, offset int) (int, int) {
+	if offset < 0 {
+		offset = 0
+	}
+	if limit <= 0 {
+		if searchQuery == "" {
+			limit = model.GroupMemberCandidatesRecentDefaultLimit
+		} else {
+			limit = model.AthletesListDefaultLimit
+		}
+	}
+	return limit, offset
+}
+
+func (s *athleteService) LinkAthletePeerV1(ctx context.Context, athleteID int64, request model.PostAthleteLinkedPeerV1Request) error {
+	ctx = WithOperation(ctx, "athlete", "LinkAthletePeerV1")
+	err := s.athleteRepository.LinkAthletePeerV1(ctx, athleteID, request.LinkedAthleteID)
+	return classifyAthleteError(ctx, err)
+}
+
+func (s *athleteService) UnlinkAthletePeerV1(ctx context.Context, athleteID, linkedAthleteID int64) error {
+	ctx = WithOperation(ctx, "athlete", "UnlinkAthletePeerV1")
+	err := s.athleteRepository.UnlinkAthletePeerV1(ctx, athleteID, linkedAthleteID)
+	return classifyAthleteError(ctx, err)
+}
+
+func mapAthleteLinkedPeerRow(row database.GetAthleteLinkedPeersV1Row) model.LinkedAthleteV1Response {
+	var patronymic *string
+	if p := strings.TrimSpace(row.Patronymic); p != "" {
+		patronymic = &p
+	}
+	return model.LinkedAthleteV1Response{
+		ID:             row.ID,
+		FullName:       model.AthleteFullName(row.LastName, row.FirstName, patronymic),
+		ActivityStatus: string(row.ActivityStatus),
+	}
 }
 
 func prepareUpdateAthleteV1Params(id int64, request model.PutAthleteV1Request) (database.UpdateAthleteV1Params, error) {
@@ -325,6 +436,86 @@ func mapAthleteRecordToListResponse(record database.RootAthlete) model.AthleteV1
 	return response
 }
 
+func mapAthleteListRowToListResponse(row database.GetAthletesV1Row) model.AthleteV1Response {
+	response := mapAthleteRecordToListResponse(athleteListRowToRootAthlete(row))
+	response.BillingSummary = &model.AthleteBillingSummaryV1{
+		BillingMode:           string(row.BillingMode),
+		BillingModeNormalized: string(row.BillingModeNormalized),
+		PricingGroupID:        row.PricingGroupID,
+		PricingGroupName:      row.PricingGroupName,
+		TariffOverride:        string(row.TariffOverride),
+		UnitAmountCents:       row.UnitAmountCents,
+		AmountLabel:           row.AmountLabel,
+	}
+	return response
+}
+
+func athleteListRowToRootAthlete(row database.GetAthletesV1Row) database.RootAthlete {
+	return database.RootAthlete{
+		ID:                         row.ID,
+		LastName:                   row.LastName,
+		FirstName:                  row.FirstName,
+		Patronymic:                 athletesCoalescedStringToNull(row.Patronymic),
+		BirthDate:                  row.BirthDate,
+		Phone:                      athletesCoalescedStringToNull(row.Phone),
+		ParentLastName:             athletesCoalescedStringToNull(row.ParentLastName),
+		ParentFirstName:            athletesCoalescedStringToNull(row.ParentFirstName),
+		ParentPatronymic:           athletesCoalescedStringToNull(row.ParentPatronymic),
+		ParentBirthDate:            athletesSentinelDateToNull(row.ParentBirthDate),
+		ParentPhone:                athletesCoalescedStringToNull(row.ParentPhone),
+		Note:                       athletesCoalescedStringToNull(row.Note),
+		ActivityStatus:             row.ActivityStatus,
+		ArchivedAt:                 athletesSentinelTimeToNull(row.ArchivedAt),
+		CreatedAt:                  row.CreatedAt,
+		UpdatedAt:                  row.UpdatedAt,
+		IdentityDocumentKind:       athletesCoalescedStringToNull(row.IdentityDocumentKind),
+		IdentitySeries:             athletesCoalescedStringToNull(row.IdentitySeries),
+		IdentityNumber:             athletesCoalescedStringToNull(row.IdentityNumber),
+		IdentityIssuedOn:           athletesSentinelDateToNull(row.IdentityIssuedOn),
+		IdentityIssuedBy:           athletesCoalescedStringToNull(row.IdentityIssuedBy),
+		IdentityUnitCode:           athletesCoalescedStringToNull(row.IdentityUnitCode),
+		Parent2LastName:            athletesCoalescedStringToNull(row.Parent2LastName),
+		Parent2FirstName:           athletesCoalescedStringToNull(row.Parent2FirstName),
+		Parent2Patronymic:          athletesCoalescedStringToNull(row.Parent2Patronymic),
+		Parent2BirthDate:           athletesSentinelDateToNull(row.Parent2BirthDate),
+		Parent2Phone:               athletesCoalescedStringToNull(row.Parent2Phone),
+		KyokushinQualificationCode: athletesCoalescedStringToNull(row.KyokushinQualificationCode),
+		SessionsRemaining:          row.SessionsRemaining,
+	}
+}
+
+func athletesTariffOverrideParam(raw string) database.NullRootTariffOverride {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return database.NullRootTariffOverride{}
+	}
+	return database.NullRootTariffOverride{
+		RootTariffOverride: database.RootTariffOverride(trimmed),
+		Valid:              true,
+	}
+}
+
+func athletesCoalescedStringToNull(value string) sql.NullString {
+	if strings.TrimSpace(value) == "" {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: value, Valid: true}
+}
+
+func athletesSentinelDateToNull(value time.Time) sql.NullTime {
+	if value.IsZero() || value.Year() <= 1 {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: value, Valid: true}
+}
+
+func athletesSentinelTimeToNull(value time.Time) sql.NullTime {
+	if value.IsZero() || value.Year() <= 1 {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: value, Valid: true}
+}
+
 func mapAthleteIdentityRecordToResponse(record database.RootAthlete, response *model.AthleteV1Response) {
 	if !record.IdentityDocumentKind.Valid {
 		return
@@ -385,8 +576,18 @@ func classifyAthleteError(ctx context.Context, err error) error {
 	if errors.As(err, &pqErr) {
 		switch pqErr.Code {
 		case database.PgErrNoDataFound:
+			lower := strings.ToLower(pqErr.Message)
+			if strings.Contains(lower, "linked peer not found") {
+				return ErrAthleteLinkedPeerNotFound
+			}
+			if strings.Contains(lower, "linked athlete not found") {
+				return ErrAthleteNotFound
+			}
 			return ErrAthleteNotFound
 		case database.PgErrUniqueViolation:
+			if strings.Contains(strings.ToLower(pqErr.Message), "already linked") {
+				return ErrAthleteLinkedAlreadyExists
+			}
 			return ErrAthletePhoneConflict
 		case database.PgErrInvalidParameterValue:
 			return mapAthleteValidationMessage(pqErr.Message)
@@ -401,6 +602,12 @@ func classifyAthleteError(ctx context.Context, err error) error {
 func mapAthleteValidationMessage(message string) error {
 	lower := strings.ToLower(message)
 	switch {
+	case strings.Contains(lower, "cannot link athlete to self"):
+		return ErrAthleteLinkedSelf
+	case strings.Contains(lower, "linked athlete must be active"):
+		return ErrAthleteLinkedInactive
+	case strings.Contains(lower, "athlete must be active"):
+		return ErrAthleteValidation
 	case strings.Contains(lower, "parent"):
 		return ErrAthleteParentPartial
 	case strings.Contains(lower, "identity"):

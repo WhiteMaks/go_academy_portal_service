@@ -11,11 +11,20 @@ import (
 
 func setupPaymentTestAthlete(t *testing.T, ctx context.Context, suffix string) (int64, int64) {
 	t.Helper()
+	return setupPaymentTestAthleteFIO(t, ctx, "Pay", suffix, suffix)
+}
 
-	specID := testCreateSpecialization(t, ctx, "PaySpec "+suffix)
+func setupPaymentTestAthleteFIO(
+	t *testing.T,
+	ctx context.Context,
+	athleteLastName, athleteFirstName, labelSuffix string,
+) (int64, int64) {
+	t.Helper()
+
+	specID := testCreateSpecialization(t, ctx, "PaySpec "+labelSuffix)
 	coach, err := testQueries.CreateCoachV1(ctx, CreateCoachV1Params{
 		PLastName:          "Pay",
-		PFirstName:         suffix,
+		PFirstName:         labelSuffix,
 		PBirthDate:         time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC),
 		PPhone:             uniqueTestPhoneE164("+7902"),
 		PSpecializationIds: []int64{specID},
@@ -23,17 +32,17 @@ func setupPaymentTestAthlete(t *testing.T, ctx context.Context, suffix string) (
 	require.NoError(t, err)
 
 	branch, err := testQueries.CreateBranchV1(ctx, CreateBranchV1Params{
-		PName: "PayBr " + suffix, PAddress: "Addr", PNote: sql.NullString{},
+		PName: "PayBr " + labelSuffix, PAddress: "Addr", PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
 
 	hall, err := testQueries.CreateHallV1(ctx, CreateHallV1Params{
-		PBranchID: branch.ID, PName: "Hall " + suffix, PSubtitle: sql.NullString{}, PNote: sql.NullString{},
+		PBranchID: branch.ID, PName: "Hall " + labelSuffix, PSubtitle: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
 
 	group, err := testQueries.CreateGroupV1(ctx, CreateGroupV1Params{
-		PName: "PayGroup " + suffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
+		PName: "PayGroup " + labelSuffix, PCoachIds: []int64{coach.ID}, PHallID: hall.ID,
 		PSpecializationID: specID, PAgeLabel: sql.NullString{}, PNote: sql.NullString{},
 	})
 	require.NoError(t, err)
@@ -45,8 +54,9 @@ func setupPaymentTestAthlete(t *testing.T, ctx context.Context, suffix string) (
 	require.NoError(t, err)
 
 	athlete, err := testQueries.CreateAthleteV1(ctx, CreateAthleteV1Params{
-		PLastName: "Pay", PFirstName: suffix, PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
-		PPhone: uniqueTestAthletePhoneE164("+7903"), PPatronymic: sql.NullString{},
+		PLastName: athleteLastName, PFirstName: athleteFirstName,
+		PBirthDate: time.Date(2012, 5, 1, 0, 0, 0, 0, time.UTC),
+		PPhone:     uniqueTestAthletePhoneE164("+7903"), PPatronymic: sql.NullString{},
 	})
 	require.NoError(t, err)
 

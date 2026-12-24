@@ -192,10 +192,12 @@ func TestPaymentService_PatchAthleteBillingProfileV1_Success(t *testing.T) {
 			require.True(t, params.PPricingGroupID.Valid)
 			require.Equal(t, groupID, params.PPricingGroupID.Int64)
 			require.True(t, params.PGroupPriceMultiplier.Valid)
+			require.True(t, params.PRoundTariffToHundreds)
 			return database.UpsertAthleteBillingProfileV1Row{
-				AthleteID:   2,
-				BillingMode: params.PBillingMode,
-				UpdatedAt:   time.Now().UTC(),
+				AthleteID:             2,
+				BillingMode:           params.PBillingMode,
+				RoundTariffToHundreds: true,
+				UpdatedAt:             time.Now().UTC(),
 			}, nil
 		},
 	})
@@ -207,9 +209,11 @@ func TestPaymentService_PatchAthleteBillingProfileV1_Success(t *testing.T) {
 		MonthlyAmountCents:       &monthly,
 		GroupPriceMultiplier:     &mult,
 		TrainingAccessWhenInDebt: "deny",
+		RoundTariffToHundreds:    true,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(2), resp.AthleteID)
+	require.True(t, resp.RoundTariffToHundreds)
 }
 
 func TestPaymentService_GetGroupPricingV1_Success(t *testing.T) {
@@ -241,8 +245,10 @@ func TestPaymentService_PutGroupPricingV1_Success(t *testing.T) {
 		},
 	})
 
+	familyDiscount := int64(100_000)
 	resp, err := svc.PutGroupPricingV1(context.Background(), 3, model.PutGroupPricingV1Request{
 		MonthlyDefaultCents: 1000, SessionDefaultCents: 200, SessionsPerMonth: 12,
+		FamilyDiscountCents: &familyDiscount,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(1000), resp.MonthlyDefaultCents)

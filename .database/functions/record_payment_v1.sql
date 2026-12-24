@@ -24,6 +24,9 @@ DECLARE
 	v_sessions_after         INTEGER;
 	v_profile                root.athlete_billing_profiles%ROWTYPE;
 	v_is_exempt              BOOLEAN;
+	v_family_res             root.family_resolve_row_v1;
+	v_is_family_monthly      BOOLEAN := false;
+	v_member_id              BIGINT;
 BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 THEN
 		RAISE EXCEPTION 'invalid athlete_id' USING ERRCODE = '22023';
@@ -70,7 +73,19 @@ BEGIN
 
 	IF p_kind = 'monthly' THEN
 		v_expected := root.compute_monthly_due_cents_v1(p_athlete_id, v_months);
-		IF v_expected > 0 OR NOT v_is_exempt THEN
+		IF v_profile.tariff_override = 'family'::root.tariff_override
+			AND v_profile.billing_mode = 'monthly'::root.billing_mode
+			AND (v_expected > 0 OR NOT v_is_exempt)
+		THEN
+			v_family_res := root.resolve_family_member_ids_v1(p_athlete_id);
+			IF v_family_res.member_count < 2 THEN
+				RAISE EXCEPTION 'family monthly payment requires at least two linked athletes' USING ERRCODE = '22023';
+			END IF;
+			v_is_family_monthly := true;
+			v_sessions := v_family_res.member_count
+				* COALESCE(v_family_res.sessions_per_month, 12)
+				* v_months;
+		ELSIF v_expected > 0 OR NOT v_is_exempt THEN
 			v_sessions := root.resolve_group_sessions_per_month_v1(
 				root.resolve_athlete_pricing_group_id_v1(p_athlete_id)
 			) * v_months;
@@ -121,6 +136,20 @@ BEGIN
 
 	IF p_kind = 'monthly' AND v_expected = 0 AND v_is_exempt THEN
 		v_subscription_id := NULL;
+	ELSIF p_kind = 'monthly' AND v_is_family_monthly THEN
+		FOREACH v_member_id IN ARRAY v_family_res.member_ids
+		LOOP
+			v_sub := root.grant_athlete_sessions_pack_v1(
+				v_member_id,
+				'monthly'::root.athlete_subscription_type,
+				v_record.id,
+				v_sessions,
+				p_paid_at
+			);
+			IF v_member_id = p_athlete_id THEN
+				v_subscription_id := v_sub.id;
+			END IF;
+		END LOOP;
 	ELSIF p_kind = 'monthly' THEN
 		v_sub := root.create_athlete_subscription_v1(
 			p_athlete_id,

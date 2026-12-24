@@ -82,6 +82,9 @@ BEGIN
 	WHERE s.athlete_id = p_athlete_id
 		AND s.status = 'active'
 		AND s.sessions_remaining > 0
-	ORDER BY s.created_at ASC, s.id ASC;
+	ORDER BY
+		CASE WHEN root.is_family_pool_payment_record_v1(s.payment_record_id) THEN 1 ELSE 0 END,
+		s.created_at ASC,
+		s.id ASC;
 END;
 $$ LANGUAGE plpgsql STABLE;

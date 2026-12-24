@@ -110,3 +110,23 @@ BEGIN
 	RETURN FALSE;
 END;
 $$ LANGUAGE plpgsql IMMUTABLE;
+
+DROP FUNCTION IF EXISTS root.athletes_search_matches_v1(root.athletes, TEXT);
+
+CREATE OR REPLACE FUNCTION root.athletes_search_matches_v1(
+	p_row root.athletes,
+	p_q TEXT
+)
+RETURNS BOOLEAN AS $$
+BEGIN
+	RETURN root.person_search_query_matches_v1(
+		p_row.last_name,
+		p_row.first_name,
+		p_row.patronymic,
+		p_row.phone,
+		p_row.birth_date,
+		NULL,
+		p_q
+	);
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;

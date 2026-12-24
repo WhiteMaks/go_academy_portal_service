@@ -1,0 +1,1 @@
+-- No-op: repair is idempotent; reverting would re-break DBs repaired from migration 15 down.

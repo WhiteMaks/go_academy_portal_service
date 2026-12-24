@@ -16,6 +16,7 @@ type mockPaymentService struct {
 	getGroupPricingV1Func            func(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error)
 	putGroupPricingV1Func            func(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
 	getAthleteBillingV1Func          func(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error)
+	getAthleteFamilyContextV1Func    func(ctx context.Context, athleteID int64, months int32) (model.AthleteFamilyContextV1Response, error)
 }
 
 func (m *mockPaymentService) GetPaymentsOverviewV1(ctx context.Context, query model.GetPaymentsOverviewV1Query) (model.GetPaymentsOverviewV1Response, error) {
@@ -71,4 +72,11 @@ func (m *mockPaymentService) GetAthleteBillingV1(ctx context.Context, athleteID 
 		return m.getAthleteBillingV1Func(ctx, athleteID, query)
 	}
 	return model.GetAthleteBillingV1Response{AthleteID: athleteID}, nil
+}
+
+func (m *mockPaymentService) GetAthleteFamilyContextV1(ctx context.Context, athleteID int64, months int32) (model.AthleteFamilyContextV1Response, error) {
+	if m.getAthleteFamilyContextV1Func != nil {
+		return m.getAthleteFamilyContextV1Func(ctx, athleteID, months)
+	}
+	return model.AthleteFamilyContextV1Response{}, nil
 }

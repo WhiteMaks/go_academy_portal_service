@@ -28,12 +28,6 @@ BEGIN
 		NULL,
 		'active'
 	) ev
-	LEFT JOIN root.training_session_cancellations c
-		ON c.group_id = ev.group_id
-		AND c.rule_id = ev.rule_id
-		AND c.occurrence_date = ev.occurrence_date
-		AND c.start_time = ev.start_time
-	WHERE c.group_id IS NULL
 	ON CONFLICT ON CONSTRAINT training_sessions_natural_key
 	DO UPDATE SET
 		end_time = EXCLUDED.end_time;
@@ -132,7 +126,7 @@ BEGIN
 		AND c.occurrence_date = ev.occurrence_date
 		AND c.start_time = ev.start_time
 	INNER JOIN root.groups g ON g.id = ev.group_id
-	LEFT JOIN root.training_sessions ts
+	INNER JOIN root.training_sessions ts
 		ON ts.group_id = ev.group_id
 		AND ts.rule_id = ev.rule_id
 		AND ts.occurrence_date = ev.occurrence_date

@@ -109,8 +109,8 @@ func (m *mockStore) UpdateSpecializationV1(ctx context.Context, params database.
 
 func TestRepositories_ThirdBatch_AllUncoveredDelegates(t *testing.T) {
 	mock := &mockStore{
-		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.RootAthlete, error) {
-			return []database.RootAthlete{{ID: 1}}, nil
+		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.GetAthletesV1Row, error) {
+			return []database.GetAthletesV1Row{{ID: 1}}, nil
 		},
 		getBranchesV1Func: func(ctx context.Context, params database.GetBranchesV1Params) ([]database.GetBranchesV1Row, error) {
 			return []database.GetBranchesV1Row{{ID: 1}}, nil

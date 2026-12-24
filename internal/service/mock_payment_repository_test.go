@@ -106,3 +106,19 @@ func (m *mockPaymentRepository) ListAthleteMemberGroupsV1(ctx context.Context, a
 	}
 	return nil, nil
 }
+
+func (m *mockPaymentRepository) GetAthleteFamilyContextV1(ctx context.Context, athleteID int64) (database.GetAthleteFamilyContextV1Row, error) {
+	return database.GetAthleteFamilyContextV1Row{}, nil
+}
+
+func (m *mockPaymentRepository) ResolveFamilyMemberIdsV1(ctx context.Context, athleteID int64) (database.ResolveFamilyMemberIdsV1Row, error) {
+	return database.ResolveFamilyMemberIdsV1Row{}, nil
+}
+
+func (m *mockPaymentRepository) ComputeFamilyMonthlyDueCentsV1(ctx context.Context, athleteID int64, months int32) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockPaymentRepository) IsFamilyPoolPaymentRecordV1(ctx context.Context, paymentRecordID int64) (bool, error) {
+	return false, nil
+}

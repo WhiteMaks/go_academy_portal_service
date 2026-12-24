@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/WhiteMaks/go_academy_portal_service/autogenerate/database"
 	"github.com/WhiteMaks/go_academy_portal_service/internal/middleware"
@@ -21,7 +22,12 @@ type AthleteController interface {
 	UpdateAthleteV1(ctx *gin.Context)
 	GetAthleteBillingProfileV1(ctx *gin.Context)
 	PatchAthleteBillingProfileV1(ctx *gin.Context)
+	GetAthleteFamilyContextV1(ctx *gin.Context)
 	GetAthleteBillingV1(ctx *gin.Context)
+	GetAthleteLinkedPeersV1(ctx *gin.Context)
+	GetAthleteLinkedPeerCandidatesV1(ctx *gin.Context)
+	LinkAthletePeerV1(ctx *gin.Context)
+	UnlinkAthletePeerV1(ctx *gin.Context)
 }
 
 type athleteController struct {
@@ -121,6 +127,113 @@ func (c *athleteController) UpdateAthleteV1(ctx *gin.Context) {
 		return
 	}
 
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) GetAthleteLinkedPeersV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	response, err := c.athleteService.GetAthleteLinkedPeersV1(ctx.Request.Context(), id)
+	if err != nil {
+		writeAthleteServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) GetAthleteLinkedPeerCandidatesV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	var query model.GetAthleteLinkedPeerCandidatesV1Query
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapAthleteListBindError(err)))
+		return
+	}
+	response, err := c.athleteService.GetAthleteLinkedPeerCandidatesV1(ctx.Request.Context(), id, query)
+	if err != nil {
+		writeAthleteServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) LinkAthletePeerV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	var request model.PostAthleteLinkedPeerV1Request
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(mapAthleteCreateBindError(err)))
+		return
+	}
+	if err := c.athleteService.LinkAthletePeerV1(ctx.Request.Context(), id, request); err != nil {
+		writeAthleteServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusCreated, service.PrepareEmptyResponse())
+}
+
+func (c *athleteController) UnlinkAthletePeerV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	linkedID, err := parseAthleteID(ctx.Param("linkedId"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid linked athlete id")))
+		return
+	}
+	if err := c.athleteService.UnlinkAthletePeerV1(ctx.Request.Context(), id, linkedID); err != nil {
+		writeAthleteServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, service.PrepareEmptyResponse())
+}
+
+func (c *athleteController) GetAthleteFamilyContextV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	months := int32(1)
+	if raw := strings.TrimSpace(ctx.Query("months")); raw != "" {
+		parsed, parseErr := strconv.ParseInt(raw, 10, 32)
+		if parseErr != nil || parsed <= 0 || parsed > 12 {
+			ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid months")))
+			return
+		}
+		months = int32(parsed)
+	}
+	response, err := c.paymentService.GetAthleteFamilyContextV1(ctx.Request.Context(), id, months)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
 	ctx.JSON(http.StatusOK, response)
 }
 
@@ -233,8 +346,14 @@ func writeAthleteServiceError(ctx *gin.Context, err error) {
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrAthleteNotFound):
 		ctx.JSON(http.StatusNotFound, service.PrepareErrorResponse(errors.New("athlete not found")))
-	case errors.Is(err, service.ErrAthletePhoneConflict):
-		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(service.ErrAthletePhoneConflict))
+	case errors.Is(err, service.ErrAthleteLinkedPeerNotFound):
+		ctx.JSON(http.StatusNotFound, service.PrepareErrorResponse(service.ErrAthleteLinkedPeerNotFound))
+	case errors.Is(err, service.ErrAthleteLinkedSelf),
+		errors.Is(err, service.ErrAthleteLinkedInactive):
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+	case errors.Is(err, service.ErrAthletePhoneConflict),
+		errors.Is(err, service.ErrAthleteLinkedAlreadyExists):
+		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(err))
 	default:
 		logUnhandledServiceError(ctx, "athlete", err)
 		ctx.JSON(http.StatusInternalServerError, service.PrepareErrorResponse(errors.New("internal server error")))

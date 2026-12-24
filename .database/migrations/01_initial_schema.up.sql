@@ -393,6 +393,7 @@ CREATE TABLE root.athlete_billing_profiles (
 	is_exempt                      BOOLEAN     NOT NULL DEFAULT false,
 	group_price_multiplier         NUMERIC(8, 4) NULL CHECK (group_price_multiplier IS NULL OR group_price_multiplier > 0),
 	training_access_when_in_debt   root.training_access_when_in_debt NOT NULL DEFAULT 'allow',
+	round_tariff_to_hundreds       BOOLEAN     NOT NULL DEFAULT false,
 	created_at                     TIMESTAMPTZ NOT NULL DEFAULT now(),
 	updated_at                     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -478,7 +479,8 @@ CREATE TYPE root.athlete_billing_profile_row_v1 AS (
 	is_exempt                    BOOLEAN,
 	group_price_multiplier       NUMERIC(8, 4),
 	training_access_when_in_debt root.training_access_when_in_debt,
-	updated_at                   TIMESTAMPTZ
+	updated_at                   TIMESTAMPTZ,
+	round_tariff_to_hundreds     BOOLEAN
 );
 
 CREATE TYPE root.payment_record_row_v1 AS (

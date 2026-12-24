@@ -58,6 +58,20 @@ func (m *mockStore) CountGroupMemberCandidatesV1(ctx context.Context, params dat
 	return 0, nil
 }
 
+func (m *mockStore) GetAthleteLinkedPeerCandidatesV1(
+	ctx context.Context,
+	params database.GetAthleteLinkedPeerCandidatesV1Params,
+) ([]database.RootAthlete, error) {
+	return nil, nil
+}
+
+func (m *mockStore) CountAthleteLinkedPeerCandidatesV1(
+	ctx context.Context,
+	params database.CountAthleteLinkedPeerCandidatesV1Params,
+) (int64, error) {
+	return 0, nil
+}
+
 func TestPaymentRepository_RemainingDelegates(t *testing.T) {
 	ctx := context.Background()
 	mock := &mockStore{

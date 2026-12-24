@@ -137,27 +137,20 @@ func TestAthleteService_CreateAthleteV1_Parent2OnlyMapsParams(t *testing.T) {
 }
 
 func TestAthleteService_GetAthletesV1_WithQuery(t *testing.T) {
-	record := database.RootAthlete{
-		ID:             1,
-		LastName:       "Ivanov",
-		FirstName:      "Ivan",
-		BirthDate:      time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
-		Phone:          dbAthletePhone("+79001234567"),
-		ActivityStatus: database.RootAthleteActivityStatusActive,
-		CreatedAt:      time.Now().UTC(),
-		UpdatedAt:      time.Now().UTC(),
-	}
+	record := sampleAthleteListRow()
 
 	mock := &mockAthleteRepository{
-		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.RootAthlete, error) {
+		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.GetAthletesV1Row, error) {
 			require.True(t, params.PQ.Valid)
 			require.Equal(t, "15.03", params.PQ.String)
 			require.Equal(t, int32(model.AthletesListDefaultLimit), params.PLimit.Int32)
-			return []database.RootAthlete{record}, nil
+			require.False(t, params.PTariffOverride.Valid)
+			return []database.GetAthletesV1Row{record}, nil
 		},
-		countAthletesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) {
-			require.True(t, pQ.Valid)
-			require.Equal(t, "15.03", pQ.String)
+		countAthletesV1Func: func(ctx context.Context, params database.CountAthletesV1Params) (int64, error) {
+			require.True(t, params.PQ.Valid)
+			require.Equal(t, "15.03", params.PQ.String)
+			require.False(t, params.PTariffOverride.Valid)
 			return 1, nil
 		},
 	}
@@ -339,11 +332,11 @@ func TestAthleteService_UpdateAthleteV1_Parent2Partial(t *testing.T) {
 
 func TestAthleteService_GetAthletesV1_UsesMaxLimitWhenRequested(t *testing.T) {
 	mock := &mockAthleteRepository{
-		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.RootAthlete, error) {
+		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.GetAthletesV1Row, error) {
 			require.Equal(t, int32(model.AthletesListMaxLimit), params.PLimit.Int32)
 			return nil, nil
 		},
-		countAthletesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) {
+		countAthletesV1Func: func(ctx context.Context, params database.CountAthletesV1Params) (int64, error) {
 			return 0, nil
 		},
 	}
@@ -380,23 +373,62 @@ func TestAthleteService_CreateAthleteV1_KyokushinQualification(t *testing.T) {
 }
 
 func TestAthleteService_GetAthletesV1_IncludesKyokushinInList(t *testing.T) {
+	row := sampleAthleteListRow()
+	row.KyokushinQualificationCode = "dan_3"
 	mock := &mockAthleteRepository{
-		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.RootAthlete, error) {
-			return []database.RootAthlete{{
-				ID: 1, LastName: "A", FirstName: "B",
-				BirthDate: time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
-				Phone:     dbAthletePhone("+79001112233"), ActivityStatus: database.RootAthleteActivityStatusActive,
-				KyokushinQualificationCode: sql.NullString{String: "dan_3", Valid: true},
-				CreatedAt:                  time.Now().UTC(), UpdatedAt: time.Now().UTC(),
-			}}, nil
+		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.GetAthletesV1Row, error) {
+			return []database.GetAthletesV1Row{row}, nil
 		},
-		countAthletesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) { return 1, nil },
+		countAthletesV1Func: func(ctx context.Context, params database.CountAthletesV1Params) (int64, error) { return 1, nil },
 	}
 	svc := NewAthleteService(mock)
 	resp, err := svc.GetAthletesV1(context.Background(), model.GetAthletesV1Query{})
 	require.NoError(t, err)
 	require.NotNil(t, resp.Athletes[0].KyokushinQualificationCode)
 	require.Equal(t, "dan_3", *resp.Athletes[0].KyokushinQualificationCode)
+}
+
+func TestAthleteService_GetAthletesV1_TariffOverrideFilter(t *testing.T) {
+	mock := &mockAthleteRepository{
+		getAthletesV1Func: func(ctx context.Context, params database.GetAthletesV1Params) ([]database.GetAthletesV1Row, error) {
+			require.True(t, params.PTariffOverride.Valid)
+			require.Equal(t, database.RootTariffOverrideMultiplier, params.PTariffOverride.RootTariffOverride)
+			return []database.GetAthletesV1Row{sampleAthleteListRow()}, nil
+		},
+		countAthletesV1Func: func(ctx context.Context, params database.CountAthletesV1Params) (int64, error) {
+			require.True(t, params.PTariffOverride.Valid)
+			require.Equal(t, database.RootTariffOverrideMultiplier, params.PTariffOverride.RootTariffOverride)
+			return 1, nil
+		},
+	}
+	svc := NewAthleteService(mock)
+	resp, err := svc.GetAthletesV1(context.Background(), model.GetAthletesV1Query{TariffOverride: "multiplier"})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), resp.Total)
+	require.NotNil(t, resp.Athletes[0].BillingSummary)
+	require.Equal(t, "Kids", resp.Athletes[0].BillingSummary.PricingGroupName)
+	require.Equal(t, int64(450000), resp.Athletes[0].BillingSummary.UnitAmountCents)
+}
+
+func sampleAthleteListRow() database.GetAthletesV1Row {
+	now := time.Now().UTC()
+	return database.GetAthletesV1Row{
+		ID:                    1,
+		LastName:              "Ivanov",
+		FirstName:             "Ivan",
+		BirthDate:             time.Date(2015, 3, 15, 0, 0, 0, 0, time.UTC),
+		Phone:                 "+79001234567",
+		ActivityStatus:        database.RootAthleteActivityStatusActive,
+		CreatedAt:             now,
+		UpdatedAt:             now,
+		BillingMode:           database.RootBillingModeMonthly,
+		BillingModeNormalized: database.RootBillingModeMonthly,
+		TariffOverride:        database.RootTariffOverrideInheritGroup,
+		PricingGroupID:        12,
+		PricingGroupName:      "Kids",
+		UnitAmountCents:       450000,
+		AmountLabel:           "per_month",
+	}
 }
 
 func TestAthleteService_CreateAthleteV1_Parent1AndPassportIdentity(t *testing.T) {

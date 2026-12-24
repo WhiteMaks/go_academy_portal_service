@@ -64,7 +64,9 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 	case "GetGroupScheduleRulesV1":
 		return sqlmock.NewRows([]string{"id", "group_id", "recurrence", "once_date", "days_of_week", "start_time", "end_time", "until_date", "note", "created_at", "updated_at"}).
 			AddRow(int64(1), int64(2), "weekly", sql.NullTime{}, pq.Array([]int32{1}), now, now, sql.NullTime{}, sql.NullString{}, now, now)
-	case "GetAthletesV1", "GetGroupMemberCandidatesV1":
+	case "GetAthletesV1":
+		return sqlmock.NewRows(athleteListSelectCols()).AddRow(athleteListSelectDriverValues(now)...)
+	case "GetGroupMemberCandidatesV1", "GetAthleteLinkedPeerCandidatesV1":
 		return sqlmock.NewRows(athleteSelectCols()).AddRow(athleteSelectDriverValues(now)...)
 	case "GetCoachesV1":
 		return sqlmock.NewRows([]string{"id", "last_name", "first_name", "patronymic", "phone", "note", "birth_date", "activity_status", "archived_at", "created_at", "updated_at", "specialization_ids", "specialization_names", "groups_count", "kyokushin_qualification_code"}).
@@ -79,8 +81,8 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 		return sqlmock.NewRows([]string{"occurrence_date", "start_time", "end_time", "group_id", "group_name", "rule_id", "recurrence", "coach_ids", "coach_last_names", "coach_first_names", "coach_patronymics", "hall_id", "hall_name", "branch_id", "branch_name", "note", "cancelled"}).
 			AddRow(date, now, now, int64(1), "G", int64(2), "weekly", pq.Array([]int64{1}), pq.Array([]string{"c"}), pq.Array([]string{"C"}), pq.Array([]string{""}), int64(3), "H", int64(4), "B", nil, false)
 	case "ListAthleteBillingTimelineV1":
-		return sqlmock.NewRows([]string{"occurred_at", "entry_type", "payment_id", "payment_kind", "amount_cents", "paid_at", "method", "months_count", "sessions_count", "note", "charge_id", "group_id", "group_name", "session_date", "sessions_delta"}).
-			AddRow(now, "payment", int64(1), "monthly", int64(10), date, "cash", int32(0), int32(0), "", int64(0), int64(0), "", date, int32(0))
+		return sqlmock.NewRows([]string{"occurred_at", "entry_type", "payment_id", "payment_kind", "amount_cents", "paid_at", "method", "months_count", "sessions_count", "note", "charge_id", "group_id", "group_name", "session_date", "sessions_delta", "charge_athlete_id", "charge_athlete_full_name"}).
+			AddRow(now, "payment", int64(1), "monthly", int64(10), date, "cash", int32(0), int32(0), "", int64(0), int64(0), "", date, int32(0), int64(0), "")
 	default:
 		return sqlmock.NewRows([]string{"x"}).AddRow("x")
 	}
@@ -105,5 +107,27 @@ func athleteSelectDriverValues(now time.Time) []driver.Value {
 		sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullTime{}, sql.NullString{}, sql.NullString{},
 		sql.NullString{}, sql.NullString{}, sql.NullString{}, sql.NullTime{}, sql.NullString{},
 		sql.NullString{}, int32(0),
+	}
+}
+
+func athleteListSelectCols() []string {
+	cols := athleteSelectCols()
+	return append(cols,
+		"billing_mode", "billing_mode_normalized", "tariff_override",
+		"pricing_group_id", "pricing_group_name", "unit_amount_cents", "amount_label",
+	)
+}
+
+func athleteListSelectDriverValues(now time.Time) []driver.Value {
+	sentinelDate := time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC)
+	return []driver.Value{
+		int64(1), "ln", "fn", "", now, "",
+		"", "", "", sentinelDate, "",
+		"", "active", sentinelDate, now, now,
+		"", "", "", sentinelDate, "", "",
+		"", "", "", sentinelDate, "",
+		"", int32(0),
+		"monthly", "monthly", "inherit_group",
+		int64(1), "Kids", int64(450000), "per_month",
 	}
 }

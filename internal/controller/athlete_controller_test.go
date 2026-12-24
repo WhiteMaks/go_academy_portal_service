@@ -188,6 +188,25 @@ func TestAthleteController_CreateAthleteV1_400_nameTooLong(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 }
 
+func TestAthleteController_GetAthletesV1_400_invalidTariffOverride(t *testing.T) {
+	athleteMock := &mockAthleteService{}
+	userMock := &mockUserService{
+		hasAccessFunc: func(ctx context.Context, payload *util.Payload, roles []database.RootUserRole) bool {
+			return true
+		},
+	}
+
+	recorder := httptest.NewRecorder()
+	testContext, _ := gin.CreateTestContext(recorder)
+	testContext.Request = tPrepareGetRequest(route.ApiAthletesV1 + "?tariff_override=invalid")
+	testContext.Set(middleware.AuthorizationPayload, util.NewTokenPayload("admin", string(database.RootUserRoleAdmin), time.Minute))
+
+	controller := NewAthleteController(athleteMock, &mockPaymentService{}, userMock)
+	controller.GetAthletesV1(testContext)
+
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+}
+
 func TestAthleteController_GetAthletesV1_400_invalidOffset(t *testing.T) {
 	athleteMock := &mockAthleteService{}
 	userMock := &mockUserService{

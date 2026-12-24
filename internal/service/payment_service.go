@@ -27,6 +27,7 @@ type PaymentService interface {
 	GetGroupPricingV1(ctx context.Context, groupID int64) (model.GroupPricingV1Response, error)
 	PutGroupPricingV1(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
 	GetAthleteBillingV1(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error)
+	GetAthleteFamilyContextV1(ctx context.Context, athleteID int64, months int32) (model.AthleteFamilyContextV1Response, error)
 }
 
 type paymentService struct {
@@ -119,7 +120,15 @@ func (s *paymentService) GetAthleteBillingV1(ctx context.Context, athleteID int6
 		Activity:          make([]model.AthleteBillingActivityV1, 0, len(timelineRows)),
 	}
 	for _, row := range subRows {
-		resp.Subscriptions = append(resp.Subscriptions, mapAthleteSubscriptionRow(row))
+		sub := mapAthleteSubscriptionRow(row)
+		if sub.PaymentRecordID != nil && *sub.PaymentRecordID > 0 {
+			isPool, poolErr := s.paymentRepository.IsFamilyPoolPaymentRecordV1(ctx, *sub.PaymentRecordID)
+			if poolErr != nil {
+				return model.GetAthleteBillingV1Response{}, classifyPaymentError(ctx, poolErr)
+			}
+			sub.IsFamilyPool = isPool
+		}
+		resp.Subscriptions = append(resp.Subscriptions, sub)
 	}
 	for _, row := range paymentRows {
 		resp.PaymentRecords = append(resp.PaymentRecords, mapAthletePaymentRecordRow(row))
@@ -175,6 +184,41 @@ func (s *paymentService) RecordPaymentV1(ctx context.Context, request model.Post
 	return mapPaymentRecordRow(row), nil
 }
 
+func (s *paymentService) GetAthleteFamilyContextV1(ctx context.Context, athleteID int64, months int32) (model.AthleteFamilyContextV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "GetAthleteFamilyContextV1")
+	if months <= 0 {
+		months = 1
+	}
+	row, err := s.paymentRepository.GetAthleteFamilyContextV1(ctx, athleteID)
+	if err != nil {
+		return model.AthleteFamilyContextV1Response{}, classifyPaymentError(ctx, err)
+	}
+	resolve, err := s.paymentRepository.ResolveFamilyMemberIdsV1(ctx, athleteID)
+	if err != nil {
+		return model.AthleteFamilyContextV1Response{}, classifyPaymentError(ctx, err)
+	}
+	resp := model.AthleteFamilyContextV1Response{
+		MemberIDs:           row.MemberIds,
+		MemberCount:         row.MemberCount,
+		FamilyTariffActive:  row.FamilyTariffActive,
+		MonthlyPreviewCents: row.MonthlyPreviewCents,
+		MonthsCount:         months,
+		MonthlyDefaultCents: resolve.MonthlyDefaultCents,
+		FamilyDiscountCents: resolve.FamilyDiscountCents,
+		SessionsPerMonth:    resolve.SessionsPerMonth,
+	}
+	if row.FamilyTariffActive {
+		due, computeErr := s.paymentRepository.ComputeFamilyMonthlyDueCentsV1(ctx, athleteID, months)
+		if computeErr == nil {
+			resp.MonthlyDueCents = due
+		}
+	}
+	if resolve.MemberCount > 0 && resolve.SessionsPerMonth > 0 {
+		resp.SessionsEachMember = resolve.MemberCount * resolve.SessionsPerMonth * months
+	}
+	return resp, nil
+}
+
 func (s *paymentService) GetAthleteBillingProfileV1(ctx context.Context, athleteID int64) (model.AthleteBillingProfileV1Response, error) {
 	ctx = WithOperation(ctx, "payment", "GetAthleteBillingProfileV1")
 	row, err := s.paymentRepository.GetAthleteBillingProfileV1(ctx, athleteID)
@@ -197,6 +241,7 @@ func (s *paymentService) PatchAthleteBillingProfileV1(ctx context.Context, athle
 		PTariffOverride:           database.RootTariffOverride(request.TariffOverride),
 		PIsExempt:                 request.IsExempt,
 		PTrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebt(request.TrainingAccessWhenInDebt),
+		PRoundTariffToHundreds:    request.RoundTariffToHundreds,
 	}
 	if request.PricingGroupID != nil {
 		params.PPricingGroupID = sql.NullInt64{Int64: *request.PricingGroupID, Valid: true}
@@ -261,6 +306,7 @@ func (s *paymentService) PutGroupPricingV1(ctx context.Context, groupID int64, r
 		PMonthlyDefaultCents: request.MonthlyDefaultCents,
 		PSessionDefaultCents: request.SessionDefaultCents,
 		PSessionsPerMonth:    request.SessionsPerMonth,
+		PFamilyDiscountCents: *request.FamilyDiscountCents,
 	}
 	if request.EffectiveFrom != nil && !request.EffectiveFrom.Time.IsZero() {
 		params.PEffectiveFrom = sql.NullTime{Time: dateOnlyToTime(*request.EffectiveFrom), Valid: true}
@@ -370,6 +416,14 @@ func mapAthleteBillingActivityRow(row database.ListAthleteBillingTimelineV1Row) 
 			v := row.SessionsDelta
 			act.SessionsDelta = &v
 		}
+		if row.ChargeAthleteID > 0 {
+			id := row.ChargeAthleteID
+			act.ChargeAthleteID = &id
+		}
+		if strings.TrimSpace(row.ChargeAthleteFullName) != "" {
+			n := row.ChargeAthleteFullName
+			act.ChargeAthleteFullName = &n
+		}
 	}
 	return act
 }
@@ -470,6 +524,7 @@ func mapAthleteBillingProfileRow(row database.GetAthleteBillingProfileV1Row) mod
 		row.IsExempt,
 		nullStringFromEmpty(row.GroupPriceMultiplier),
 		string(row.TrainingAccessWhenInDebt),
+		row.RoundTariffToHundreds,
 		row.UpdatedAt,
 	)
 }
@@ -485,6 +540,7 @@ func mapUpsertAthleteBillingProfileRow(row database.UpsertAthleteBillingProfileV
 		row.IsExempt,
 		nullStringFromEmpty(row.GroupPriceMultiplier),
 		string(row.TrainingAccessWhenInDebt),
+		row.RoundTariffToHundreds,
 		row.UpdatedAt,
 	)
 }
@@ -514,6 +570,7 @@ func mapBillingProfileCommon(
 	isExempt bool,
 	multiplier sql.NullString,
 	access string,
+	roundTariffToHundreds bool,
 	updatedAt time.Time,
 ) model.AthleteBillingProfileV1Response {
 	resp := model.AthleteBillingProfileV1Response{
@@ -522,6 +579,7 @@ func mapBillingProfileCommon(
 		TariffOverride:           tariffOverride,
 		IsExempt:                 isExempt,
 		TrainingAccessWhenInDebt: access,
+		RoundTariffToHundreds:    roundTariffToHundreds,
 		UpdatedAt:                updatedAt,
 	}
 	if pricingGroupID.Valid && pricingGroupID.Int64 > 0 {
@@ -545,15 +603,21 @@ func mapBillingProfileCommon(
 }
 
 func mapGroupPricingRow(row database.GetGroupPricingV1Row) model.GroupPricingV1Response {
-	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.SessionsPerMonth, row.EffectiveFrom, row.UpdatedAt)
+	return mapGroupPricingCommon(
+		row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.FamilyDiscountCents,
+		row.SessionsPerMonth, row.EffectiveFrom, row.UpdatedAt,
+	)
 }
 
 func mapSetGroupPricingRow(row database.SetGroupPricingV1Row) model.GroupPricingV1Response {
-	return mapGroupPricingCommon(row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.SessionsPerMonth, row.EffectiveFrom, row.UpdatedAt)
+	return mapGroupPricingCommon(
+		row.GroupID, row.MonthlyDefaultCents, row.SessionDefaultCents, row.FamilyDiscountCents,
+		row.SessionsPerMonth, row.EffectiveFrom, row.UpdatedAt,
+	)
 }
 
 func mapGroupPricingCommon(
-	groupID, monthly, session int64,
+	groupID, monthly, session, familyDiscount int64,
 	sessionsPerMonth int32,
 	effectiveFrom time.Time,
 	updatedAt time.Time,
@@ -563,6 +627,7 @@ func mapGroupPricingCommon(
 		MonthlyDefaultCents: monthly,
 		SessionDefaultCents: session,
 		SessionsPerMonth:    sessionsPerMonth,
+		FamilyDiscountCents: familyDiscount,
 		EffectiveFrom:       model.DateOnly{Time: effectiveFrom},
 		UpdatedAt:           updatedAt,
 	}

@@ -19,6 +19,10 @@ type PaymentRepository interface {
 	ListActiveAthleteSubscriptionsV1(ctx context.Context, athleteID int64) ([]database.ListActiveAthleteSubscriptionsV1Row, error)
 	ListAthleteBillingTimelineV1(ctx context.Context, params database.ListAthleteBillingTimelineV1Params) ([]database.ListAthleteBillingTimelineV1Row, error)
 	ListAthleteMemberGroupsV1(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error)
+	GetAthleteFamilyContextV1(ctx context.Context, athleteID int64) (database.GetAthleteFamilyContextV1Row, error)
+	ResolveFamilyMemberIdsV1(ctx context.Context, athleteID int64) (database.ResolveFamilyMemberIdsV1Row, error)
+	ComputeFamilyMonthlyDueCentsV1(ctx context.Context, athleteID int64, months int32) (int64, error)
+	IsFamilyPoolPaymentRecordV1(ctx context.Context, paymentRecordID int64) (bool, error)
 }
 
 type paymentRepository struct {
@@ -75,4 +79,23 @@ func (r *paymentRepository) ListAthleteBillingTimelineV1(ctx context.Context, pa
 
 func (r *paymentRepository) ListAthleteMemberGroupsV1(ctx context.Context, athleteID int64) ([]database.ListAthleteMemberGroupsV1Row, error) {
 	return r.store.ListAthleteMemberGroupsV1(ctx, athleteID)
+}
+
+func (r *paymentRepository) GetAthleteFamilyContextV1(ctx context.Context, athleteID int64) (database.GetAthleteFamilyContextV1Row, error) {
+	return r.store.GetAthleteFamilyContextV1(ctx, athleteID)
+}
+
+func (r *paymentRepository) ResolveFamilyMemberIdsV1(ctx context.Context, athleteID int64) (database.ResolveFamilyMemberIdsV1Row, error) {
+	return r.store.ResolveFamilyMemberIdsV1(ctx, athleteID)
+}
+
+func (r *paymentRepository) ComputeFamilyMonthlyDueCentsV1(ctx context.Context, athleteID int64, months int32) (int64, error) {
+	return r.store.ComputeFamilyMonthlyDueCentsV1(ctx, database.ComputeFamilyMonthlyDueCentsV1Params{
+		PAthleteID: athleteID,
+		PMonths:    months,
+	})
+}
+
+func (r *paymentRepository) IsFamilyPoolPaymentRecordV1(ctx context.Context, paymentRecordID int64) (bool, error) {
+	return r.store.IsFamilyPoolPaymentRecordV1(ctx, paymentRecordID)
 }

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"testing"
 
@@ -17,16 +16,16 @@ func (m *mockStore) CreateAthleteV1(ctx context.Context, params database.CreateA
 	return database.RootAthlete{}, nil
 }
 
-func (m *mockStore) GetAthletesV1(ctx context.Context, params database.GetAthletesV1Params) ([]database.RootAthlete, error) {
+func (m *mockStore) GetAthletesV1(ctx context.Context, params database.GetAthletesV1Params) ([]database.GetAthletesV1Row, error) {
 	if m.getAthletesV1Func != nil {
 		return m.getAthletesV1Func(ctx, params)
 	}
 	return nil, nil
 }
 
-func (m *mockStore) CountAthletesV1(ctx context.Context, pQ sql.NullString) (int64, error) {
+func (m *mockStore) CountAthletesV1(ctx context.Context, params database.CountAthletesV1Params) (int64, error) {
 	if m.countAthletesV1Func != nil {
-		return m.countAthletesV1Func(ctx, pQ)
+		return m.countAthletesV1Func(ctx, params)
 	}
 	return 0, nil
 }
@@ -55,7 +54,7 @@ func TestAthleteRepository_DelegatesToStore(t *testing.T) {
 			require.Equal(t, int64(3), id)
 			return want, nil
 		},
-		countAthletesV1Func: func(ctx context.Context, pQ sql.NullString) (int64, error) {
+		countAthletesV1Func: func(ctx context.Context, params database.CountAthletesV1Params) (int64, error) {
 			return 7, dbErr
 		},
 	}
@@ -65,7 +64,7 @@ func TestAthleteRepository_DelegatesToStore(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, want, got)
 
-	_, err = repo.CountAthletesV1(ctx, sql.NullString{})
+	_, err = repo.CountAthletesV1(ctx, database.CountAthletesV1Params{})
 	require.ErrorIs(t, err, dbErr)
 }
 
