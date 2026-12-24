@@ -52,6 +52,10 @@ BEGIN
 		) head_batch ON true
 		WHERE a.archived_at IS NULL
 			AND (p_include_inactive OR a.activity_status = 'active')
+			AND NOT (
+				COALESCE(abp.is_exempt, false)
+				OR COALESCE(abp.tariff_override = 'exempt'::root.tariff_override, false)
+			)
 			AND (
 				p_billing_mode IS NULL
 				OR CASE
