@@ -1,6 +1,6 @@
 DROP FUNCTION IF EXISTS root.compute_family_monthly_due_cents_v1(BIGINT, INTEGER);
 
--- EPIC-FAMILY-001: family monthly due — 1st member full max_g monthly, each next −1×family_discount (floor 0 per slot); × months_count; no BRH.
+-- EPIC-FAMILY-001: family monthly due — 1st member full max_g monthly, each further member same (monthly − family_discount, floor 0); × months_count; no BRH.
 CREATE OR REPLACE FUNCTION root.compute_family_monthly_due_cents_v1(
 	p_athlete_id BIGINT,
 	p_months     INTEGER
@@ -13,7 +13,6 @@ DECLARE
 	v_monthly BIGINT;
 	v_discount BIGINT;
 	v_per_month BIGINT;
-	v_i       INTEGER;
 	v_slot    BIGINT;
 BEGIN
 	IF p_months IS NULL OR p_months <= 0 THEN
@@ -47,14 +46,14 @@ BEGIN
 	v_monthly := COALESCE(v_res.monthly_default_cents, 0);
 	v_discount := COALESCE(v_res.family_discount_cents, 0);
 
-	v_per_month := 0;
-	FOR v_i IN 0..(v_n - 1) LOOP
-		v_slot := v_monthly - (v_i::BIGINT * v_discount);
+	v_per_month := v_monthly;
+	IF v_n > 1 THEN
+		v_slot := v_monthly - v_discount;
 		IF v_slot < 0 THEN
 			v_slot := 0;
 		END IF;
-		v_per_month := v_per_month + v_slot;
-	END LOOP;
+		v_per_month := v_per_month + v_slot * (v_n - 1)::BIGINT;
+	END IF;
 
 	RETURN (v_per_month * p_months)::BIGINT;
 END;

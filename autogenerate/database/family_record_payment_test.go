@@ -105,7 +105,7 @@ func TestRecordPaymentV1_FamilyMonthlyGrantsAllMembers(t *testing.T) {
 
 	paidAt := testTodayUTC()
 	row, err := testQueries.RecordPaymentV1(ctx, RecordPaymentV1Params{
-		PAthleteID: a2, PKind: RootPaymentKindMonthly, PAmountCents: 1_200_000,
+		PAthleteID: a2, PKind: RootPaymentKindMonthly, PAmountCents: 1_300_000,
 		PPaidAt: paidAt, PMethod: RootPaymentMethodCash,
 		PMonthsCount: sql.NullInt32{Int32: 1, Valid: true},
 	})

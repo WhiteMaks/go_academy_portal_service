@@ -73,21 +73,21 @@ func TestComputeFamilyMonthlyDueCentsV1_EpicFormula(t *testing.T) {
 		PMonths:    1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, int64(1_200_000), oneMonth)
+	require.Equal(t, int64(1_300_000), oneMonth)
 
 	viaWrapper, err := testQueries.ComputeMonthlyDueCentsV1(ctx, ComputeMonthlyDueCentsV1Params{
 		PAthleteID: a2,
 		PMonths:    1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, int64(1_200_000), viaWrapper)
+	require.Equal(t, int64(1_300_000), viaWrapper)
 
 	twoMonths, err := testQueries.ComputeFamilyMonthlyDueCentsV1(ctx, ComputeFamilyMonthlyDueCentsV1Params{
 		PAthleteID: a3,
 		PMonths:    2,
 	})
 	require.NoError(t, err)
-	require.Equal(t, int64(2_400_000), twoMonths)
+	require.Equal(t, int64(2_600_000), twoMonths)
 }
 
 func TestComputeFamilyMonthlyDueCentsV1_SoloLinkedFamilyRejected(t *testing.T) {
