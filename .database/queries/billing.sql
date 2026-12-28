@@ -1,3 +1,15 @@
+-- name: CancelLatestAthletePaymentV1 :one
+SELECT
+    (row).athlete_id::bigint AS athlete_id,
+    COALESCE((row).sessions_remaining, 0)::integer AS sessions_remaining,
+    (row).cancelled_payment_id::bigint AS cancelled_payment_id,
+    (row).cancelled_kind::root.payment_kind AS cancelled_kind,
+    COALESCE((row).sessions_delta, 0)::integer AS sessions_delta,
+    (row).occurred_at::timestamptz AS occurred_at
+FROM (
+    SELECT root.cancel_latest_athlete_payment_v1(sqlc.arg('p_athlete_id')) AS row
+) AS source;
+
 -- name: GetAthleteBillingV1 :one
 SELECT
     a.id::bigint AS athlete_id,

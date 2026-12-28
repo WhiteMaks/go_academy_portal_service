@@ -149,6 +149,7 @@ func TestWritePaymentServiceError_AllBranches(t *testing.T) {
 		code int
 	}{
 		{service.ErrPaymentValidation, http.StatusBadRequest},
+		{service.ErrPaymentConflict, http.StatusConflict},
 		{service.ErrAthleteNotFound, http.StatusNotFound},
 		{service.ErrGroupNotFound, http.StatusNotFound},
 		{service.ErrPaymentNotFound, http.StatusNotFound},

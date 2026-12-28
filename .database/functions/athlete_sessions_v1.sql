@@ -7,6 +7,7 @@ DROP FUNCTION IF EXISTS root.debit_athlete_session_by_payment_record_v1(BIGINT, 
 DROP FUNCTION IF EXISTS root.debit_athlete_session_fifo_v1(BIGINT);
 DROP FUNCTION IF EXISTS root.credit_athlete_session_v1(BIGINT, BIGINT, INTEGER);
 DROP FUNCTION IF EXISTS root.drain_athlete_sessions_v1(BIGINT, INTEGER);
+DROP FUNCTION IF EXISTS root.restore_athlete_sessions_v1(BIGINT, INTEGER);
 
 CREATE OR REPLACE FUNCTION root.sync_athlete_sessions_remaining_v1(p_athlete_id BIGINT)
 RETURNS INTEGER AS $$
@@ -273,6 +274,48 @@ BEGIN
 
 	IF v_left > 0 THEN
 		RAISE EXCEPTION 'not enough sessions remaining for adjustment' USING ERRCODE = '22023';
+	END IF;
+
+	PERFORM root.sync_athlete_sessions_remaining_v1(p_athlete_id);
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION root.restore_athlete_sessions_v1(p_athlete_id BIGINT, p_count INTEGER)
+RETURNS VOID AS $$
+DECLARE
+	v_left INTEGER;
+	v_sub  root.athlete_subscriptions%ROWTYPE;
+	v_add  INTEGER;
+BEGIN
+	IF p_count IS NULL OR p_count <= 0 THEN
+		RETURN;
+	END IF;
+
+	v_left := p_count;
+
+	FOR v_sub IN
+		SELECT *
+		FROM root.athlete_subscriptions s
+		WHERE s.athlete_id = p_athlete_id
+		ORDER BY s.created_at ASC, s.id ASC
+		FOR UPDATE
+	LOOP
+		EXIT WHEN v_left <= 0;
+		IF v_sub.sessions_remaining >= v_sub.sessions_total THEN
+			CONTINUE;
+		END IF;
+		v_add := LEAST(v_sub.sessions_total - v_sub.sessions_remaining, v_left);
+		UPDATE root.athlete_subscriptions
+		SET
+			sessions_remaining = sessions_remaining + v_add,
+			status = 'active'::root.athlete_subscription_status,
+			updated_at = now()
+		WHERE id = v_sub.id;
+		v_left := v_left - v_add;
+	END LOOP;
+
+	IF v_left > 0 THEN
+		RAISE EXCEPTION 'cannot restore sessions beyond subscription capacity' USING ERRCODE = '22023';
 	END IF;
 
 	PERFORM root.sync_athlete_sessions_remaining_v1(p_athlete_id);

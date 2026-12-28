@@ -114,6 +114,19 @@ type GetAthleteBillingV1Response struct {
 	Activity          []AthleteBillingActivityV1 `json:"activity"`
 }
 
+type CancelLatestAthletePaymentCancelledV1 struct {
+	PaymentID     int64     `json:"payment_id"`
+	Kind          string    `json:"kind"`
+	SessionsDelta int32     `json:"sessions_delta"`
+	OccurredAt    time.Time `json:"occurred_at"`
+}
+
+type CancelLatestAthletePaymentV1Response struct {
+	AthleteID         int64                                 `json:"athlete_id"`
+	SessionsRemaining int32                                 `json:"sessions_remaining"`
+	Cancelled         CancelLatestAthletePaymentCancelledV1 `json:"cancelled"`
+}
+
 type AthletePricingGroupOptionV1 struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`

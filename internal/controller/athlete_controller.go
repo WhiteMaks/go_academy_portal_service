@@ -24,6 +24,7 @@ type AthleteController interface {
 	PatchAthleteBillingProfileV1(ctx *gin.Context)
 	GetAthleteFamilyContextV1(ctx *gin.Context)
 	GetAthleteBillingV1(ctx *gin.Context)
+	CancelLatestAthletePaymentV1(ctx *gin.Context)
 	GetAthleteLinkedPeersV1(ctx *gin.Context)
 	GetAthleteLinkedPeerCandidatesV1(ctx *gin.Context)
 	LinkAthletePeerV1(ctx *gin.Context)
@@ -269,6 +270,23 @@ func (c *athleteController) GetAthleteBillingV1(ctx *gin.Context) {
 		return
 	}
 	response, err := c.paymentService.GetAthleteBillingV1(ctx.Request.Context(), id, query)
+	if err != nil {
+		writePaymentServiceError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, response)
+}
+
+func (c *athleteController) CancelLatestAthletePaymentV1(ctx *gin.Context) {
+	if !c.requireAdmin(ctx) {
+		return
+	}
+	id, err := parseAthleteID(ctx.Param("id"))
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(errors.New("invalid athlete id")))
+		return
+	}
+	response, err := c.paymentService.CancelLatestAthletePaymentV1(ctx.Request.Context(), id)
 	if err != nil {
 		writePaymentServiceError(ctx, err)
 		return

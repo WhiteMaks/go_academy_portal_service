@@ -122,3 +122,7 @@ func (m *mockPaymentRepository) ComputeFamilyMonthlyDueCentsV1(ctx context.Conte
 func (m *mockPaymentRepository) IsFamilyPoolPaymentRecordV1(ctx context.Context, paymentRecordID int64) (bool, error) {
 	return false, nil
 }
+
+func (m *mockPaymentRepository) CancelLatestAthletePaymentV1(ctx context.Context, athleteID int64) (database.CancelLatestAthletePaymentV1Row, error) {
+	return database.CancelLatestAthletePaymentV1Row{AthleteID: athleteID}, nil
+}

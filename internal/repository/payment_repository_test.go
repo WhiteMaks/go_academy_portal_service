@@ -22,6 +22,10 @@ func (m *mockStore) ListAthletePaymentRecordsTailV1(ctx context.Context, params 
 	return nil, nil
 }
 
+func (m *mockStore) CancelLatestAthletePaymentV1(ctx context.Context, athleteID int64) (database.CancelLatestAthletePaymentV1Row, error) {
+	return database.CancelLatestAthletePaymentV1Row{AthleteID: athleteID}, nil
+}
+
 func TestPaymentRepository_BillingDelegates(t *testing.T) {
 	mock := &mockStore{
 		getAthleteBillingV1Func: func(ctx context.Context, athleteID int64) (database.GetAthleteBillingV1Row, error) {

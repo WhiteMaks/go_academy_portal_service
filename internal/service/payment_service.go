@@ -16,6 +16,7 @@ import (
 
 var (
 	ErrPaymentValidation = errors.New("payment validation failed")
+	ErrPaymentConflict   = errors.New("payment conflict")
 	ErrPaymentNotFound   = errors.New("payment resource not found")
 )
 
@@ -28,6 +29,7 @@ type PaymentService interface {
 	PutGroupPricingV1(ctx context.Context, groupID int64, request model.PutGroupPricingV1Request) (model.GroupPricingV1Response, error)
 	GetAthleteBillingV1(ctx context.Context, athleteID int64, query model.GetAthleteBillingV1Query) (model.GetAthleteBillingV1Response, error)
 	GetAthleteFamilyContextV1(ctx context.Context, athleteID int64, months int32) (model.AthleteFamilyContextV1Response, error)
+	CancelLatestAthletePaymentV1(ctx context.Context, athleteID int64) (model.CancelLatestAthletePaymentV1Response, error)
 }
 
 type paymentService struct {
@@ -182,6 +184,27 @@ func (s *paymentService) RecordPaymentV1(ctx context.Context, request model.Post
 		return model.PaymentRecordV1Response{}, classifyPaymentError(ctx, err)
 	}
 	return mapPaymentRecordRow(row), nil
+}
+
+func (s *paymentService) CancelLatestAthletePaymentV1(ctx context.Context, athleteID int64) (model.CancelLatestAthletePaymentV1Response, error) {
+	ctx = WithOperation(ctx, "payment", "CancelLatestAthletePaymentV1")
+	if athleteID <= 0 {
+		return model.CancelLatestAthletePaymentV1Response{}, ErrPaymentValidation
+	}
+	row, err := s.paymentRepository.CancelLatestAthletePaymentV1(ctx, athleteID)
+	if err != nil {
+		return model.CancelLatestAthletePaymentV1Response{}, classifyCancelLatestPaymentError(ctx, err)
+	}
+	return model.CancelLatestAthletePaymentV1Response{
+		AthleteID:         row.AthleteID,
+		SessionsRemaining: row.SessionsRemaining,
+		Cancelled: model.CancelLatestAthletePaymentCancelledV1{
+			PaymentID:     row.CancelledPaymentID,
+			Kind:          string(row.CancelledKind),
+			SessionsDelta: row.SessionsDelta,
+			OccurredAt:    row.OccurredAt,
+		},
+	}, nil
 }
 
 func (s *paymentService) GetAthleteFamilyContextV1(ctx context.Context, athleteID int64, months int32) (model.AthleteFamilyContextV1Response, error) {
@@ -651,6 +674,23 @@ func classifyPaymentError(ctx context.Context, err error) error {
 			return ErrPaymentNotFound
 		case database.PgErrInvalidParameterValue:
 			return ErrPaymentValidation
+		}
+	}
+	LogUnexpectedServiceError(ctx, "payment", err)
+	return err
+}
+
+func classifyCancelLatestPaymentError(ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		switch pqErr.Code {
+		case database.PgErrNoDataFound:
+			return ErrAthleteNotFound
+		case database.PgErrInvalidParameterValue:
+			return ErrPaymentConflict
 		}
 	}
 	LogUnexpectedServiceError(ctx, "payment", err)

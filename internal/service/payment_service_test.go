@@ -269,6 +269,9 @@ func TestClassifyPaymentError(t *testing.T) {
 	validation := &pq.Error{Code: database.PgErrInvalidParameterValue, Message: "bad amount"}
 	require.ErrorIs(t, classifyPaymentError(context.Background(), validation), ErrPaymentValidation)
 
+	require.ErrorIs(t, classifyCancelLatestPaymentError(context.Background(), &pq.Error{Code: database.PgErrInvalidParameterValue}), ErrPaymentConflict)
+	require.ErrorIs(t, classifyCancelLatestPaymentError(context.Background(), &pq.Error{Code: database.PgErrNoDataFound}), ErrAthleteNotFound)
+
 	plain := errors.New("boom")
 	require.ErrorIs(t, classifyPaymentError(context.Background(), plain), plain)
 }

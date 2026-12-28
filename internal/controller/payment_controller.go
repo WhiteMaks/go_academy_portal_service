@@ -90,6 +90,8 @@ func writePaymentServiceError(ctx *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrPaymentValidation):
 		ctx.JSON(http.StatusBadRequest, service.PrepareErrorResponse(err))
+	case errors.Is(err, service.ErrPaymentConflict):
+		ctx.JSON(http.StatusConflict, service.PrepareErrorResponse(err))
 	case errors.Is(err, service.ErrAthleteNotFound), errors.Is(err, service.ErrGroupNotFound), errors.Is(err, service.ErrPaymentNotFound):
 		ctx.JSON(http.StatusNotFound, service.PrepareErrorResponse(err))
 	default:

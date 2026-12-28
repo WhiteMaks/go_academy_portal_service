@@ -23,6 +23,7 @@ type PaymentRepository interface {
 	ResolveFamilyMemberIdsV1(ctx context.Context, athleteID int64) (database.ResolveFamilyMemberIdsV1Row, error)
 	ComputeFamilyMonthlyDueCentsV1(ctx context.Context, athleteID int64, months int32) (int64, error)
 	IsFamilyPoolPaymentRecordV1(ctx context.Context, paymentRecordID int64) (bool, error)
+	CancelLatestAthletePaymentV1(ctx context.Context, athleteID int64) (database.CancelLatestAthletePaymentV1Row, error)
 }
 
 type paymentRepository struct {
@@ -98,4 +99,8 @@ func (r *paymentRepository) ComputeFamilyMonthlyDueCentsV1(ctx context.Context, 
 
 func (r *paymentRepository) IsFamilyPoolPaymentRecordV1(ctx context.Context, paymentRecordID int64) (bool, error) {
 	return r.store.IsFamilyPoolPaymentRecordV1(ctx, paymentRecordID)
+}
+
+func (r *paymentRepository) CancelLatestAthletePaymentV1(ctx context.Context, athleteID int64) (database.CancelLatestAthletePaymentV1Row, error) {
+	return r.store.CancelLatestAthletePaymentV1(ctx, athleteID)
 }

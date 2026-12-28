@@ -11,6 +11,7 @@ const (
 	ApiAthleteBillingProfileV1       = "/api/athletes/v1/:id/billing-profile"
 	ApiAthleteFamilyContextV1        = "/api/athletes/v1/:id/family-context"
 	ApiAthleteBillingV1              = "/api/athletes/v1/:id/billing"
+	ApiAthleteCancelLatestPaymentV1  = "/api/athletes/v1/:id/billing/cancel-latest-payment"
 	ApiAthleteLinkedAthletesV1       = "/api/athletes/v1/:id/linked-athletes"
 	ApiAthleteLinkedPeerCandidatesV1 = "/api/athletes/v1/:id/linked-athletes/candidates/v1"
 	ApiAthleteLinkedAthleteByPeerV1  = "/api/athletes/v1/:id/linked-athletes/:linkedId"

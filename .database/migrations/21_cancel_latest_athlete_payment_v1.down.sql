@@ -1,0 +1,1 @@
+DROP TYPE IF EXISTS root.cancel_latest_athlete_payment_result_v1;
