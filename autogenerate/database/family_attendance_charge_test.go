@@ -206,38 +206,30 @@ func testBillingTimelineSessionDebits(t *testing.T, ctx context.Context, athlete
 	return debits
 }
 
-func TestFamilyBillingTimeline_AllMemberDebitsOnEachViewer(t *testing.T) {
+func TestFamilyBillingTimeline_OneDebitPerViewerWithMarkAthlete(t *testing.T) {
 	fix, ids := setupFamilyAttChargeTriple(t, "ftlall", 22, 5)
 	ctx := fix.Ctx
 
 	upsertAttendanceMarks(t, ctx, fix.GroupID, fix.SessionID,
 		[]string{formatAttendanceMarkComposite(ids[0], "present")})
 
-	chargeIDsByAthlete := make(map[int64]int64, len(ids))
-	for _, id := range ids {
-		var chargeID int64
+	for _, viewerID := range ids {
+		var ownChargeID int64
 		err := testDatabase.QueryRowContext(ctx, `
 			SELECT id FROM root.attendance_charges
 			WHERE athlete_id = $1 AND group_id = $2 AND session_date = $3::date
 			  AND coverage = 'session_pool'::root.attendance_charge_coverage`,
-			id, fix.GroupID, fix.Occurrence,
-		).Scan(&chargeID)
+			viewerID, fix.GroupID, fix.Occurrence,
+		).Scan(&ownChargeID)
 		require.NoError(t, err)
-		chargeIDsByAthlete[id] = chargeID
-	}
 
-	for _, viewerID := range ids {
 		debits := testBillingTimelineSessionDebits(t, ctx, viewerID)
-		require.Len(t, debits, len(ids), "viewer %d timeline debits", viewerID)
-		seen := make(map[int64]struct{}, len(debits))
-		for _, d := range debits {
-			require.Equal(t, int32(-1), d.SessionsDelta)
-			seen[d.ChargeID] = struct{}{}
-		}
-		for _, id := range ids {
-			_, ok := seen[chargeIDsByAthlete[id]]
-			require.True(t, ok, "viewer %d should include charge for athlete %d", viewerID, id)
-		}
+		require.Len(t, debits, 1, "viewer %d timeline debits", viewerID)
+		require.Equal(t, int32(-1), debits[0].SessionsDelta)
+		require.Equal(t, viewerID, debits[0].ChargeAthleteID)
+		require.Equal(t, ownChargeID, debits[0].ChargeID)
+		require.Equal(t, ids[0], debits[0].AttendanceMarkAthleteID)
+		require.NotEmpty(t, debits[0].AttendanceMarkAthleteFullName)
 	}
 }
 

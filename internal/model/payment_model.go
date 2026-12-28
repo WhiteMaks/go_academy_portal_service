@@ -87,23 +87,25 @@ type AthletePaymentRecordV1 struct {
 }
 
 type AthleteBillingActivityV1 struct {
-	OccurredAt            time.Time `json:"occurred_at"`
-	Type                  string    `json:"type"`
-	PaymentID             *int64    `json:"payment_id,omitempty"`
-	Kind                  string    `json:"kind,omitempty"`
-	AmountCents           *int64    `json:"amount_cents,omitempty"`
-	PaidAt                *DateOnly `json:"paid_at,omitempty"`
-	Method                string    `json:"method,omitempty"`
-	MonthsCount           *int32    `json:"months_count,omitempty"`
-	SessionsCount         *int32    `json:"sessions_count,omitempty"`
-	Note                  *string   `json:"note,omitempty"`
-	ChargeID              *int64    `json:"charge_id,omitempty"`
-	GroupID               *int64    `json:"group_id,omitempty"`
-	GroupName             *string   `json:"group_name,omitempty"`
-	SessionDate           *DateOnly `json:"session_date,omitempty"`
-	SessionsDelta         *int32    `json:"sessions_delta,omitempty"`
-	ChargeAthleteID       *int64    `json:"charge_athlete_id,omitempty"`
-	ChargeAthleteFullName *string   `json:"charge_athlete_full_name,omitempty"`
+	OccurredAt                    time.Time `json:"occurred_at"`
+	Type                          string    `json:"type"`
+	PaymentID                     *int64    `json:"payment_id,omitempty"`
+	Kind                          string    `json:"kind,omitempty"`
+	AmountCents                   *int64    `json:"amount_cents,omitempty"`
+	PaidAt                        *DateOnly `json:"paid_at,omitempty"`
+	Method                        string    `json:"method,omitempty"`
+	MonthsCount                   *int32    `json:"months_count,omitempty"`
+	SessionsCount                 *int32    `json:"sessions_count,omitempty"`
+	Note                          *string   `json:"note,omitempty"`
+	ChargeID                      *int64    `json:"charge_id,omitempty"`
+	GroupID                       *int64    `json:"group_id,omitempty"`
+	GroupName                     *string   `json:"group_name,omitempty"`
+	SessionDate                   *DateOnly `json:"session_date,omitempty"`
+	SessionsDelta                 *int32    `json:"sessions_delta,omitempty"`
+	ChargeAthleteID               *int64    `json:"charge_athlete_id,omitempty"`
+	ChargeAthleteFullName         *string   `json:"charge_athlete_full_name,omitempty"`
+	AttendanceMarkAthleteID       *int64    `json:"attendance_mark_athlete_id,omitempty"`
+	AttendanceMarkAthleteFullName *string   `json:"attendance_mark_athlete_full_name,omitempty"`
 }
 
 type GetAthleteBillingV1Response struct {

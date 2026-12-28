@@ -36,22 +36,6 @@ ORDER BY pr.created_at DESC, pr.id DESC
 LIMIT sqlc.arg('p_limit');
 
 -- name: ListAthleteBillingTimelineV1 :many
-WITH viewer_family AS (
-    SELECT
-        (vf).member_ids AS member_ids,
-        (vf).member_count AS member_count
-    FROM (
-        SELECT root.resolve_family_member_ids_v1(sqlc.arg('p_athlete_id')) AS vf
-    ) AS src
-),
-family_attendance_events AS (
-    SELECT DISTINCT ac_ev.family_attendance_event_id AS event_id
-    FROM root.attendance_charges ac_ev
-    CROSS JOIN viewer_family vf
-    WHERE ac_ev.family_attendance_event_id IS NOT NULL
-        AND ac_ev.athlete_id = ANY(vf.member_ids)
-        AND vf.member_count >= 2
-)
 SELECT
     t.occurred_at::timestamptz AS occurred_at,
     t.entry_type::text AS entry_type,
@@ -69,7 +53,9 @@ SELECT
     COALESCE(t.session_date, DATE '1970-01-01')::date AS session_date,
     COALESCE(t.sessions_delta, 0)::integer AS sessions_delta,
     COALESCE(t.charge_athlete_id, 0)::bigint AS charge_athlete_id,
-    COALESCE(t.charge_athlete_full_name, '')::text AS charge_athlete_full_name
+    COALESCE(t.charge_athlete_full_name, '')::text AS charge_athlete_full_name,
+    COALESCE(t.attendance_mark_athlete_id, 0)::bigint AS attendance_mark_athlete_id,
+    COALESCE(t.attendance_mark_athlete_full_name, '')::text AS attendance_mark_athlete_full_name
 FROM (
     SELECT
         pr.created_at AS occurred_at,
@@ -88,7 +74,9 @@ FROM (
         NULL::date AS session_date,
         NULL::integer AS sessions_delta,
         NULL::bigint AS charge_athlete_id,
-        NULL::text AS charge_athlete_full_name
+        NULL::text AS charge_athlete_full_name,
+        NULL::bigint AS attendance_mark_athlete_id,
+        NULL::text AS attendance_mark_athlete_full_name
     FROM root.payment_records pr
     WHERE pr.athlete_id = sqlc.arg('p_athlete_id')
     UNION ALL
@@ -119,18 +107,40 @@ FROM (
                 )
             ),
             ''
-        )
+        ),
+        mark_subj.athlete_id,
+        mark_subj.full_name
     FROM root.attendance_charges ac
     INNER JOIN root.groups g ON g.id = ac.group_id
     INNER JOIN root.athletes deb ON deb.id = ac.athlete_id
-    WHERE ac.coverage = 'session_pool'::root.attendance_charge_coverage
-        AND (
-            (ac.family_attendance_event_id IS NULL AND ac.athlete_id = sqlc.arg('p_athlete_id'))
-            OR (
-                ac.family_attendance_event_id IS NOT NULL
-                AND ac.family_attendance_event_id IN (SELECT fae.event_id FROM family_attendance_events fae)
+    LEFT JOIN LATERAL (
+        SELECT
+            subj.id AS athlete_id,
+            NULLIF(
+                btrim(
+                    concat_ws(
+                        ' ',
+                        subj.last_name,
+                        subj.first_name,
+                        NULLIF(btrim(COALESCE(subj.patronymic, '')), '')
+                    )
+                ),
+                ''
+            ) AS full_name
+        FROM root.training_sessions ts
+        INNER JOIN root.group_attendance_marks m ON m.session_id = ts.id
+        INNER JOIN root.athletes subj ON subj.id = m.athlete_id
+        WHERE ts.group_id = ac.group_id
+            AND ts.occurrence_date = ac.session_date
+            AND m.status IN (
+                'present'::root.attendance_status,
+                'absent'::root.attendance_status
             )
-        )
+        ORDER BY m.updated_at ASC
+        LIMIT 1
+    ) mark_subj ON ac.family_attendance_event_id IS NOT NULL
+    WHERE ac.coverage = 'session_pool'::root.attendance_charge_coverage
+        AND ac.athlete_id = sqlc.arg('p_athlete_id')
 ) AS t
 ORDER BY t.occurred_at DESC, t.payment_id DESC NULLS LAST, t.charge_id DESC NULLS LAST
 LIMIT sqlc.arg('p_limit');

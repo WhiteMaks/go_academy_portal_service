@@ -447,6 +447,14 @@ func mapAthleteBillingActivityRow(row database.ListAthleteBillingTimelineV1Row) 
 			n := row.ChargeAthleteFullName
 			act.ChargeAthleteFullName = &n
 		}
+		if row.AttendanceMarkAthleteID > 0 {
+			id := row.AttendanceMarkAthleteID
+			act.AttendanceMarkAthleteID = &id
+		}
+		if strings.TrimSpace(row.AttendanceMarkAthleteFullName) != "" {
+			n := row.AttendanceMarkAthleteFullName
+			act.AttendanceMarkAthleteFullName = &n
+		}
 	}
 	return act
 }
