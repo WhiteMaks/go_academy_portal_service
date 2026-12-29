@@ -102,12 +102,12 @@ func TestAttendanceCharge_DirectApplyWrongPrevSimulatesLeakNoDebit(t *testing.T)
 	start := athleteSessionsRemaining(t, fix.Ctx, athleteID)
 
 	prev := "present"
-	leaked := testApplyAttendanceChargeDirect(t, fix.Ctx, athleteID, fix.GroupID, fix.Occurrence, "present", &prev)
+	leaked := testApplyAttendanceChargeDirect(t, fix.Ctx, athleteID, fix.GroupID, fix.SessionID, fix.Occurrence, "present", &prev)
 	require.NotEmpty(t, leaked)
 	require.Equal(t, "noop", leaked[0].Action)
 	require.Equal(t, start, athleteSessionsRemaining(t, fix.Ctx, athleteID))
 
-	applied := testApplyAttendanceChargeDirect(t, fix.Ctx, athleteID, fix.GroupID, fix.Occurrence, "present", nil)
+	applied := testApplyAttendanceChargeDirect(t, fix.Ctx, athleteID, fix.GroupID, fix.SessionID, fix.Occurrence, "present", nil)
 	require.NotEmpty(t, applied)
 	require.Equal(t, "applied", applied[0].Action)
 	require.Equal(t, "session_pool", applied[0].Coverage)
@@ -344,16 +344,16 @@ func TestAttendanceCharge_ApplyInvalidParamsRaise(t *testing.T) {
 
 	_, err := testDatabase.ExecContext(fix.Ctx, `
 		SELECT * FROM root.apply_attendance_charge_v1(
-			0::bigint, $1::bigint, $2::date,
+			0::bigint, $1::bigint, $2::date, $3::bigint,
 			'present'::root.attendance_status, NULL::root.attendance_status)`,
-		fix.GroupID, fix.Occurrence)
+		fix.GroupID, fix.Occurrence, fix.SessionID)
 	require.Error(t, err)
 
 	_, err = testDatabase.ExecContext(fix.Ctx, `
 		SELECT * FROM root.apply_attendance_charge_v1(
-			$1::bigint, $2::bigint, NULL::date,
+			$1::bigint, $2::bigint, NULL::date, $3::bigint,
 			'present'::root.attendance_status, NULL::root.attendance_status)`,
-		athleteID, fix.GroupID)
+		athleteID, fix.GroupID, fix.SessionID)
 	require.Error(t, err)
 }
 

@@ -132,11 +132,13 @@ FROM (
         INNER JOIN root.athletes subj ON subj.id = m.athlete_id
         WHERE ts.group_id = ac.group_id
             AND ts.occurrence_date = ac.session_date
+            AND (ac.session_id IS NULL OR ts.id = ac.session_id)
+            AND m.athlete_id = COALESCE(ac.attendance_mark_athlete_id, ac.athlete_id)
             AND m.status IN (
                 'present'::root.attendance_status,
                 'absent'::root.attendance_status
             )
-        ORDER BY m.updated_at ASC
+        ORDER BY m.updated_at DESC
         LIMIT 1
     ) mark_subj ON ac.family_attendance_event_id IS NOT NULL
     WHERE ac.coverage = 'session_pool'::root.attendance_charge_coverage

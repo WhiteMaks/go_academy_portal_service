@@ -153,6 +153,7 @@ BEGIN
 						v_mark.athlete_id,
 						p_group_id,
 						slot.occurrence_date,
+						v_session_id,
 						'sick'::root.attendance_status,
 						v_mark.status
 					);

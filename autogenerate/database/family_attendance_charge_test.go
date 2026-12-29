@@ -261,17 +261,26 @@ func TestFamilyBillingTimeline_UnrelatedAthleteDoesNotSeeFamilyDebits(t *testing
 	}
 }
 
-func TestFamilyAttendanceCharge_SecondMemberMarkIdempotent(t *testing.T) {
+func TestFamilyAttendanceCharge_SecondMemberMarkFansOutAgain(t *testing.T) {
 	fix, ids := setupFamilyAttChargeTriple(t, "fidem", 21, 5)
 	mark := func(id int64, status string) {
 		upsertAttendanceMarks(t, fix.Ctx, fix.GroupID, fix.SessionID,
 			[]string{formatAttendanceMarkComposite(id, status)})
 	}
 
+	start := make([]int32, len(ids))
+	for i, id := range ids {
+		start[i] = athleteSessionsRemaining(t, fix.Ctx, id)
+	}
+
 	mark(ids[0], "present")
-	afterFirst := athleteSessionsRemaining(t, fix.Ctx, ids[1])
+	for i, id := range ids {
+		require.Equal(t, start[i]-1, athleteSessionsRemaining(t, fix.Ctx, id))
+	}
 
 	mark(ids[1], "present")
-	require.Equal(t, afterFirst, athleteSessionsRemaining(t, fix.Ctx, ids[1]))
-	require.Equal(t, 1, testCountAttendanceCharges(t, fix.Ctx, ids[1], fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageSessionPool))
+	for i, id := range ids {
+		require.Equal(t, start[i]-2, athleteSessionsRemaining(t, fix.Ctx, id))
+	}
+	require.Equal(t, 2, testCountAttendanceCharges(t, fix.Ctx, ids[1], fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageSessionPool))
 }

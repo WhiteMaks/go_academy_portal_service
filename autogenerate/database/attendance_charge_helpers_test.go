@@ -138,7 +138,7 @@ type applyChargeResult struct {
 func testApplyAttendanceChargeDirect(
 	t *testing.T,
 	ctx context.Context,
-	athleteID, groupID int64,
+	athleteID, groupID, sessionID int64,
 	sessionDate time.Time,
 	newStatus string,
 	prevStatus *string,
@@ -153,11 +153,11 @@ func testApplyAttendanceChargeDirect(
 	qrows, err := testDatabase.QueryContext(ctx, `
 		SELECT action, coverage::text, warning_code
 		FROM root.apply_attendance_charge_v1(
-			$1::bigint, $2::bigint, $3::date,
-			$4::root.attendance_status,
-			$5::root.attendance_status
+			$1::bigint, $2::bigint, $3::date, $4::bigint,
+			$5::root.attendance_status,
+			$6::root.attendance_status
 		)`,
-		athleteID, groupID, sessionDate, newStatus, prev,
+		athleteID, groupID, sessionDate, sessionID, newStatus, prev,
 	)
 	require.NoError(t, err)
 	defer qrows.Close()

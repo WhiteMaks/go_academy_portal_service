@@ -141,6 +141,7 @@ BEGIN
 				v_athlete_id,
 				p_group_id,
 				v_session.occurrence_date,
+				p_session_id,
 				mark.status,
 				v_prev_status
 			)

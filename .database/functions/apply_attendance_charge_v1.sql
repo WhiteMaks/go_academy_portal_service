@@ -1,14 +1,20 @@
+DROP FUNCTION IF EXISTS root.apply_attendance_charge_debit_member_v1(BIGINT, BIGINT, DATE, BIGINT, BIGINT, UUID, BIGINT);
 DROP FUNCTION IF EXISTS root.apply_attendance_charge_debit_member_v1(BIGINT, BIGINT, DATE, UUID, BIGINT);
 DROP FUNCTION IF EXISTS root.apply_attendance_charge_debit_member_v1(BIGINT, BIGINT, DATE, UUID);
+DROP FUNCTION IF EXISTS root.apply_attendance_charge_v1(BIGINT, BIGINT, DATE, BIGINT, root.attendance_status, root.attendance_status);
 DROP FUNCTION IF EXISTS root.apply_attendance_charge_v1(BIGINT, BIGINT, DATE, root.attendance_status, root.attendance_status);
 
--- EPIC-FAMILY-001 (B008): debit one athlete for a billable day; optional family event correlation.
+-- Family pool: fan-out −1 to each linked member per billable mark on training_sessions.id.
+-- Idempotency: repeat present↔absent by same athlete on same session is noop; another member's
+-- mark on the same session triggers a separate fan-out.
 CREATE OR REPLACE FUNCTION root.apply_attendance_charge_debit_member_v1(
-	p_athlete_id                   BIGINT,
-	p_group_id                     BIGINT,
-	p_session_date                 DATE,
-	p_family_attendance_event_id   UUID,
-	p_family_payment_record_id     BIGINT DEFAULT NULL
+	p_athlete_id                    BIGINT,
+	p_group_id                      BIGINT,
+	p_session_date                  DATE,
+	p_session_id                    BIGINT,
+	p_attendance_mark_athlete_id    BIGINT,
+	p_family_attendance_event_id    UUID,
+	p_family_payment_record_id      BIGINT DEFAULT NULL
 )
 RETURNS SETOF root.attendance_charge_result_v1 AS $$
 DECLARE
@@ -22,6 +28,12 @@ BEGIN
 	END IF;
 	IF p_session_date IS NULL THEN
 		RAISE EXCEPTION 'session_date is required' USING ERRCODE = '22023';
+	END IF;
+	IF p_session_id IS NULL OR p_session_id <= 0 THEN
+		RAISE EXCEPTION 'session_id is required' USING ERRCODE = '22023';
+	END IF;
+	IF p_attendance_mark_athlete_id IS NULL OR p_attendance_mark_athlete_id <= 0 THEN
+		RAISE EXCEPTION 'attendance_mark_athlete_id is required' USING ERRCODE = '22023';
 	END IF;
 
 	SELECT COALESCE(abp.billing_mode, 'monthly'::root.billing_mode)
@@ -37,9 +49,13 @@ BEGIN
 	v_session_price := root.compute_session_unit_cents_v1(p_athlete_id, p_group_id);
 	IF v_session_price <= 0 THEN
 		INSERT INTO root.attendance_charges (
-			athlete_id, group_id, session_date, coverage, amount_cents, family_attendance_event_id
+			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+			coverage, amount_cents, family_attendance_event_id
 		)
-		VALUES (p_athlete_id, p_group_id, p_session_date, 'none', 0, p_family_attendance_event_id);
+		VALUES (
+			p_athlete_id, p_group_id, p_session_date, p_session_id, p_attendance_mark_athlete_id,
+			'none', 0, p_family_attendance_event_id
+		);
 		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
 			'no_coverage'::TEXT, 'Нет тарифа, списание не применено'::TEXT;
 		RETURN;
@@ -47,9 +63,13 @@ BEGIN
 
 	IF v_billing_mode = 'single_session'::root.billing_mode AND COALESCE(v_remaining_before, 0) <= 0 THEN
 		INSERT INTO root.attendance_charges (
-			athlete_id, group_id, session_date, coverage, amount_cents, family_attendance_event_id
+			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+			coverage, amount_cents, family_attendance_event_id
 		)
-		VALUES (p_athlete_id, p_group_id, p_session_date, 'none', 0, p_family_attendance_event_id);
+		VALUES (
+			p_athlete_id, p_group_id, p_session_date, p_session_id, p_attendance_mark_athlete_id,
+			'none', 0, p_family_attendance_event_id
+		);
 		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
 			'sessions_depleted'::TEXT, 'Нет предоплаченных посещений'::TEXT;
 		RETURN;
@@ -66,19 +86,25 @@ BEGIN
 
 	IF v_subscription_id IS NULL THEN
 		INSERT INTO root.attendance_charges (
-			athlete_id, group_id, session_date, coverage, amount_cents, family_attendance_event_id
+			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+			coverage, amount_cents, family_attendance_event_id
 		)
-		VALUES (p_athlete_id, p_group_id, p_session_date, 'none', 0, p_family_attendance_event_id);
+		VALUES (
+			p_athlete_id, p_group_id, p_session_date, p_session_id, p_attendance_mark_athlete_id,
+			'none', 0, p_family_attendance_event_id
+		);
 		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
 			'sessions_depleted'::TEXT, 'Осталось 0 посещений'::TEXT;
 		RETURN;
 	END IF;
 
 	INSERT INTO root.attendance_charges (
-		athlete_id, group_id, session_date, coverage, amount_cents, subscription_id, family_attendance_event_id
+		athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+		coverage, amount_cents, subscription_id, family_attendance_event_id
 	)
 	VALUES (
-		p_athlete_id, p_group_id, p_session_date, 'session_pool', 0, v_subscription_id, p_family_attendance_event_id
+		p_athlete_id, p_group_id, p_session_date, p_session_id, p_attendance_mark_athlete_id,
+		'session_pool', 0, v_subscription_id, p_family_attendance_event_id
 	);
 
 	RETURN QUERY SELECT 'applied'::TEXT, 'session_pool'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
@@ -101,6 +127,7 @@ CREATE OR REPLACE FUNCTION root.apply_attendance_charge_v1(
 	p_athlete_id      BIGINT,
 	p_group_id        BIGINT,
 	p_session_date    DATE,
+	p_session_id      BIGINT,
 	p_new_status      root.attendance_status,
 	p_previous_status root.attendance_status
 )
@@ -131,6 +158,9 @@ BEGIN
 	IF p_session_date IS NULL THEN
 		RAISE EXCEPTION 'session_date is required' USING ERRCODE = '22023';
 	END IF;
+	IF p_session_id IS NULL OR p_session_id <= 0 THEN
+		RAISE EXCEPTION 'session_id is required' USING ERRCODE = '22023';
+	END IF;
 
 	v_prev_billable := p_previous_status IN ('present'::root.attendance_status, 'absent'::root.attendance_status);
 	v_new_billable := p_new_status IN ('present'::root.attendance_status, 'absent'::root.attendance_status);
@@ -138,14 +168,25 @@ BEGIN
 	IF v_prev_billable AND p_new_status = 'sick'::root.attendance_status THEN
 		SELECT * INTO v_charge
 		FROM root.attendance_charges ac
-		WHERE ac.athlete_id = p_athlete_id
-			AND ac.group_id = p_group_id
-			AND ac.session_date = p_session_date
+		WHERE ac.session_id = p_session_id
+			AND ac.attendance_mark_athlete_id = p_athlete_id
+		ORDER BY ac.id ASC
+		LIMIT 1
 		FOR UPDATE;
 
 		IF NOT FOUND THEN
-			RETURN QUERY SELECT 'noop'::TEXT, 'none'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
-			RETURN;
+			SELECT * INTO v_charge
+			FROM root.attendance_charges ac
+			WHERE ac.athlete_id = p_athlete_id
+				AND ac.group_id = p_group_id
+				AND ac.session_date = p_session_date
+				AND ac.session_id IS NULL
+			FOR UPDATE;
+
+			IF NOT FOUND THEN
+				RETURN QUERY SELECT 'noop'::TEXT, 'none'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
+				RETURN;
+			END IF;
 		END IF;
 
 		v_restore_coverage := v_charge.coverage;
@@ -193,14 +234,13 @@ BEGIN
 		RETURN;
 	END IF;
 
-	SELECT * INTO v_charge
-	FROM root.attendance_charges ac
-	WHERE ac.athlete_id = p_athlete_id
-		AND ac.group_id = p_group_id
-		AND ac.session_date = p_session_date;
-
-	IF FOUND THEN
-		RETURN QUERY SELECT 'noop'::TEXT, v_charge.coverage, NULL::TEXT, NULL::TEXT;
+	IF EXISTS (
+		SELECT 1
+		FROM root.attendance_charges ac
+		WHERE ac.session_id = p_session_id
+			AND ac.attendance_mark_athlete_id = p_athlete_id
+	) THEN
+		RETURN QUERY SELECT 'noop'::TEXT, 'none'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
 		RETURN;
 	END IF;
 
@@ -223,22 +263,14 @@ BEGIN
 	IF v_family_fanout THEN
 		v_event_id := gen_random_uuid();
 		FOREACH v_member_id IN ARRAY v_resolve.member_ids LOOP
-			IF EXISTS (
-				SELECT 1
-				FROM root.attendance_charges ac
-				WHERE ac.athlete_id = v_member_id
-					AND ac.group_id = p_group_id
-					AND ac.session_date = p_session_date
-			) THEN
-				CONTINUE;
-			END IF;
-
 			FOR v_member_result IN
 				SELECT *
 				FROM root.apply_attendance_charge_debit_member_v1(
 					v_member_id,
 					p_group_id,
 					p_session_date,
+					p_session_id,
+					p_athlete_id,
 					v_event_id,
 					v_pool_payment_id
 				)
@@ -256,7 +288,6 @@ BEGIN
 		RETURN;
 	END IF;
 
-	-- Solo athlete (legacy path without family correlation column).
 	SELECT COALESCE(abp.billing_mode, 'monthly'::root.billing_mode)
 	INTO v_billing_mode
 	FROM root.athlete_billing_profiles abp
@@ -269,16 +300,28 @@ BEGIN
 
 	v_session_price := root.compute_session_unit_cents_v1(p_athlete_id, p_group_id);
 	IF v_session_price <= 0 THEN
-		INSERT INTO root.attendance_charges (athlete_id, group_id, session_date, coverage, amount_cents)
-		VALUES (p_athlete_id, p_group_id, p_session_date, 'none', 0);
+		INSERT INTO root.attendance_charges (
+			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+			coverage, amount_cents
+		)
+		VALUES (
+			p_athlete_id, p_group_id, p_session_date, p_session_id, p_athlete_id,
+			'none', 0
+		);
 		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
 			'no_coverage'::TEXT, 'Нет тарифа, списание не применено'::TEXT;
 		RETURN;
 	END IF;
 
 	IF v_billing_mode = 'single_session'::root.billing_mode AND COALESCE(v_remaining_before, 0) <= 0 THEN
-		INSERT INTO root.attendance_charges (athlete_id, group_id, session_date, coverage, amount_cents)
-		VALUES (p_athlete_id, p_group_id, p_session_date, 'none', 0);
+		INSERT INTO root.attendance_charges (
+			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+			coverage, amount_cents
+		)
+		VALUES (
+			p_athlete_id, p_group_id, p_session_date, p_session_id, p_athlete_id,
+			'none', 0
+		);
 		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
 			'sessions_depleted'::TEXT, 'Нет предоплаченных посещений'::TEXT;
 		RETURN;
@@ -287,18 +330,26 @@ BEGIN
 	v_subscription_id := root.debit_athlete_session_fifo_v1(p_athlete_id);
 
 	IF v_subscription_id IS NULL THEN
-		INSERT INTO root.attendance_charges (athlete_id, group_id, session_date, coverage, amount_cents)
-		VALUES (p_athlete_id, p_group_id, p_session_date, 'none', 0);
+		INSERT INTO root.attendance_charges (
+			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+			coverage, amount_cents
+		)
+		VALUES (
+			p_athlete_id, p_group_id, p_session_date, p_session_id, p_athlete_id,
+			'none', 0
+		);
 		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
 			'sessions_depleted'::TEXT, 'Осталось 0 посещений'::TEXT;
 		RETURN;
 	END IF;
 
 	INSERT INTO root.attendance_charges (
-		athlete_id, group_id, session_date, coverage, amount_cents, subscription_id
+		athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
+		coverage, amount_cents, subscription_id
 	)
 	VALUES (
-		p_athlete_id, p_group_id, p_session_date, 'session_pool', 0, v_subscription_id
+		p_athlete_id, p_group_id, p_session_date, p_session_id, p_athlete_id,
+		'session_pool', 0, v_subscription_id
 	);
 
 	RETURN QUERY SELECT 'applied'::TEXT, 'session_pool'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
