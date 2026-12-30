@@ -19,7 +19,8 @@ SELECT
     CASE WHEN (row).status IS NULL THEN '' ELSE (row).status::text END AS status,
     (row).updated_at::timestamptz AS updated_at,
     COALESCE((row).warning_code, '')::text AS warning_code,
-    COALESCE((row).warning_message, '')::text AS warning_message
+    COALESCE((row).warning_message, '')::text AS warning_message,
+    COALESCE((row).projected_remaining, 0)::integer AS projected_remaining
 FROM (
     SELECT
         unnest

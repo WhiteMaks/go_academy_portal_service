@@ -37,10 +37,9 @@ func TestAthleteController_PatchAthleteBillingProfileV1_200(t *testing.T) {
 		},
 	}
 	body := model.PatchAthleteBillingProfileV1Request{
-		BillingMode:              "monthly",
-		TariffOverride:           "inherit_group",
-		TrainingAccessWhenInDebt: "allow",
-		RoundTariffToHundreds:    true,
+		BillingMode:           "monthly",
+		TariffOverride:        "inherit_group",
+		RoundTariffToHundreds: true,
 	}
 	ctx, rec := testGinAdminContext(http.MethodPatch, "/api/athletes/v1/7/billing-profile", tPreparePatchRequest("/api/athletes/v1/7/billing-profile", body).Body, gin.Params{{Key: "id", Value: "7"}})
 	NewAthleteController(&mockAthleteService{}, paymentMock, testAdminUserService()).PatchAthleteBillingProfileV1(ctx)

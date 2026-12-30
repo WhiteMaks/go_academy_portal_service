@@ -63,12 +63,15 @@ func (s *paymentService) GetPaymentsOverviewV1(ctx context.Context, query model.
 	}
 
 	resp := model.GetPaymentsOverviewV1Response{
+		InDebt:      make([]model.PaymentOverviewAthleteV1, 0),
 		SessionsLow: make([]model.PaymentOverviewAthleteV1, 0),
 		NoSessions:  make([]model.PaymentOverviewAthleteV1, 0),
 	}
 	for _, row := range rows {
 		item := mapPaymentOverviewRow(row)
 		switch row.Segment {
+		case "in_debt":
+			resp.InDebt = append(resp.InDebt, item)
 		case "no_sessions":
 			resp.NoSessions = append(resp.NoSessions, item)
 		default:
@@ -259,12 +262,11 @@ func (s *paymentService) GetAthleteBillingProfileV1(ctx context.Context, athlete
 func (s *paymentService) PatchAthleteBillingProfileV1(ctx context.Context, athleteID int64, request model.PatchAthleteBillingProfileV1Request) (model.AthleteBillingProfileV1Response, error) {
 	ctx = WithOperation(ctx, "payment", "PatchAthleteBillingProfileV1")
 	params := database.UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              database.RootBillingMode(request.BillingMode),
-		PTariffOverride:           database.RootTariffOverride(request.TariffOverride),
-		PIsExempt:                 request.IsExempt,
-		PTrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebt(request.TrainingAccessWhenInDebt),
-		PRoundTariffToHundreds:    request.RoundTariffToHundreds,
+		PAthleteID:             athleteID,
+		PBillingMode:           database.RootBillingMode(request.BillingMode),
+		PTariffOverride:        database.RootTariffOverride(request.TariffOverride),
+		PIsExempt:              request.IsExempt,
+		PRoundTariffToHundreds: request.RoundTariffToHundreds,
 	}
 	if request.PricingGroupID != nil {
 		params.PPricingGroupID = sql.NullInt64{Int64: *request.PricingGroupID, Valid: true}
@@ -351,14 +353,13 @@ func normalizeBillingMode(mode string) string {
 
 func mapPaymentOverviewRow(row database.GetPaymentsOverviewV1Row) model.PaymentOverviewAthleteV1 {
 	item := model.PaymentOverviewAthleteV1{
-		AthleteID:                row.AthleteID,
-		LastName:                 row.LastName,
-		FirstName:                row.FirstName,
-		BillingMode:              normalizeBillingMode(string(row.BillingMode)),
-		SessionsRemaining:        row.SessionsRemaining,
-		TrainingAccessWhenInDebt: string(row.TrainingAccessWhenInDebt),
-		ActiveBatchesCount:       row.ActiveBatchesCount,
-		ActivityStatus:           string(row.ActivityStatus),
+		AthleteID:          row.AthleteID,
+		LastName:           row.LastName,
+		FirstName:          row.FirstName,
+		BillingMode:        normalizeBillingMode(string(row.BillingMode)),
+		SessionsRemaining:  row.SessionsRemaining,
+		ActiveBatchesCount: row.ActiveBatchesCount,
+		ActivityStatus:     string(row.ActivityStatus),
 	}
 	if row.ActiveBatchesCount > 0 && row.HeadSessionsTotal > 0 {
 		t := string(row.HeadSubscriptionType)
@@ -455,6 +456,13 @@ func mapAthleteBillingActivityRow(row database.ListAthleteBillingTimelineV1Row) 
 			n := row.AttendanceMarkAthleteFullName
 			act.AttendanceMarkAthleteFullName = &n
 		}
+		act.IsDebtCharge = row.IsDebtCharge
+		bal := row.SessionsBalanceAfter
+		act.SessionsBalanceAfter = &bal
+	}
+	if row.EntryType == "payment" {
+		bal := row.SessionsBalanceAfter
+		act.SessionsBalanceAfter = &bal
 	}
 	return act
 }
@@ -554,7 +562,6 @@ func mapAthleteBillingProfileRow(row database.GetAthleteBillingProfileV1Row) mod
 		nullInt64FromZero(row.SessionAmountCents),
 		row.IsExempt,
 		nullStringFromEmpty(row.GroupPriceMultiplier),
-		string(row.TrainingAccessWhenInDebt),
 		row.RoundTariffToHundreds,
 		row.UpdatedAt,
 	)
@@ -570,7 +577,6 @@ func mapUpsertAthleteBillingProfileRow(row database.UpsertAthleteBillingProfileV
 		nullInt64FromZero(row.SessionAmountCents),
 		row.IsExempt,
 		nullStringFromEmpty(row.GroupPriceMultiplier),
-		string(row.TrainingAccessWhenInDebt),
 		row.RoundTariffToHundreds,
 		row.UpdatedAt,
 	)
@@ -600,18 +606,16 @@ func mapBillingProfileCommon(
 	sessionCents sql.NullInt64,
 	isExempt bool,
 	multiplier sql.NullString,
-	access string,
 	roundTariffToHundreds bool,
 	updatedAt time.Time,
 ) model.AthleteBillingProfileV1Response {
 	resp := model.AthleteBillingProfileV1Response{
-		AthleteID:                athleteID,
-		BillingMode:              normalizeBillingMode(billingMode),
-		TariffOverride:           tariffOverride,
-		IsExempt:                 isExempt,
-		TrainingAccessWhenInDebt: access,
-		RoundTariffToHundreds:    roundTariffToHundreds,
-		UpdatedAt:                updatedAt,
+		AthleteID:             athleteID,
+		BillingMode:           normalizeBillingMode(billingMode),
+		TariffOverride:        tariffOverride,
+		IsExempt:              isExempt,
+		RoundTariffToHundreds: roundTariffToHundreds,
+		UpdatedAt:             updatedAt,
 	}
 	if pricingGroupID.Valid && pricingGroupID.Int64 > 0 {
 		id := pricingGroupID.Int64
@@ -716,11 +720,14 @@ func parseUpsertAttendanceRows(rows []database.UpsertGroupAttendanceV1Row) ([]mo
 				continue
 			}
 			seenWarn[row.AthleteID] = struct{}{}
-			warnings = append(warnings, model.AttendanceWarningV1{
+			w := model.AttendanceWarningV1{
 				AthleteID: row.AthleteID,
 				Code:      row.WarningCode,
 				Message:   row.WarningMessage,
-			})
+			}
+			v := row.ProjectedRemaining
+			w.ProjectedRemaining = &v
+			warnings = append(warnings, w)
 		default:
 			if strings.TrimSpace(row.Status) == "" {
 				continue

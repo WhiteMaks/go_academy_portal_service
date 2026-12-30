@@ -54,6 +54,7 @@ RETURNS SETOF root.group_attendance_upsert_item_v1 AS $$
 	v_updated_at TIMESTAMPTZ;
 	v_prev_status root.attendance_status;
 	v_charge root.attendance_charge_result_v1;
+	v_projected INTEGER;
 BEGIN
 	IF p_session_id IS NULL OR p_session_id <= 0 THEN
 		RAISE EXCEPTION 'session_id is required' USING ERRCODE = '22023';
@@ -89,7 +90,8 @@ BEGIN
 			m.status,
 			m.updated_at,
 			NULL::TEXT,
-			NULL::TEXT
+			NULL::TEXT,
+			NULL::INTEGER
 		FROM root.group_attendance_marks m
 		WHERE m.session_id = p_session_id
 		ORDER BY m.athlete_id;
@@ -133,7 +135,7 @@ BEGIN
 		RETURNING updated_at INTO v_updated_at;
 
 		RETURN QUERY
-		SELECT 'mark'::TEXT, v_athlete_id, mark.status, v_updated_at, NULL::TEXT, NULL::TEXT;
+		SELECT 'mark'::TEXT, v_athlete_id, mark.status, v_updated_at, NULL::TEXT, NULL::TEXT, NULL::INTEGER;
 
 		FOR v_charge IN
 			SELECT *
@@ -147,6 +149,11 @@ BEGIN
 			)
 		LOOP
 			IF v_charge.warning_code IS NOT NULL AND btrim(v_charge.warning_code) <> '' THEN
+				SELECT COALESCE(a.sessions_remaining, 0)::INTEGER
+				INTO v_projected
+				FROM root.athletes a
+				WHERE a.id = v_athlete_id;
+
 				RETURN QUERY
 				SELECT
 					'warning'::TEXT,
@@ -154,9 +161,12 @@ BEGIN
 					NULL::root.attendance_status,
 					v_updated_at,
 					v_charge.warning_code,
-					v_charge.warning_message;
+					v_charge.warning_message,
+					v_projected;
 			END IF;
 		END LOOP;
+
+		PERFORM root.sync_athlete_sessions_remaining_v1(v_athlete_id);
 	END LOOP;
 END;
 $$ LANGUAGE plpgsql;

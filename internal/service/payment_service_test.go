@@ -203,13 +203,12 @@ func TestPaymentService_PatchAthleteBillingProfileV1_Success(t *testing.T) {
 	})
 
 	resp, err := svc.PatchAthleteBillingProfileV1(context.Background(), 2, model.PatchAthleteBillingProfileV1Request{
-		BillingMode:              "monthly",
-		TariffOverride:           "inherit_group",
-		PricingGroupID:           &groupID,
-		MonthlyAmountCents:       &monthly,
-		GroupPriceMultiplier:     &mult,
-		TrainingAccessWhenInDebt: "deny",
-		RoundTariffToHundreds:    true,
+		BillingMode:           "monthly",
+		TariffOverride:        "inherit_group",
+		PricingGroupID:        &groupID,
+		MonthlyAmountCents:    &monthly,
+		GroupPriceMultiplier:  &mult,
+		RoundTariffToHundreds: true,
 	})
 	require.NoError(t, err)
 	require.Equal(t, int64(2), resp.AthleteID)

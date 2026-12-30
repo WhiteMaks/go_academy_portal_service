@@ -22,13 +22,12 @@ func TestGetPaymentsOverviewV1_ExemptAthleteExcludedDespiteZeroSessions(t *testi
 	exemptID, exemptGroupID := setupPaymentTestAthleteFIO(t, ctx, "Exempt", suffix+"Ov", suffix+"OvEx")
 
 	_, err := testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                exemptID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: exemptGroupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideExempt,
-		PIsExempt:                 true,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PRoundTariffToHundreds:    false,
+		PAthleteID:             exemptID,
+		PBillingMode:           RootBillingModeMonthly,
+		PPricingGroupID:        sql.NullInt64{Int64: exemptGroupID, Valid: true},
+		PTariffOverride:        RootTariffOverrideExempt,
+		PIsExempt:              true,
+		PRoundTariffToHundreds: false,
 	})
 	require.NoError(t, err)
 

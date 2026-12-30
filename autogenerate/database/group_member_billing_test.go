@@ -70,11 +70,10 @@ func TestAddGroupMemberV1_DoesNotOverridePricingGroup(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athlete.ID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupA.ID, Valid: true},
-		PTariffOverride:           RootTariffOverrideInheritGroup,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PAthleteID:      athlete.ID,
+		PBillingMode:    RootBillingModeMonthly,
+		PPricingGroupID: sql.NullInt64{Int64: groupA.ID, Valid: true},
+		PTariffOverride: RootTariffOverrideInheritGroup,
 	})
 	require.NoError(t, err)
 

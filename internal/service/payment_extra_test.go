@@ -90,12 +90,11 @@ func TestPaymentService_PatchAthleteBillingProfileV1_OptionalFields(t *testing.T
 		},
 	})
 	resp, err := svc.PatchAthleteBillingProfileV1(context.Background(), 1, model.PatchAthleteBillingProfileV1Request{
-		BillingMode:              "monthly",
-		TariffOverride:           "custom",
-		PricingGroupID:           &groupID,
-		MonthlyAmountCents:       &monthly,
-		TrainingAccessWhenInDebt: "allow",
-		GroupPriceMultiplier:     &mult,
+		BillingMode:          "monthly",
+		TariffOverride:       "custom",
+		PricingGroupID:       &groupID,
+		MonthlyAmountCents:   &monthly,
+		GroupPriceMultiplier: &mult,
 	})
 	require.NoError(t, err)
 	require.Len(t, resp.PricingGroupOptions, 1)

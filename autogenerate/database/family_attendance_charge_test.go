@@ -181,8 +181,8 @@ func TestFamilyAttendanceCharge_PartialDepletedDoesNotBlockSiblings(t *testing.T
 
 	for i, id := range ids {
 		if id == depleted {
-			require.Equal(t, int32(0), athleteSessionsRemaining(t, fix.Ctx, id))
-			require.Equal(t, 1, testCountAttendanceCharges(t, fix.Ctx, id, fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageNone))
+			require.Equal(t, int32(-1), athleteSessionsRemaining(t, fix.Ctx, id))
+			require.Equal(t, 1, testCountAttendanceCharges(t, fix.Ctx, id, fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageSessionDebt))
 			continue
 		}
 		require.Equal(t, start[i]-1, athleteSessionsRemaining(t, fix.Ctx, id))

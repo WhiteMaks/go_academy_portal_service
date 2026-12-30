@@ -13,7 +13,7 @@ FROM (
 -- name: GetAthleteBillingV1 :one
 SELECT
     a.id::bigint AS athlete_id,
-    COALESCE(a.sessions_remaining, 0)::integer AS sessions_remaining
+    root.sync_athlete_sessions_remaining_v1(a.id)::integer AS sessions_remaining
 FROM root.athletes a
 WHERE a.id = sqlc.arg('p_athlete_id')
     AND a.archived_at IS NULL;
@@ -37,115 +37,34 @@ LIMIT sqlc.arg('p_limit');
 
 -- name: ListAthleteBillingTimelineV1 :many
 SELECT
-    t.occurred_at::timestamptz AS occurred_at,
-    t.entry_type::text AS entry_type,
-    COALESCE(t.payment_id, 0)::bigint AS payment_id,
-    COALESCE(t.payment_kind, '')::text AS payment_kind,
-    COALESCE(t.amount_cents, 0)::bigint AS amount_cents,
-    COALESCE(t.paid_at, DATE '1970-01-01')::date AS paid_at,
-    COALESCE(t.method, '')::text AS method,
-    COALESCE(t.months_count, 0)::integer AS months_count,
-    COALESCE(t.sessions_count, 0)::integer AS sessions_count,
-    COALESCE(t.note, '')::text AS note,
-    COALESCE(t.charge_id, 0)::bigint AS charge_id,
-    COALESCE(t.group_id, 0)::bigint AS group_id,
-    COALESCE(t.group_name, '')::varchar AS group_name,
-    COALESCE(t.session_date, DATE '1970-01-01')::date AS session_date,
-    COALESCE(t.sessions_delta, 0)::integer AS sessions_delta,
-    COALESCE(t.charge_athlete_id, 0)::bigint AS charge_athlete_id,
-    COALESCE(t.charge_athlete_full_name, '')::text AS charge_athlete_full_name,
-    COALESCE(t.attendance_mark_athlete_id, 0)::bigint AS attendance_mark_athlete_id,
-    COALESCE(t.attendance_mark_athlete_full_name, '')::text AS attendance_mark_athlete_full_name
+    (row).occurred_at::timestamptz AS occurred_at,
+    (row).entry_type::text AS entry_type,
+    COALESCE((row).payment_id, 0)::bigint AS payment_id,
+    COALESCE((row).payment_kind, '')::text AS payment_kind,
+    COALESCE((row).amount_cents, 0)::bigint AS amount_cents,
+    COALESCE((row).paid_at, DATE '1970-01-01')::date AS paid_at,
+    COALESCE((row).method, '')::text AS method,
+    COALESCE((row).months_count, 0)::integer AS months_count,
+    COALESCE((row).sessions_count, 0)::integer AS sessions_count,
+    COALESCE((row).note, '')::text AS note,
+    COALESCE((row).charge_id, 0)::bigint AS charge_id,
+    COALESCE((row).group_id, 0)::bigint AS group_id,
+    COALESCE((row).group_name, '')::varchar AS group_name,
+    COALESCE((row).session_date, DATE '1970-01-01')::date AS session_date,
+    COALESCE((row).sessions_delta, 0)::integer AS sessions_delta,
+    COALESCE((row).charge_athlete_id, 0)::bigint AS charge_athlete_id,
+    COALESCE((row).charge_athlete_full_name, '')::text AS charge_athlete_full_name,
+    COALESCE((row).attendance_mark_athlete_id, 0)::bigint AS attendance_mark_athlete_id,
+    COALESCE((row).attendance_mark_athlete_full_name, '')::text AS attendance_mark_athlete_full_name,
+    COALESCE((row).is_debt_charge, false)::boolean AS is_debt_charge,
+    COALESCE((row).sessions_balance_after, 0)::integer AS sessions_balance_after
 FROM (
-    SELECT
-        pr.created_at AS occurred_at,
-        'payment'::text AS entry_type,
-        pr.id AS payment_id,
-        pr.kind::text AS payment_kind,
-        pr.amount_cents AS amount_cents,
-        pr.paid_at AS paid_at,
-        pr.method::text AS method,
-        pr.months_count AS months_count,
-        pr.sessions_count AS sessions_count,
-        pr.note AS note,
-        NULL::bigint AS charge_id,
-        NULL::bigint AS group_id,
-        NULL::varchar AS group_name,
-        NULL::date AS session_date,
-        NULL::integer AS sessions_delta,
-        NULL::bigint AS charge_athlete_id,
-        NULL::text AS charge_athlete_full_name,
-        NULL::bigint AS attendance_mark_athlete_id,
-        NULL::text AS attendance_mark_athlete_full_name
-    FROM root.payment_records pr
-    WHERE pr.athlete_id = sqlc.arg('p_athlete_id')
-    UNION ALL
-    SELECT
-        ac.created_at,
-        'session_debit'::text,
-        NULL::bigint,
-        NULL::text,
-        NULL::bigint,
-        NULL::date,
-        NULL::text,
-        NULL::integer,
-        NULL::integer,
-        NULL::text,
-        ac.id,
-        ac.group_id,
-        g.name,
-        ac.session_date,
-        -1::integer,
-        deb.id,
-        NULLIF(
-            btrim(
-                concat_ws(
-                    ' ',
-                    deb.last_name,
-                    deb.first_name,
-                    NULLIF(btrim(COALESCE(deb.patronymic, '')), '')
-                )
-            ),
-            ''
-        ),
-        mark_subj.athlete_id,
-        mark_subj.full_name
-    FROM root.attendance_charges ac
-    INNER JOIN root.groups g ON g.id = ac.group_id
-    INNER JOIN root.athletes deb ON deb.id = ac.athlete_id
-    LEFT JOIN LATERAL (
-        SELECT
-            subj.id AS athlete_id,
-            NULLIF(
-                btrim(
-                    concat_ws(
-                        ' ',
-                        subj.last_name,
-                        subj.first_name,
-                        NULLIF(btrim(COALESCE(subj.patronymic, '')), '')
-                    )
-                ),
-                ''
-            ) AS full_name
-        FROM root.training_sessions ts
-        INNER JOIN root.group_attendance_marks m ON m.session_id = ts.id
-        INNER JOIN root.athletes subj ON subj.id = m.athlete_id
-        WHERE ts.group_id = ac.group_id
-            AND ts.occurrence_date = ac.session_date
-            AND (ac.session_id IS NULL OR ts.id = ac.session_id)
-            AND m.athlete_id = COALESCE(ac.attendance_mark_athlete_id, ac.athlete_id)
-            AND m.status IN (
-                'present'::root.attendance_status,
-                'absent'::root.attendance_status
-            )
-        ORDER BY m.updated_at DESC
-        LIMIT 1
-    ) mark_subj ON ac.family_attendance_event_id IS NOT NULL
-    WHERE ac.coverage = 'session_pool'::root.attendance_charge_coverage
-        AND ac.athlete_id = sqlc.arg('p_athlete_id')
-) AS t
-ORDER BY t.occurred_at DESC, t.payment_id DESC NULLS LAST, t.charge_id DESC NULLS LAST
-LIMIT sqlc.arg('p_limit');
+    SELECT unnest
+    FROM root.list_athlete_billing_timeline_v1(
+        sqlc.arg('p_athlete_id'),
+        sqlc.arg('p_limit')
+    ) AS unnest
+) AS source(row);
 
 -- name: ListActiveAthleteSubscriptionsV1 :many
 SELECT

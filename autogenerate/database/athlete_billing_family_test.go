@@ -46,12 +46,11 @@ func TestUpsertAthleteBillingProfileV1_FamilyRequiresTwoLinked(t *testing.T) {
 	suffix := randomTestSuffix()
 	athleteID, groupID := setupPaymentTestAthlete(t, ctx, suffix+"FamOne")
 	_, err := testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideFamily,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PAthleteID:      athleteID,
+		PBillingMode:    RootBillingModeMonthly,
+		PPricingGroupID: sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride: RootTariffOverrideFamily,
+		PIsExempt:       false,
 	})
 	require.Error(t, err)
 }
@@ -78,12 +77,11 @@ func TestUpsertAthleteBillingProfileV1_FamilyRequiresMonthlyMode(t *testing.T) {
 	testLinkAthletePeers(t, ctx, a1.ID, a2.ID)
 
 	_, err = testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                a1.ID,
-		PBillingMode:              RootBillingModeSingleSession,
-		PPricingGroupID:           sql.NullInt64{Int64: group.ID, Valid: true},
-		PTariffOverride:           RootTariffOverrideFamily,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PAthleteID:      a1.ID,
+		PBillingMode:    RootBillingModeSingleSession,
+		PPricingGroupID: sql.NullInt64{Int64: group.ID, Valid: true},
+		PTariffOverride: RootTariffOverrideFamily,
+		PIsExempt:       false,
 	})
 	require.Error(t, err)
 }

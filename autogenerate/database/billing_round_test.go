@@ -50,14 +50,13 @@ func TestComputeMonthlyDue_WithRoundToHundreds(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideMultiplier,
-		PGroupPriceMultiplier:     sql.NullString{String: "0.8", Valid: true},
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PRoundTariffToHundreds:    true,
+		PAthleteID:             athleteID,
+		PBillingMode:           RootBillingModeMonthly,
+		PPricingGroupID:        sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride:        RootTariffOverrideMultiplier,
+		PGroupPriceMultiplier:  sql.NullString{String: "0.8", Valid: true},
+		PIsExempt:              false,
+		PRoundTariffToHundreds: true,
 	})
 	require.NoError(t, err)
 
@@ -89,14 +88,13 @@ func TestBillingProfile_RoundTariffRoundTrip(t *testing.T) {
 	athleteID, groupID := setupPaymentTestAthlete(t, ctx, suffix+"rt")
 
 	row, err := testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideMultiplier,
-		PGroupPriceMultiplier:     sql.NullString{String: "0.8", Valid: true},
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PRoundTariffToHundreds:    true,
+		PAthleteID:             athleteID,
+		PBillingMode:           RootBillingModeMonthly,
+		PPricingGroupID:        sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride:        RootTariffOverrideMultiplier,
+		PGroupPriceMultiplier:  sql.NullString{String: "0.8", Valid: true},
+		PIsExempt:              false,
+		PRoundTariffToHundreds: true,
 	})
 	require.NoError(t, err)
 	require.True(t, row.RoundTariffToHundreds)
@@ -120,13 +118,12 @@ func TestComputeMonthly_IgnoreRoundWhenNotMultiplier(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideInheritGroup,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PRoundTariffToHundreds:    true,
+		PAthleteID:             athleteID,
+		PBillingMode:           RootBillingModeMonthly,
+		PPricingGroupID:        sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride:        RootTariffOverrideInheritGroup,
+		PIsExempt:              false,
+		PRoundTariffToHundreds: true,
 	})
 	require.NoError(t, err)
 

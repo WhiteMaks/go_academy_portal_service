@@ -10,6 +10,7 @@ DECLARE
 	v_affected_athletes  BIGINT[];
 	v_aid                BIGINT;
 	v_sync_ids           BIGINT[];
+	v_sub                RECORD;
 BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 THEN
 		RAISE EXCEPTION 'invalid athlete_id' USING ERRCODE = '22023';
@@ -54,6 +55,16 @@ BEGIN
 		INTO v_affected_athletes
 		FROM root.athlete_subscriptions s
 		WHERE s.payment_record_id = v_record.id;
+
+		FOR v_sub IN
+			SELECT s.athlete_id, s.sessions_total
+			FROM root.athlete_subscriptions s
+			WHERE s.payment_record_id = v_record.id
+		LOOP
+			UPDATE root.athletes a
+			SET sessions_remaining = a.sessions_remaining - v_sub.sessions_total
+			WHERE a.id = v_sub.athlete_id;
+		END LOOP;
 
 		DELETE FROM root.athlete_subscriptions s
 		WHERE s.payment_record_id = v_record.id;

@@ -15,10 +15,9 @@ func TestPaymentMappers_RichOverviewRow(t *testing.T) {
 		Segment: "sessions_low", AthleteID: 1,
 		LastName: "A", FirstName: "B", Patronymic: "C",
 		PricingGroupID: 5, PricingGroupName: "Judo",
-		BillingMode:              database.RootBillingModeMonthly,
-		SessionsRemaining:        2,
-		ActiveBatchesCount:       1,
-		TrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebtDeny,
+		BillingMode:        database.RootBillingModeMonthly,
+		SessionsRemaining:  2,
+		ActiveBatchesCount: 1,
 	}}})
 	resp, err := svc.GetPaymentsOverviewV1(context.Background(), model.GetPaymentsOverviewV1Query{})
 	require.NoError(t, err)
@@ -191,11 +190,10 @@ func TestPaymentMappers_OverviewHeadSubscriptionFields(t *testing.T) {
 		LastName: "X", FirstName: "Y",
 		BillingMode:       database.RootBillingModeMonthly,
 		SessionsRemaining: 1, ActiveBatchesCount: 1,
-		HeadSubscriptionType:     database.RootAthleteSubscriptionTypeSessionsPurchase,
-		HeadSessionsRemaining:    1,
-		HeadSessionsTotal:        5,
-		TrainingAccessWhenInDebt: database.RootTrainingAccessWhenInDebtAllow,
-		ActivityStatus:           database.RootAthleteActivityStatusActive,
+		HeadSubscriptionType:  database.RootAthleteSubscriptionTypeSessionsPurchase,
+		HeadSessionsRemaining: 1,
+		HeadSessionsTotal:     5,
+		ActivityStatus:        database.RootAthleteActivityStatusActive,
 	}}})
 	resp, err := svc.GetPaymentsOverviewV1(context.Background(), model.GetPaymentsOverviewV1Query{})
 	require.NoError(t, err)

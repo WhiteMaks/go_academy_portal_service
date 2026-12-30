@@ -20,7 +20,6 @@ RETURNS SETOF root.attendance_charge_result_v1 AS $$
 DECLARE
 	v_subscription_id  BIGINT;
 	v_remaining_before INTEGER;
-	v_billing_mode     root.billing_mode;
 	v_session_price    BIGINT;
 BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 OR p_group_id IS NULL OR p_group_id <= 0 THEN
@@ -35,11 +34,6 @@ BEGIN
 	IF p_attendance_mark_athlete_id IS NULL OR p_attendance_mark_athlete_id <= 0 THEN
 		RAISE EXCEPTION 'attendance_mark_athlete_id is required' USING ERRCODE = '22023';
 	END IF;
-
-	SELECT COALESCE(abp.billing_mode, 'monthly'::root.billing_mode)
-	INTO v_billing_mode
-	FROM root.athlete_billing_profiles abp
-	WHERE abp.athlete_id = p_athlete_id;
 
 	SELECT a.sessions_remaining INTO v_remaining_before
 	FROM root.athletes a
@@ -61,20 +55,6 @@ BEGIN
 		RETURN;
 	END IF;
 
-	IF v_billing_mode = 'single_session'::root.billing_mode AND COALESCE(v_remaining_before, 0) <= 0 THEN
-		INSERT INTO root.attendance_charges (
-			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
-			coverage, amount_cents, family_attendance_event_id
-		)
-		VALUES (
-			p_athlete_id, p_group_id, p_session_date, p_session_id, p_attendance_mark_athlete_id,
-			'none', 0, p_family_attendance_event_id
-		);
-		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
-			'sessions_depleted'::TEXT, 'Нет предоплаченных посещений'::TEXT;
-		RETURN;
-	END IF;
-
 	IF p_family_payment_record_id IS NOT NULL THEN
 		v_subscription_id := root.debit_athlete_session_by_payment_record_v1(
 			p_athlete_id,
@@ -85,16 +65,26 @@ BEGIN
 	END IF;
 
 	IF v_subscription_id IS NULL THEN
+		PERFORM root.debit_athlete_session_debt_v1(p_athlete_id);
 		INSERT INTO root.attendance_charges (
 			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
 			coverage, amount_cents, family_attendance_event_id
 		)
 		VALUES (
 			p_athlete_id, p_group_id, p_session_date, p_session_id, p_attendance_mark_athlete_id,
-			'none', 0, p_family_attendance_event_id
+			'session_debt', 0, p_family_attendance_event_id
 		);
-		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
-			'sessions_depleted'::TEXT, 'Осталось 0 посещений'::TEXT;
+		RETURN QUERY SELECT 'applied'::TEXT, 'session_debt'::root.attendance_charge_coverage,
+			CASE
+				WHEN COALESCE(v_remaining_before, 0) < 0 THEN 'sessions_debt'
+				WHEN COALESCE(v_remaining_before, 0) = 0 THEN 'sessions_depleted'
+				ELSE 'sessions_debt'
+			END::TEXT,
+			CASE
+				WHEN COALESCE(v_remaining_before, 0) < 0 THEN 'Долг по посещениям'
+				WHEN COALESCE(v_remaining_before, 0) = 0 THEN 'Осталось 0 посещений'
+				ELSE 'Долг по посещениям'
+			END::TEXT;
 		RETURN;
 	END IF;
 
@@ -109,7 +99,7 @@ BEGIN
 
 	RETURN QUERY SELECT 'applied'::TEXT, 'session_pool'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
 
-	IF COALESCE(v_remaining_before, 0) <= 2 THEN
+	IF COALESCE(v_remaining_before, 0) > 0 AND COALESCE(v_remaining_before, 0) <= 2 THEN
 		RETURN QUERY SELECT 'applied'::TEXT, 'session_pool'::root.attendance_charge_coverage,
 			'sessions_low'::TEXT, 'Мало оставшихся посещений'::TEXT;
 	END IF;
@@ -136,7 +126,6 @@ DECLARE
 	v_charge               root.attendance_charges%ROWTYPE;
 	v_subscription_id      BIGINT;
 	v_remaining_before     INTEGER;
-	v_billing_mode         root.billing_mode;
 	v_session_price        BIGINT;
 	v_prev_billable        BOOLEAN;
 	v_new_billable         BOOLEAN;
@@ -206,6 +195,12 @@ BEGIN
 						v_fanout_charge.subscription_id,
 						1
 					);
+				ELSIF v_fanout_charge.coverage = 'session_debt'::root.attendance_charge_coverage THEN
+					PERFORM root.credit_athlete_session_v1(
+						v_fanout_charge.athlete_id,
+						NULL,
+						1
+					);
 				END IF;
 				DELETE FROM root.attendance_charges WHERE id = v_fanout_charge.id;
 			END LOOP;
@@ -214,6 +209,12 @@ BEGIN
 				PERFORM root.credit_athlete_session_v1(
 					p_athlete_id,
 					v_charge.subscription_id,
+					1
+				);
+			ELSIF v_charge.coverage = 'session_debt'::root.attendance_charge_coverage THEN
+				PERFORM root.credit_athlete_session_v1(
+					p_athlete_id,
+					NULL,
 					1
 				);
 			END IF;
@@ -288,11 +289,6 @@ BEGIN
 		RETURN;
 	END IF;
 
-	SELECT COALESCE(abp.billing_mode, 'monthly'::root.billing_mode)
-	INTO v_billing_mode
-	FROM root.athlete_billing_profiles abp
-	WHERE abp.athlete_id = p_athlete_id;
-
 	SELECT a.sessions_remaining INTO v_remaining_before
 	FROM root.athletes a
 	WHERE a.id = p_athlete_id
@@ -313,33 +309,29 @@ BEGIN
 		RETURN;
 	END IF;
 
-	IF v_billing_mode = 'single_session'::root.billing_mode AND COALESCE(v_remaining_before, 0) <= 0 THEN
-		INSERT INTO root.attendance_charges (
-			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
-			coverage, amount_cents
-		)
-		VALUES (
-			p_athlete_id, p_group_id, p_session_date, p_session_id, p_athlete_id,
-			'none', 0
-		);
-		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
-			'sessions_depleted'::TEXT, 'Нет предоплаченных посещений'::TEXT;
-		RETURN;
-	END IF;
-
 	v_subscription_id := root.debit_athlete_session_fifo_v1(p_athlete_id);
 
 	IF v_subscription_id IS NULL THEN
+		PERFORM root.debit_athlete_session_debt_v1(p_athlete_id);
 		INSERT INTO root.attendance_charges (
 			athlete_id, group_id, session_date, session_id, attendance_mark_athlete_id,
 			coverage, amount_cents
 		)
 		VALUES (
 			p_athlete_id, p_group_id, p_session_date, p_session_id, p_athlete_id,
-			'none', 0
+			'session_debt', 0
 		);
-		RETURN QUERY SELECT 'applied'::TEXT, 'none'::root.attendance_charge_coverage,
-			'sessions_depleted'::TEXT, 'Осталось 0 посещений'::TEXT;
+		RETURN QUERY SELECT 'applied'::TEXT, 'session_debt'::root.attendance_charge_coverage,
+			CASE
+				WHEN COALESCE(v_remaining_before, 0) < 0 THEN 'sessions_debt'
+				WHEN COALESCE(v_remaining_before, 0) = 0 THEN 'sessions_depleted'
+				ELSE 'sessions_debt'
+			END::TEXT,
+			CASE
+				WHEN COALESCE(v_remaining_before, 0) < 0 THEN 'Долг по посещениям'
+				WHEN COALESCE(v_remaining_before, 0) = 0 THEN 'Нет предоплаченных посещений'
+				ELSE 'Долг по посещениям'
+			END::TEXT;
 		RETURN;
 	END IF;
 
@@ -354,7 +346,7 @@ BEGIN
 
 	RETURN QUERY SELECT 'applied'::TEXT, 'session_pool'::root.attendance_charge_coverage, NULL::TEXT, NULL::TEXT;
 
-	IF COALESCE(v_remaining_before, 0) <= 2 THEN
+	IF COALESCE(v_remaining_before, 0) > 0 AND COALESCE(v_remaining_before, 0) <= 2 THEN
 		RETURN QUERY SELECT 'applied'::TEXT, 'session_pool'::root.attendance_charge_coverage,
 			'sessions_low'::TEXT, 'Мало оставшихся посещений'::TEXT;
 	END IF;

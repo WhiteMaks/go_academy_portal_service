@@ -13,7 +13,7 @@ var sampleWireValues = map[string]string{
 	"RootAthleteActivityStatus":        "active",
 	"RootAthleteSubscriptionStatus":    "active",
 	"RootAthleteSubscriptionType":      "monthly",
-	"RootAttendanceChargeCoverage":     "session_pool",
+	"RootAttendanceChargeCoverage":     "session_debt",
 	"RootAttendanceStatus":             "present",
 	"RootBillingMode":                  "monthly",
 	"RootBranchActivityStatus":         "active",
@@ -25,7 +25,6 @@ var sampleWireValues = map[string]string{
 	"RootPaymentMethod":                "cash",
 	"RootSpecializationActivityStatus": "active",
 	"RootTariffOverride":               "inherit_group",
-	"RootTrainingAccessWhenInDebt":     "allow",
 	"RootUserRole":                     "admin",
 }
 
@@ -45,7 +44,6 @@ var rootEnumZeroValues = []any{
 	RootPaymentMethod(""),
 	RootSpecializationActivityStatus(""),
 	RootTariffOverride(""),
-	RootTrainingAccessWhenInDebt(""),
 	RootUserRole(""),
 }
 
@@ -65,7 +63,6 @@ var nullEnumZeroValues = []any{
 	NullRootPaymentMethod{},
 	NullRootSpecializationActivityStatus{},
 	NullRootTariffOverride{},
-	NullRootTrainingAccessWhenInDebt{},
 	NullRootUserRole{},
 }
 

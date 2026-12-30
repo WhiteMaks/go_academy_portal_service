@@ -21,7 +21,6 @@ BEGIN
 			END AS billing_mode,
 			COALESCE(abp.pricing_group_id, root.resolve_athlete_pricing_group_id_v1(a.id)) AS pricing_group_id,
 			g.name AS pricing_group_name,
-			COALESCE(abp.training_access_when_in_debt, 'allow'::root.training_access_when_in_debt) AS access_flag,
 			COALESCE(a.sessions_remaining, 0) AS sessions_remaining,
 			COALESCE(batch_cnt.cnt, 0)::INTEGER AS active_batches_count,
 			a.activity_status,
@@ -81,6 +80,7 @@ BEGIN
 		SELECT
 			b.*,
 			CASE
+				WHEN COALESCE(b.sessions_remaining, 0) < 0 THEN 'in_debt'
 				WHEN COALESCE(b.sessions_remaining, 0) = 0 THEN 'no_sessions'
 				WHEN COALESCE(b.sessions_remaining, 0) <= 2 THEN 'sessions_low'
 				ELSE NULL
@@ -97,7 +97,6 @@ BEGIN
 		s.pricing_group_name,
 		s.billing_mode,
 		s.sessions_remaining,
-		s.access_flag,
 		s.active_batches_count,
 		s.activity_status,
 		s.head_subscription_type,
@@ -107,6 +106,7 @@ BEGIN
 	WHERE s.segment IS NOT NULL
 	ORDER BY
 		CASE s.segment
+			WHEN 'in_debt' THEN 0
 			WHEN 'no_sessions' THEN 1
 			WHEN 'sessions_low' THEN 2
 			ELSE 3

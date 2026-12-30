@@ -8,7 +8,6 @@ SELECT
     COALESCE((row).session_amount_cents, 0)::bigint AS session_amount_cents,
     (row).is_exempt::boolean AS is_exempt,
     COALESCE((row).group_price_multiplier::text, '')::text AS group_price_multiplier,
-    (row).training_access_when_in_debt::root.training_access_when_in_debt AS training_access_when_in_debt,
     (row).round_tariff_to_hundreds::boolean AS round_tariff_to_hundreds,
     (row).updated_at::timestamptz AS updated_at
 FROM (
@@ -26,7 +25,6 @@ SELECT
     COALESCE((row).session_amount_cents, 0)::bigint AS session_amount_cents,
     (row).is_exempt::boolean AS is_exempt,
     COALESCE((row).group_price_multiplier::text, '')::text AS group_price_multiplier,
-    (row).training_access_when_in_debt::root.training_access_when_in_debt AS training_access_when_in_debt,
     (row).round_tariff_to_hundreds::boolean AS round_tariff_to_hundreds,
     (row).updated_at::timestamptz AS updated_at
 FROM (
@@ -40,7 +38,6 @@ FROM (
             sqlc.narg('p_session_amount_cents'),
             sqlc.arg('p_is_exempt'),
             sqlc.narg('p_group_price_multiplier'),
-            sqlc.arg('p_training_access_when_in_debt'),
             sqlc.arg('p_round_tariff_to_hundreds')
         ) AS row
 ) AS source;

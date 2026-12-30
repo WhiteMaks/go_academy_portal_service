@@ -21,7 +21,6 @@ BEGIN
 		session_amount_cents,
 		is_exempt,
 		group_price_multiplier,
-		training_access_when_in_debt,
 		round_tariff_to_hundreds,
 		updated_at
 	)
@@ -34,7 +33,6 @@ BEGIN
 		NULL::BIGINT,
 		false,
 		NULL::NUMERIC(8, 4),
-		'allow'::root.training_access_when_in_debt,
 		false,
 		now()
 	FROM unnest(p_member_ids) AS m(aid)

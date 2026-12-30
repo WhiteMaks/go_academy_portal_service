@@ -64,7 +64,6 @@ BEGIN
 			pricing_group_id,
 			tariff_override,
 			is_exempt,
-			training_access_when_in_debt,
 			updated_at
 		)
 		VALUES (
@@ -73,7 +72,6 @@ BEGIN
 			p_group_id,
 			'inherit_group'::root.tariff_override,
 			false,
-			'allow'::root.training_access_when_in_debt,
 			now()
 		);
 	ELSIF v_row.pricing_group_id IS NULL THEN

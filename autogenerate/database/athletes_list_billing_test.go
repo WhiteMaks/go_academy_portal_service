@@ -25,13 +25,12 @@ func TestGetAthletesV1_BillingSummaryAndTariffOverrideFilter(t *testing.T) {
 	multiplierAthlete, _ := setupPaymentTestAthleteFIO(t, ctx, uniqueLast, uniqueFirst, "altbill"+suffix)
 
 	_, err = testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                multiplierAthlete,
-		PBillingMode:              RootBillingModeMonthly,
-		PTariffOverride:           RootTariffOverrideMultiplier,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PGroupPriceMultiplier:     sql.NullString{String: "1.2", Valid: true},
-		PRoundTariffToHundreds:    false,
-		PIsExempt:                 false,
+		PAthleteID:             multiplierAthlete,
+		PBillingMode:           RootBillingModeMonthly,
+		PTariffOverride:        RootTariffOverrideMultiplier,
+		PGroupPriceMultiplier:  sql.NullString{String: "1.2", Valid: true},
+		PRoundTariffToHundreds: false,
+		PIsExempt:              false,
 	})
 	require.NoError(t, err)
 

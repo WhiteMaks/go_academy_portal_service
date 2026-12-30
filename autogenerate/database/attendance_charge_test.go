@@ -218,10 +218,9 @@ func TestAttendanceCharge_ExemptInsertsNoneNotInTimeline(t *testing.T) {
 	athleteID := addAthleteToGroup(t, fix.Ctx, fix.GroupID, "+7941", "exm1")
 	_, err := testQueries.UpsertAthleteBillingProfileV1(fix.Ctx, UpsertAthleteBillingProfileV1Params{
 		PAthleteID: athleteID, PBillingMode: RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: fix.GroupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideInheritGroup,
-		PIsExempt:                 true,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PPricingGroupID: sql.NullInt64{Int64: fix.GroupID, Valid: true},
+		PTariffOverride: RootTariffOverrideInheritGroup,
+		PIsExempt:       true,
 	})
 	require.NoError(t, err)
 
@@ -240,9 +239,8 @@ func TestAttendanceCharge_SingleSessionZeroPoolWarning(t *testing.T) {
 	athleteID := addAthleteToGroup(t, fix.Ctx, fix.GroupID, "+7942", "ss01")
 	_, err := testQueries.UpsertAthleteBillingProfileV1(fix.Ctx, UpsertAthleteBillingProfileV1Params{
 		PAthleteID: athleteID, PBillingMode: RootBillingModeSingleSession,
-		PPricingGroupID:           sql.NullInt64{Int64: fix.GroupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideInheritGroup,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PPricingGroupID: sql.NullInt64{Int64: fix.GroupID, Valid: true},
+		PTariffOverride: RootTariffOverrideInheritGroup,
 	})
 	require.NoError(t, err)
 
@@ -252,8 +250,9 @@ func TestAttendanceCharge_SingleSessionZeroPoolWarning(t *testing.T) {
 	require.True(t, len(w) > 0, "expected sessions_depleted warning")
 	require.Equal(t, "sessions_depleted", w[0].WarningCode)
 
-	require.Equal(t, int32(0), athleteSessionsRemaining(t, fix.Ctx, athleteID))
-	require.Equal(t, 1, testCountAttendanceCharges(t, fix.Ctx, athleteID, fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageNone))
+	require.Equal(t, int32(-1), athleteSessionsRemaining(t, fix.Ctx, athleteID))
+	require.Equal(t, 1, testCountAttendanceCharges(t, fix.Ctx, athleteID, fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageSessionDebt))
+	require.Equal(t, 1, testCountBillingTimelineDebits(t, fix.Ctx, athleteID))
 }
 
 func TestAttendanceCharge_LastSessionEmitsDepletedWarning(t *testing.T) {
@@ -336,6 +335,74 @@ func TestAttendanceCharge_RestoreWithoutChargeIsNoop(t *testing.T) {
 
 	require.Equal(t, start, athleteSessionsRemaining(t, fix.Ctx, athleteID))
 	require.Equal(t, 0, testCountAttendanceCharges(t, fix.Ctx, athleteID, fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageSessionPool))
+}
+
+func TestAttendanceCharge_ZeroPoolDebitsToDebtSickRestoresPresentAgain(t *testing.T) {
+	fix := setupAttChargeFixture(t, "debt2", 28)
+	athleteID := addAthleteToGroup(t, fix.Ctx, fix.GroupID, "+7950", "dbt1")
+
+	upsertAttendanceMarks(t, fix.Ctx, fix.GroupID, fix.SessionID,
+		[]string{formatAttendanceMarkComposite(athleteID, "present")})
+	require.Equal(t, int32(-1), athleteSessionsRemaining(t, fix.Ctx, athleteID))
+	require.Equal(t, 1, testCountAttendanceCharges(t, fix.Ctx, athleteID, fix.GroupID, fix.Occurrence, RootAttendanceChargeCoverageSessionDebt))
+
+	upsertAttendanceMarks(t, fix.Ctx, fix.GroupID, fix.SessionID,
+		[]string{formatAttendanceMarkComposite(athleteID, "sick")})
+	require.Equal(t, int32(0), athleteSessionsRemaining(t, fix.Ctx, athleteID))
+
+	upsertAttendanceMarks(t, fix.Ctx, fix.GroupID, fix.SessionID,
+		[]string{formatAttendanceMarkComposite(athleteID, "present")})
+	require.Equal(t, int32(-1), athleteSessionsRemaining(t, fix.Ctx, athleteID))
+}
+
+func TestAttendanceCharge_PaymentAfterDebtTimelineBalance(t *testing.T) {
+	fix := setupAttChargeFixture(t, "dbtpay", 29)
+	athleteID := addAthleteToGroup(t, fix.Ctx, fix.GroupID, "+7951", "dbtp")
+	var ruleID int64
+	err := testDatabase.QueryRowContext(fix.Ctx, `
+		SELECT rule_id FROM root.training_sessions WHERE id = $1`, fix.SessionID).Scan(&ruleID)
+	require.NoError(t, err)
+
+	upsertAttendanceMarks(t, fix.Ctx, fix.GroupID, fix.SessionID,
+		[]string{formatAttendanceMarkComposite(athleteID, "present")})
+
+	occ2 := fix.Occurrence.AddDate(0, 0, 7)
+	session2, err := testQueries.EnsureTrainingSessionV1(fix.Ctx, EnsureTrainingSessionV1Params{
+		PGroupID: fix.GroupID, PRuleID: ruleID, POccurrenceDate: occ2, PStartTime: fix.SessionStart,
+	})
+	require.NoError(t, err)
+	upsertAttendanceMarks(t, fix.Ctx, fix.GroupID, session2,
+		[]string{formatAttendanceMarkComposite(athleteID, "present")})
+	require.Equal(t, int32(-2), athleteSessionsRemaining(t, fix.Ctx, athleteID))
+
+	_, err = testQueries.RecordPaymentV1(fix.Ctx, RecordPaymentV1Params{
+		PAthleteID: athleteID, PKind: RootPaymentKindMonthly, PAmountCents: 350000,
+		PPaidAt: fix.Occurrence, PMethod: RootPaymentMethodCash,
+		PMonthsCount: sql.NullInt32{Int32: 1, Valid: true},
+	})
+	require.NoError(t, err)
+	require.Equal(t, int32(10), athleteSessionsRemaining(t, fix.Ctx, athleteID))
+
+	subs, err := testQueries.ListActiveAthleteSubscriptionsV1(fix.Ctx, athleteID)
+	require.NoError(t, err)
+	require.Len(t, subs, 1)
+	require.Equal(t, int32(12), subs[0].SessionsTotal)
+	require.Equal(t, int32(10), subs[0].SessionsRemaining)
+
+	rows, err := testQueries.ListAthleteBillingTimelineV1(fix.Ctx, ListAthleteBillingTimelineV1Params{
+		PAthleteID: athleteID,
+		PLimit:     10,
+	})
+	require.NoError(t, err)
+	var payRow *ListAthleteBillingTimelineV1Row
+	for i := range rows {
+		if rows[i].EntryType == "payment" {
+			payRow = &rows[i]
+			break
+		}
+	}
+	require.NotNil(t, payRow)
+	require.Equal(t, int32(10), payRow.SessionsBalanceAfter)
 }
 
 func TestAttendanceCharge_ApplyInvalidParamsRaise(t *testing.T) {

@@ -9,7 +9,6 @@ SELECT
     COALESCE((row).pricing_group_name, '')::varchar AS pricing_group_name,
     (row).billing_mode::root.billing_mode AS billing_mode,
     COALESCE((row).sessions_remaining, 0)::integer AS sessions_remaining,
-    (row).training_access_when_in_debt::root.training_access_when_in_debt AS training_access_when_in_debt,
     COALESCE((row).active_batches_count, 0)::integer AS active_batches_count,
     (row).activity_status::root.athlete_activity_status AS activity_status,
     COALESCE((row).head_subscription_type, 'monthly'::root.athlete_subscription_type)::root.athlete_subscription_type AS head_subscription_type,

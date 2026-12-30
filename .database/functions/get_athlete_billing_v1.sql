@@ -25,7 +25,7 @@ BEGIN
 		RAISE EXCEPTION 'payment limit must be between 1 and 100' USING ERRCODE = '22023';
 	END IF;
 
-	SELECT a.sessions_remaining INTO v_remaining FROM root.athletes a WHERE a.id = p_athlete_id;
+	v_remaining := root.sync_athlete_sessions_remaining_v1(p_athlete_id);
 
 	SELECT COALESCE(array_agg(sub_row), '{}'::root.athlete_subscription_row_v1[])
 	INTO v_subs
@@ -77,4 +77,4 @@ BEGIN
 		v_payments
 	)::root.athlete_billing_row_v1;
 END;
-$$ LANGUAGE plpgsql STABLE;
+$$ LANGUAGE plpgsql;

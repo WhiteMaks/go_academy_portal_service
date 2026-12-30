@@ -22,14 +22,18 @@ BEGIN
 	SELECT
 		b.athlete_id,
 		CASE
+			WHEN b.sessions_remaining < 0 THEN 'sessions_debt'
 			WHEN b.sessions_remaining = 0 THEN 'sessions_depleted'
 			WHEN b.sessions_remaining > 0 AND b.sessions_remaining <= 2 THEN 'sessions_low'
 		END::TEXT,
 		CASE
+			WHEN b.sessions_remaining < 0 THEN 'Долг по посещениям'
 			WHEN b.sessions_remaining = 0 THEN 'Нет посещений'
 			WHEN b.sessions_remaining > 0 AND b.sessions_remaining <= 2 THEN 'Мало посещений'
 		END::TEXT,
 		CASE
+			WHEN b.sessions_remaining < 0 THEN
+				('Долг: ' || b.sessions_remaining::TEXT || ' посещ.')
 			WHEN b.sessions_remaining = 0 THEN 'Осталось 0 посещений'
 			WHEN b.sessions_remaining > 0 AND b.sessions_remaining <= 2 THEN
 				('Осталось ' || b.sessions_remaining::TEXT || ' посещ.')

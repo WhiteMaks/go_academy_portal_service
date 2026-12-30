@@ -5,6 +5,9 @@ DROP FUNCTION IF EXISTS root.upsert_athlete_billing_profile_v1(
 DROP FUNCTION IF EXISTS root.upsert_athlete_billing_profile_v1(
 	BIGINT, root.billing_mode, BIGINT, root.tariff_override, BIGINT, BIGINT, BOOLEAN, NUMERIC, root.training_access_when_in_debt, BOOLEAN
 );
+DROP FUNCTION IF EXISTS root.upsert_athlete_billing_profile_v1(
+	BIGINT, root.billing_mode, BIGINT, root.tariff_override, BIGINT, BIGINT, BOOLEAN, NUMERIC, BOOLEAN
+);
 
 CREATE OR REPLACE FUNCTION root.get_athlete_billing_profile_v1(p_athlete_id BIGINT)
 RETURNS root.athlete_billing_profile_row_v1 AS $$
@@ -34,7 +37,6 @@ BEGIN
 			NULL::BIGINT,
 			false,
 			NULL::NUMERIC(8, 4),
-			'allow'::root.training_access_when_in_debt,
 			now(),
 			false
 		)::root.athlete_billing_profile_row_v1;
@@ -53,7 +55,6 @@ BEGIN
 		v_row.session_amount_cents,
 		v_row.is_exempt,
 		v_row.group_price_multiplier,
-		v_row.training_access_when_in_debt,
 		v_row.updated_at,
 		v_row.round_tariff_to_hundreds
 	)::root.athlete_billing_profile_row_v1;
@@ -61,16 +62,15 @@ END;
 $$ LANGUAGE plpgsql STABLE;
 
 CREATE OR REPLACE FUNCTION root.upsert_athlete_billing_profile_v1(
-	p_athlete_id                   BIGINT,
-	p_billing_mode                 root.billing_mode,
-	p_pricing_group_id             BIGINT,
-	p_tariff_override              root.tariff_override,
-	p_monthly_amount_cents         BIGINT,
-	p_session_amount_cents         BIGINT,
-	p_is_exempt                    BOOLEAN,
-	p_group_price_multiplier       NUMERIC,
-	p_training_access_when_in_debt root.training_access_when_in_debt,
-	p_round_tariff_to_hundreds     BOOLEAN
+	p_athlete_id               BIGINT,
+	p_billing_mode             root.billing_mode,
+	p_pricing_group_id         BIGINT,
+	p_tariff_override          root.tariff_override,
+	p_monthly_amount_cents     BIGINT,
+	p_session_amount_cents     BIGINT,
+	p_is_exempt                BOOLEAN,
+	p_group_price_multiplier   NUMERIC,
+	p_round_tariff_to_hundreds BOOLEAN
 )
 RETURNS root.athlete_billing_profile_row_v1 AS $$
 DECLARE
@@ -86,7 +86,7 @@ BEGIN
 	IF p_athlete_id IS NULL OR p_athlete_id <= 0 THEN
 		RAISE EXCEPTION 'invalid athlete_id' USING ERRCODE = '22023';
 	END IF;
-	IF p_billing_mode IS NULL OR p_tariff_override IS NULL OR p_training_access_when_in_debt IS NULL THEN
+	IF p_billing_mode IS NULL OR p_tariff_override IS NULL THEN
 		RAISE EXCEPTION 'billing profile fields required' USING ERRCODE = '22023';
 	END IF;
 
@@ -146,7 +146,6 @@ BEGIN
 		session_amount_cents,
 		is_exempt,
 		group_price_multiplier,
-		training_access_when_in_debt,
 		round_tariff_to_hundreds,
 		updated_at
 	)
@@ -159,7 +158,6 @@ BEGIN
 		v_session,
 		v_exempt,
 		v_multiplier,
-		p_training_access_when_in_debt,
 		COALESCE(p_round_tariff_to_hundreds, false),
 		now()
 	)
@@ -171,7 +169,6 @@ BEGIN
 		session_amount_cents = EXCLUDED.session_amount_cents,
 		is_exempt = EXCLUDED.is_exempt,
 		group_price_multiplier = EXCLUDED.group_price_multiplier,
-		training_access_when_in_debt = EXCLUDED.training_access_when_in_debt,
 		round_tariff_to_hundreds = EXCLUDED.round_tariff_to_hundreds,
 		updated_at = now()
 	RETURNING * INTO v_row;
@@ -190,7 +187,6 @@ BEGIN
 		v_row.session_amount_cents,
 		v_row.is_exempt,
 		v_row.group_price_multiplier,
-		v_row.training_access_when_in_debt,
 		v_row.updated_at,
 		v_row.round_tariff_to_hundreds
 	)::root.athlete_billing_profile_row_v1;

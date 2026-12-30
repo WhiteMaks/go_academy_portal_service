@@ -24,8 +24,8 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 		return sqlmock.NewRows([]string{"athlete_id", "status", "updated_at"}).
 			AddRow(int64(1), "present", now)
 	case "UpsertGroupAttendanceV1":
-		return sqlmock.NewRows([]string{"item_type", "athlete_id", "status", "updated_at", "warning_code", "warning_message"}).
-			AddRow("mark", int64(1), "present", now, "", "")
+		return sqlmock.NewRows([]string{"item_type", "athlete_id", "status", "updated_at", "warning_code", "warning_message", "projected_remaining"}).
+			AddRow("mark", int64(1), "present", now, "", "", int32(0))
 	case "GetDashboardBirthdaysV1":
 		return sqlmock.NewRows([]string{
 			"person_kind", "id", "last_name", "first_name", "patronymic", "birth_date",
@@ -75,14 +75,14 @@ func validRowsForManyQuery(name string) *sqlmock.Rows {
 		return sqlmock.NewRows([]string{"id", "name", "hall_id", "specialization_id", "specialization_name", "specialization_archived", "age_label", "note", "activity_status", "archived_at", "created_at", "updated_at", "members_count", "schedule_summary", "coach_ids", "coach_last_names", "coach_first_names", "coach_patronymics", "coach_activity_statuses", "hall_name", "hall_activity_status", "branch_id", "branch_name"}).
 			AddRow(int64(1), "G", int64(1), int64(1), "spec", false, sql.NullString{}, sql.NullString{}, "active", sql.NullTime{}, now, now, int32(0), sql.NullString{}, pq.Array([]int64{1}), pq.Array([]string{"c"}), pq.Array([]string{"C"}), pq.Array([]string{""}), pq.Array([]string{"active"}), "hall", "active", nil, nil)
 	case "GetPaymentsOverviewV1":
-		return sqlmock.NewRows([]string{"segment", "athlete_id", "last_name", "first_name", "patronymic", "pricing_group_id", "pricing_group_name", "billing_mode", "sessions_remaining", "training_access_when_in_debt", "active_batches_count", "activity_status", "head_subscription_type", "head_sessions_remaining", "head_sessions_total"}).
-			AddRow("ok", int64(1), "L", "F", "", int64(0), "", "monthly", int32(1), "allow", int32(0), "active", "monthly", int32(1), int32(12))
+		return sqlmock.NewRows([]string{"segment", "athlete_id", "last_name", "first_name", "patronymic", "pricing_group_id", "pricing_group_name", "billing_mode", "sessions_remaining", "active_batches_count", "activity_status", "head_subscription_type", "head_sessions_remaining", "head_sessions_total"}).
+			AddRow("ok", int64(1), "L", "F", "", int64(0), "", "monthly", int32(1), int32(0), "active", "monthly", int32(1), int32(12))
 	case "GetScheduleEventsV1":
 		return sqlmock.NewRows([]string{"occurrence_date", "start_time", "end_time", "group_id", "group_name", "rule_id", "recurrence", "coach_ids", "coach_last_names", "coach_first_names", "coach_patronymics", "hall_id", "hall_name", "branch_id", "branch_name", "note", "cancelled"}).
 			AddRow(date, now, now, int64(1), "G", int64(2), "weekly", pq.Array([]int64{1}), pq.Array([]string{"c"}), pq.Array([]string{"C"}), pq.Array([]string{""}), int64(3), "H", int64(4), "B", nil, false)
 	case "ListAthleteBillingTimelineV1":
-		return sqlmock.NewRows([]string{"occurred_at", "entry_type", "payment_id", "payment_kind", "amount_cents", "paid_at", "method", "months_count", "sessions_count", "note", "charge_id", "group_id", "group_name", "session_date", "sessions_delta", "charge_athlete_id", "charge_athlete_full_name", "attendance_mark_athlete_id", "attendance_mark_athlete_full_name"}).
-			AddRow(now, "payment", int64(1), "monthly", int64(10), date, "cash", int32(0), int32(0), "", int64(0), int64(0), "", date, int32(0), int64(0), "", int64(0), "")
+		return sqlmock.NewRows([]string{"occurred_at", "entry_type", "payment_id", "payment_kind", "amount_cents", "paid_at", "method", "months_count", "sessions_count", "note", "charge_id", "group_id", "group_name", "session_date", "sessions_delta", "charge_athlete_id", "charge_athlete_full_name", "attendance_mark_athlete_id", "attendance_mark_athlete_full_name", "is_debt_charge", "sessions_balance_after"}).
+			AddRow(now, "payment", int64(1), "monthly", int64(10), date, "cash", int32(0), int32(0), "", int64(0), int64(0), "", date, int32(0), int64(0), "", int64(0), "", false, int32(0))
 	default:
 		return sqlmock.NewRows([]string{"x"}).AddRow("x")
 	}

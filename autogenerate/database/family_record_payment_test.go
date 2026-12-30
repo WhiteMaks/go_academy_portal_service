@@ -161,21 +161,20 @@ func TestRecordPaymentV1_FamilyMonthlySoloRejected(t *testing.T) {
 	suffix := randomTestSuffix()
 	athleteID, groupID := setupPaymentTestAthlete(t, ctx, suffix+"FamSoloPay")
 	_, err := testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideFamily,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PRoundTariffToHundreds:    true,
+		PAthleteID:             athleteID,
+		PBillingMode:           RootBillingModeMonthly,
+		PPricingGroupID:        sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride:        RootTariffOverrideFamily,
+		PIsExempt:              false,
+		PRoundTariffToHundreds: true,
 	})
 	require.Error(t, err)
 
 	_, err = testDatabase.ExecContext(ctx, `
 		INSERT INTO root.athlete_billing_profiles (
 			athlete_id, billing_mode, pricing_group_id, tariff_override,
-			is_exempt, training_access_when_in_debt, round_tariff_to_hundreds, updated_at
-		) VALUES ($1, 'monthly', $2, 'family', false, 'allow', true, now())
+			is_exempt, round_tariff_to_hundreds, updated_at
+		) VALUES ($1, 'monthly', $2, 'family', false, true, now())
 		ON CONFLICT (athlete_id) DO UPDATE SET
 			billing_mode = EXCLUDED.billing_mode,
 			pricing_group_id = EXCLUDED.pricing_group_id,

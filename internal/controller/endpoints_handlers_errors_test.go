@@ -90,9 +90,7 @@ func TestSmokeHandlers_ServiceErrors(t *testing.T) {
 				return model.AthleteBillingProfileV1Response{}, service.ErrPaymentValidation
 			},
 		}
-		ctx, rec := testGinAdminContext(http.MethodPatch, route.ApiAthletesV1+"/1/billing-profile", tJSONBody(model.PatchAthleteBillingProfileV1Request{
-			BillingMode: "monthly", TariffOverride: "inherit_group", TrainingAccessWhenInDebt: "deny",
-		}), gin.Params{{Key: "id", Value: "1"}})
+		ctx, rec := testGinAdminContext(http.MethodPatch, route.ApiAthletesV1+"/1/billing-profile", tJSONBody(model.PatchAthleteBillingProfileV1Request{}), gin.Params{{Key: "id", Value: "1"}})
 		NewAthleteController(&mockAthleteService{}, pm, admin).PatchAthleteBillingProfileV1(ctx)
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 	})

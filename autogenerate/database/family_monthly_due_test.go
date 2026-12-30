@@ -12,13 +12,12 @@ import (
 func testUpsertFamilyBillingProfile(t *testing.T, ctx context.Context, athleteID, groupID int64) {
 	t.Helper()
 	_, err := testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideFamily,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
-		PRoundTariffToHundreds:    true,
+		PAthleteID:             athleteID,
+		PBillingMode:           RootBillingModeMonthly,
+		PPricingGroupID:        sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride:        RootTariffOverrideFamily,
+		PIsExempt:              false,
+		PRoundTariffToHundreds: true,
 	})
 	require.NoError(t, err)
 }
@@ -96,12 +95,11 @@ func TestComputeFamilyMonthlyDueCentsV1_SoloLinkedFamilyRejected(t *testing.T) {
 
 	athleteID, groupID := setupPaymentTestAthlete(t, ctx, suffix+"FamSolo")
 	_, err := testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideFamily,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PAthleteID:      athleteID,
+		PBillingMode:    RootBillingModeMonthly,
+		PPricingGroupID: sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride: RootTariffOverrideFamily,
+		PIsExempt:       false,
 	})
 	require.Error(t, err)
 
@@ -175,12 +173,11 @@ func TestComputeFamilyMonthlyDueCentsV1_RequiresFamilyOverride(t *testing.T) {
 	require.Error(t, err)
 
 	_, err = testQueries.UpsertAthleteBillingProfileV1(ctx, UpsertAthleteBillingProfileV1Params{
-		PAthleteID:                athleteID,
-		PBillingMode:              RootBillingModeMonthly,
-		PPricingGroupID:           sql.NullInt64{Int64: groupID, Valid: true},
-		PTariffOverride:           RootTariffOverrideInheritGroup,
-		PIsExempt:                 false,
-		PTrainingAccessWhenInDebt: RootTrainingAccessWhenInDebtAllow,
+		PAthleteID:      athleteID,
+		PBillingMode:    RootBillingModeMonthly,
+		PPricingGroupID: sql.NullInt64{Int64: groupID, Valid: true},
+		PTariffOverride: RootTariffOverrideInheritGroup,
+		PIsExempt:       false,
 	})
 	require.NoError(t, err)
 	_, err = testQueries.ComputeFamilyMonthlyDueCentsV1(ctx, ComputeFamilyMonthlyDueCentsV1Params{
